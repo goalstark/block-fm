@@ -253,9 +253,9 @@ const V3D = (() => {
       const wall = new THREE.Mesh(sd.ax === 'z' ? box(sd.len, topH, .6) : box(.6, topH, sd.len), mat('flat', '#151a21'));
       if (sd.ax === 'z') wall.position.set(0, topH / 2, sd.s * wo); else wall.position.set(sd.s * wo, topH / 2, 0); sc.add(wall); }
       if (sd.ax === 'z') {
-        const roof = new THREE.Mesh(box(sd.len + 4, .5, 17), mat('metal', '#2a3038', { r: .45 })); roof.position.set(0, topH + 3.4, sd.s * (wo - 7.5)); roof.rotation.x = sd.s * -.08; sc.add(roof);
+        const roof = new THREE.Mesh(box(sd.len + 4, .5, 17), mat('metal', '#2a3038', { r: .45 })); roof.position.set(0, topH + 3.4, sd.s * (wo - 7.5)); roof.rotation.x = sd.s * -.08; sc.add(roof); if (sd.s === 1) (R.nearTop = R.nearTop || []).push(roof);
         for (let k = -4; k <= 4; k++) { if (k === 0 && sd.s === 1) continue; const p =new THREE.Mesh(box(.5, topH + 3.4, .5), mat('metal', '#3a414b')); p.position.set(k * 14, (topH + 3.4) / 2, sd.s * wo); sc.add(p); }
-        if (!R.lp) { const strip = new THREE.Mesh(box(sd.len, .12, .3), new THREE.MeshStandardMaterial({ color: col('#000000'), emissive: col('#cfe6ff'), emissiveIntensity: 2 })); strip.position.set(0, topH + 3.05, sd.s * (wo - 15.8)); sc.add(strip); }
+        if (!R.lp) { const strip = new THREE.Mesh(box(sd.len, .12, .3), new THREE.MeshStandardMaterial({ color: col('#000000'), emissive: col('#cfe6ff'), emissiveIntensity: 2 })); strip.position.set(0, topH + 3.05, sd.s * (wo - 15.8)); sc.add(strip); if (sd.s === 1) (R.nearTop = R.nearTop || []).push(strip); }
       }
     }
     const N = crowd.length, cm = new THREE.MeshStandardMaterial({ roughness: .75, flatShading: true }), hm = new THREE.MeshStandardMaterial({ roughness: .6, flatShading: true });
@@ -545,7 +545,8 @@ const V3D = (() => {
     else if (m === 'gh' || m === 'ga') {
       const hd = homeDir(), gx = (m === 'gh' ? -hd : hd) * L, out = Math.sign(gx) || 1;       // 홈(원정) 팀이 지키는 골대 뒤에서 경기장을 바라봄
       pos.set(gx + out * 5.6, 3.9, clamp(b.z * .25, -6, 6)); look.set(gx - out * 34, 1.2, b.z * .45); fov = narrow ? 64 : 56; rate = 2.4; }
-    else { const zf = narrow ? 1.25 : 1; pos.set(clamp(b.x * .8, -L * .78, L * .78), 30 * zf, (40 + b.z * .1) * zf); look.set(clamp(b.x * .9, -L * .9, L * .9), 0, b.z * .3); fov = 34; }
+    else { const zf = narrow ? 1.25 : 1; pos.set(clamp(b.x * .8, -L * .78, L * .78), 34 * zf, (43 + b.z * .2) * zf); look.set(clamp(b.x * .9, -L * .9, L * .9), 0, b.z * .7); fov = 34; }   // 중계: 공을 위아래로도 따라가 아래쪽 사이드라인(스로인)까지 보이게
+    if (R.nearTop) { const hide = m === 'bc' && !IN && !(cele && cr); if (R.nearTopH !== hide) { R.nearTopH = hide; R.nearTop.forEach(o => { o.visible = !hide; }); } }   // 중계 카메라 앞을 가리는 본부석 지붕은 그 카메라에서만 숨김
     const k = R.camInit ? 1 - Math.exp(-rate * dt) : 1; R.camInit = true;
     R.camPos.lerp(pos, k); R.camLook.lerp(look, k); R.fov += (fov - R.fov) * k;
     R.cam.position.copy(R.camPos); R.cam.lookAt(R.camLook); if (Math.abs(R.cam.fov - R.fov) > .01) { R.cam.fov = R.fov; R.cam.updateProjectionMatrix(); }

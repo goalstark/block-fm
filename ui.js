@@ -874,7 +874,8 @@ function retarget(M) {
         const ci = near.indexOf(i);
         const pressOn = Pr >= 0 || uOf(b.x, d) < 58;
         const soft = !!(MV.pg && MV.pg.s !== pre);                                                   // 득점 연출 중 수비측은 공을 둘러싸 막지 않고 물러서 대기(공 든 선수가 한 곳에서 제자리 맴돌지 않게)                                                   // 압박 낮음: 자기 진영에서만 압박
-        if (!soft && ci === 0 && pressOn) { const J = PX_CFG.jockey, me0 = pos[pre][i], hd = me0 ? Math.hypot(me0.x - b.x, me0.y - b.y) : 99;
+        if (soft && ci <= 1 && hold && hold.s !== pre) { const g = ci === 0 ? 4.2 : 8; x = b.x - d * g; y = b.y + (32 - b.y) * 0.15 + (ci === 1 ? (b.y < 32 ? 3.5 : -3.5) : 0); sprint = ci === 0; }   // 득점 연출 중에도 수비는 골문 쪽에서 따라붙으며 막는 시늉(태클은 안 함)
+        else if (!soft && ci === 0 && pressOn) { const J = PX_CFG.jockey, me0 = pos[pre][i], hd = me0 ? Math.hypot(me0.x - b.x, me0.y - b.y) : 99;
           if (hd <= J.dist && hold && hold.s !== pre) { x = b.x - d * J.gap; y = b.y + (32 - b.y > 0 ? 1 : -1) * J.inside; (MV.jk || (MV.jk = {}))[pre + i] = MV.t + 0.3; } else { x = b.x; y = b.y; sprint = true; } }                                                // 가장 가까운 선수는 공 압박
         else if (!soft && ci === 1 && pressOn) { const k = clampN((0.35 + (A('AGG') + A('WOR') - 80) / 220) * (1 + Pr * 0.3), 0.15, 0.9); x += (b.x - x) * k; y += (b.y - y) * k; }
         else if (!soft && ci === 2 && Pr > 0) { const k = clampN(0.3 + (A('AGG') + A('WOR') - 80) / 300, 0.2, 0.6); x += (b.x - x) * k; y += (b.y - y) * k; }   // 높은 압박: 세 번째 선수까지 가담
@@ -1080,12 +1081,15 @@ function decide(M) {
     if (pg.pen) { MV.dec = 0.5; return; }
     let P = pg.pp || PAT.solo; const sci = pg.si, asi = pg.as;
     const fin = (st) => { MV.fin = 0; shoot(M, pg.ng || 'goal', st || P.fin); };
-    const fwdPass = (wide) => { const t = pickBy(mates.filter(m => m.i && m.pu > u - 6), m => Math.exp(-m.dist / 22) * (m.pu > u ? 2 : 0.6) * m.open * (wide && Math.abs(m.q.y - 32) > 18 ? 2.2 : 1)); if (t) passTo(s, t.i, 44); else MV.dec = 0.4; };
+    const scU = sci > 0 && MV.pos[s][sci] ? uOf(MV.pos[s][sci].x, d) : 100;
+    const fwdPass = (wide) => { const t = pickBy(mates.filter(m => m.i && m.pu > u - 6), m => Math.exp(-m.dist / 22) * (m.pu > u ? 2 : 0.6) * m.open * (wide && Math.abs(m.q.y - 32) > 18 ? 2.2 : 1) * (m.i === sci || m.i === asi ? 2.5 : m.pu > Math.max(66, scU + 6) ? 0.08 : 1)); if (t) passTo(s, t.i, 44); else MV.dec = 0.4; };   // 득점자보다 한참 앞선 무관한 선수에게는 거의 안 줌(받고 나서 뒤로 돌리는 장면 방지)
     const zoneOK = (c, Z) => { if (!Z) return true; const uu = uOf(c.x, d); if (uu < Z[1] - 7) return false; if (Z[0] === 'w') return c.y < 17 || c.y > 47; if (Z[0] === 'w2') return uu > 88 && (c.y < 20 || c.y > 44); return true; };
     if (P.special === 'gk') { if (h.i === 0) { if (pg.t > 0.8) fin('knuckle'); else MV.dec = 0.2; } else if (u > 42 && pg.t < 5) { const t = pickBy(mates.filter(m => m.i && m.pu < u - 8 && m.dist < 32), m => m.open * Math.exp(-m.dist / 18)); if (t) passTo(s, t.i, 40); else passTo(s, 0, 44); } else { passTo(s, 0, 44); } return; }   // 골키퍼 득점: 수비 진영까지 차례로 돌린 뒤: 공을 골키퍼에게 → 자기 진영에서 한 번에 차서 골
     if (pg.t > 22 && h.i !== 0) { fin('drive'); return; }
     if (pg.t > (P.dead ? 12 : 7) && !pg.fb) { pg.fb = 1; pg.dd = 1; pg.pp = PAT.solo; P = pg.pp; }                   // 패턴이 안 풀리면 단독 돌파로 마무리
-    if (h.i === 0) { const t = pickBy(mates.filter(m => m.i), m => Math.exp(-m.dist / 25) * (m.pu > 40 ? 1.5 : 0.7)); if (t) passTo(s, t.i, 46); else MV.dec = 0.5; return; }
+    if (h.i === 0) { const inv = (m) => m.i === sci || m.i === asi, t = pickBy(mates.filter(m => m.i), m => inv(m) && m.pu < 66 ? 3 * m.open : m.pu < 55 ? Math.exp(-m.dist / 22) * m.open : 0.01); if (t) passTo(s, t.i, t.dist > 30 ? 50 : 40); else MV.dec = 0.5; return; }   // 골 장면 골키퍼: 득점·도움 선수나 수비·미드필더에게 — 득점과 무관한 전방 공격수에게 한 번에 차서 1대1 만들지 않게
+    { const sq = sci > 0 && MV.pos[s][sci];                                                    // 득점자가 아닌 선수가 골문 앞 1대1(중앙·노마크)이면 뒤로 돌리지 않고 직접 슛 → 선방 → 튀어나온 공을 득점자가 마무리
+      if (sq && h.i !== sci && h.i !== asi && !P.dead && !P.special && !pg.rb1 && u > 80 && Math.abs(cur.y - 32) < 14 && nd > 6 && Math.hypot(sq.x - cur.x, sq.y - cur.y) < 24) { pg.rb1 = 1; pg.pp = PAT.rebound; shoot(M, 'save'); return; } }
     const okAs = P.as && asi > 0 && sci > 0 && asi !== sci;
     const lnk = (j, sp) => { const q = j > 0 && MV.pos[s][j]; if (q && uOf(q.x, d) < u - 22) { if (pg.lw == null) pg.lw = pg.t; if (pg.t - pg.lw < 5) { MV.dec = 0.2; return; } } passTo(s, j, sp); };   // 받을 선수가 한참 뒤면 다가올 때까지 잠깐 기다림
     if (P.dead && !pg.dd) {                                                                   // 세트피스 패턴: 구역까지 전개한 뒤 데드볼로 재개
