@@ -1018,7 +1018,7 @@ function laneCheck(M, A2, tx, ty) {                                             
 function shoot(M, out, sty) {
   const h = MV.holder, s = h.s, d = s === 'm' ? dM_(M) : -dM_(M), os = s === 'm' ? 'o' : 'm', cur = MV.pos[s][h.i], gx = d > 0 ? 99 : 1;
   let t = { x: gx, y: 32 }, to = null;
-  if (out === 'goal') t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * (0.6 + rnd2() * 2.3) };   // 골문 안쪽(기둥 ±3.34칸 안)
+  if (out === 'goal') { const kq = MV.pos[os][0], sg = kq && Math.abs(kq.y - 32) > 0.4 ? (kq.y > 32 ? -1 : 1) : (rnd2() < 0.5 ? -1 : 1); t = { x: gx, y: 32 + sg * (1.3 + rnd2() * 1.6) }; }   // 골문 안쪽(기둥 ±3.34칸 안), 골키퍼 반대쪽
   else if (out === 'wide') { const g0 = Math.hypot(100 - uOf(cur.x, d), cur.y - 32); t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * (4 + rnd2() * clampN(g0 * 0.22, 1.5, 7)) }; }   // 빗나감: 가까울수록 골대 바로 옆(가까이서 코너 쪽으로 차는 일 없게)
   else if (out === 'post') t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * 3.3 };   // 기둥
   else if (out === 'save') t = { x: MV.pos[os][0].x, y: MV.pos[os][0].y };
@@ -1119,7 +1119,8 @@ function decide(M) {
     const fwdPass = (wide) => { const t = pickBy(mates.filter(m => m.i && m.pu > u - 6), m => Math.exp(-m.dist / 22) * (m.pu > u ? 2 : 0.6) * m.open * (wide && Math.abs(m.q.y - 32) > 18 ? 2.2 : 1) * (m.i === sci || m.i === asi ? 2.5 : m.pu > Math.max(66, scU + 6) ? 0.08 : 1)); if (t) passTo(s, t.i, 44); else MV.dec = 0.4; };   // 득점자보다 한참 앞선 무관한 선수에게는 거의 안 줌(받고 나서 뒤로 돌리는 장면 방지)
     const zoneOK = (c, Z) => { if (!Z) return true; const uu = uOf(c.x, d); if (uu < Z[1] - 7) return false; if (Z[0] === 'w') return c.y < 17 || c.y > 47; if (Z[0] === 'w2') return uu > 88 && (c.y < 20 || c.y > 44); return true; };
     if (P.special === 'gk') { if (h.i === 0) { if (pg.t > 0.8) fin('knuckle'); else MV.dec = 0.2; } else if (u > 42 && pg.t < 5) { const t = pickBy(mates.filter(m => m.i && m.pu < u - 8 && m.dist < 32), m => m.open * Math.exp(-m.dist / 18)); if (t) passTo(s, t.i, 40); else passTo(s, 0, 44); } else { passTo(s, 0, 44); } return; }   // 골키퍼 득점: 수비 진영까지 차례로 돌린 뒤: 공을 골키퍼에게 → 자기 진영에서 한 번에 차서 골
-    if (pg.t > 22 && h.i !== 0) { fin('drive'); return; }
+    if (pg.t > 22 && h.i !== 0) { if (u > 62 || pg.t > 45 || MV.paused) { fin('drive'); return; }   // 시간 초과 마무리는 상대 진영에서만(자기 진영 슛 골 방지)
+      if (pg.t > 30 && !pg.lb && sci > 0 && h.i !== sci && MV.pos[s][sci]) { pg.lb = 1; passTo(s, sci, 58); MV.act.hi = true; lbl('최전방으로 롱패스'); return; } }   // 막혔으면 득점자에게 길게
     if (pg.t > (P.dead ? 12 : 7) && !pg.fb) { pg.fb = 1; pg.dd = 1; pg.pp = PAT.solo; P = pg.pp; }                   // 패턴이 안 풀리면 단독 돌파로 마무리
     if (h.i === 0) { const inv = (m) => m.i === sci || m.i === asi, t = pickBy(mates.filter(m => m.i), m => inv(m) && m.pu < 66 ? 3 * m.open : m.pu < 55 ? Math.exp(-m.dist / 22) * m.open : 0.01); if (t) passTo(s, t.i, t.dist > 30 ? 50 : 40); else MV.dec = 0.5; return; }   // 골 장면 골키퍼: 득점·도움 선수나 수비·미드필더에게 — 득점과 무관한 전방 공격수에게 한 번에 차서 1대1 만들지 않게
     { const sq = sci > 0 && MV.pos[s][sci];
@@ -2042,7 +2043,8 @@ function tick() {
     else later(startSecond, 2300); }
   if (!MV.flipH && MV.min >= 46 && (MV.fast || MV.skipping) && !MV.pg && !MV.momentOpen && !MV.lead && !MV.pen) { MV.flipH = true; swapEnds(M); MV.goalRes = 'o'; }      // 빠른 진행 중에도 후반엔 진영 교체
   if (MV.etOn && MV.min === 105 && !MV.pg) { swapEnds(M, true); MV.goalRes = 'm'; MV.regroup = 1.2; MV.log.unshift({ min: 105, ic: '⏸️', cls: '', t: '<b>연장 전반 종료</b> — 연장 후반 시작' }); lbl('연장 후반'); }
-  if (MV.min >= (MV.etOn ? 120 : 90) && !MV.pg) { const sk = !!(MV.skipping || MV.fast); if (!sk && MV.act && MV.act.k === 'shot') MV.ftWait = true; else fullTime(M, sk); }   // 슛이 날아가는 중이면 공이 도착한 뒤 종료 휘슬
+  const goalLeft = MV.min >= (MV.etOn ? 120 : 90) && !(MV.skipping || MV.fast) && M.evMine.concat(M.evOpp).some(e => !e.shown && e.min <= (MV.etOn ? 120 : 90)) && (MV.ftHold = (MV.ftHold || 0) + 1) < 500;   // 아직 못 보여 준 골(킥오프 대기 등)이 있으면 종료 휘슬을 미룸
+  if (MV.min >= (MV.etOn ? 120 : 90) && !MV.pg && !goalLeft) { const sk = !!(MV.skipping || MV.fast); if (!sk && MV.act && MV.act.k === 'shot') MV.ftWait = true; else fullTime(M, sk); }   // 슛이 날아가는 중이면 공이 도착한 뒤 종료 휘슬
   PX.ui.move(); PX.ui.render(); hlSync();
 }
 function skipMatch() {
