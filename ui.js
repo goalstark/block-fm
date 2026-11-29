@@ -1018,9 +1018,9 @@ function laneCheck(M, A2, tx, ty) {                                             
 function shoot(M, out, sty) {
   const h = MV.holder, s = h.s, d = s === 'm' ? dM_(M) : -dM_(M), os = s === 'm' ? 'o' : 'm', cur = MV.pos[s][h.i], gx = d > 0 ? 99 : 1;
   let t = { x: gx, y: 32 }, to = null;
-  if (out === 'goal') t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * (2 + rnd2() * 3) };
+  if (out === 'goal') t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * (0.6 + rnd2() * 2.3) };   // 골문 안쪽(기둥 ±3.34칸 안)
   else if (out === 'wide') { const g0 = Math.hypot(100 - uOf(cur.x, d), cur.y - 32); t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * (4 + rnd2() * clampN(g0 * 0.22, 1.5, 7)) }; }   // 빗나감: 가까울수록 골대 바로 옆(가까이서 코너 쪽으로 차는 일 없게)
-  else if (out === 'post') t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * 4.2 };
+  else if (out === 'post') t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * 3.3 };   // 기둥
   else if (out === 'save') t = { x: MV.pos[os][0].x, y: MV.pos[os][0].y };
   else { let bi = -1, bd = 1e9; MV.pos[os].forEach((q, i) => { if (i === 0 || !q || MV.red[os + i]) return; const dd = Math.hypot(q.x - cur.x, q.y - cur.y); if (dd < bd) { bd = dd; bi = i; } }); if (bi < 0) { out = 'wide'; t = { x: gx, y: 32 + 5 }; } else to = { s: os, i: bi }; }
   let eh = 0.4 + rnd2() * 1.4;                                                   // 슛이 골문에 도착하는 높이(화면용)
@@ -1122,7 +1122,10 @@ function decide(M) {
     if (pg.t > 22 && h.i !== 0) { fin('drive'); return; }
     if (pg.t > (P.dead ? 12 : 7) && !pg.fb) { pg.fb = 1; pg.dd = 1; pg.pp = PAT.solo; P = pg.pp; }                   // 패턴이 안 풀리면 단독 돌파로 마무리
     if (h.i === 0) { const inv = (m) => m.i === sci || m.i === asi, t = pickBy(mates.filter(m => m.i), m => inv(m) && m.pu < 66 ? 3 * m.open : m.pu < 55 ? Math.exp(-m.dist / 22) * m.open : 0.01); if (t) passTo(s, t.i, t.dist > 30 ? 50 : 40); else MV.dec = 0.5; return; }   // 골 장면 골키퍼: 득점·도움 선수나 수비·미드필더에게 — 득점과 무관한 전방 공격수에게 한 번에 차서 1대1 만들지 않게
-    { const sq = sci > 0 && MV.pos[s][sci];                                                    // 득점자가 아닌 선수가 골문 앞 1대1(중앙·노마크)이면 뒤로 돌리지 않고 직접 슛 → 선방 → 튀어나온 공을 득점자가 마무리
+    { const sq = sci > 0 && MV.pos[s][sci];
+      if (pg.ng && h.i !== sci && h.i !== 0 && u > 74 && Math.abs(cur.y - 32) < 18) { shoot(M, pg.ng); return; }   // 기회 장면: 골문 앞에서 공을 잡은 선수가 그대로 슛(뒤로 돌리지 않음)
+      if (sq && h.i !== sci && !pg.ng && ['long', 'curve', 'powerLow', 'edgeVolley'].includes(pg.pat) && !pg.rbk && u > 76 && Math.abs(cur.y - 32) < 16) { pg.rbk = 1; shoot(M, 'block'); if (MV.act && MV.act.out === 'block') return; pg.rbk = 0; }   // 중거리 골 장면인데 다른 선수가 골문 앞이면: 뒤로 돌리지 않고 슛 → 수비 맞고 득점자에게
+      // 득점자가 아닌 선수가 골문 앞 1대1(중앙·노마크)이면 뒤로 돌리지 않고 직접 슛 → 선방 → 튀어나온 공을 득점자가 마무리
       if (sq && h.i !== sci && !(h.i === asi && (pg.pat === 'layoff' || pg.pat === 'cutback')) && !(P.dead && !pg.dd) && P.special !== 'onetwo' && P.special !== 'rebound' && !pg.rb1 && u > 80 && Math.abs(cur.y - 32) < 14 && nd > 5.5 && Math.hypot(sq.x - cur.x, sq.y - cur.y) < 30) { pg.rb1 = 1; pg.pp = PAT.rebound; shoot(M, 'save'); return; } }
     const okAs = P.as && asi > 0 && sci > 0 && asi !== sci;
     const lnk = (j, sp) => { const q = j > 0 && MV.pos[s][j]; if (q && uOf(q.x, d) < u - 22) { if (pg.lw == null) pg.lw = pg.t; if (pg.t - pg.lw < 5) { MV.dec = 0.2; return; } } passTo(s, j, sp); };   // 받을 선수가 한참 뒤면 다가올 때까지 잠깐 기다림
@@ -1434,6 +1437,7 @@ function frame(ts) {
           else if (!MV.pg && (A2.eh || 0) > 1.9 && rnd2() < 0.55 && canStage()) { MV.gkAct = { s: os, k: 'tip', t: MV.t }; lbl('손끝으로 쳐냈다! 코너킥'); sendOut(M, A2.s, 'cn'); }
           else if (spillOK(A2) && rnd2() < 0.4) { const hi = (A2.eh || 0) > 1.4; MV.gkAct = { s: os, k: hi ? 'punch' : 'parry', t: MV.t }; spill(M, A2, hi ? '펀칭으로 쳐냈다!' : '선방! 튕겨 나온 공', 0.55); }
           else { MV.gkAct = { s: os, k: 'catch', t: MV.t }; lbl((A2.eh || 0) > 1.6 ? '높은 공을 잡아냈다' : '두 손으로 잡았다'); MV.holder = { s: os, i: 0 }; MV.poss = os; MV.dec = 1.2 + rnd2() * 0.5; retarget(M); } }
+        else if (A2.out === 'block' && MV.pg && MV.pg.rbk === 1 && MV.pos[MV.pg.s][MV.pg.si]) { const px = MV.pg; px.rbk = 2; px.deliv = 1; lbl('수비 맞고 흘러나온 공!'); MV.act = { k: 'pass', to: { s: px.s, i: px.si }, sp: 44, pas: 70, from: px.s, h0: 0.8 }; }   // 골 장면: 막힌 공이 박스 밖 득점자에게 → 중거리 마무리
         else if (A2.out === 'block') { if (!MV.pg && rnd2() < 0.3 && canStage()) { lbl('수비 맞고 코너킥'); sendOut(M, A2.s, 'cn'); } else if (spillOK(A2) && rnd2() < 0.45) spill(M, A2, '맞고 굴절!', 0.5); else { lbl('막았다!'); MV.holder = A2.to; MV.poss = os; MV.dec = 0.4; retarget(M); } }
         else if (A2.out === 'post' && spillOK(A2) && rnd2() < 0.55) spill(M, A2, (A2.eh || 0) > 2.2 ? '크로스바 맞고 튕겼다!' : '골대 맞고 튕겼다!', 0.6);
         else if (A2.out === 'post') { lbl((A2.eh || 0) > 2.2 ? '크로스바!' : '골대!'); let bi = -1, bd = 1e9; MV.pos[os].forEach((q, i) => { if (i === 0 || !q || MV.red[os + i]) return; const dd = Math.hypot(q.x - b.x, q.y - b.y); if (dd < bd) { bd = dd; bi = i; } }); if (bi >= 0) passTo(os, bi, 40); }
@@ -1792,7 +1796,7 @@ function penScene(M, o) {
   MV.act = null; MV.rs = null; MV.sp = null; MV.holder = null; MV.dec = 99; MV.paused = true; if (o.so || Math.hypot(MV.ball.x - sp.sx, MV.ball.y - 32) < 1) { MV.ball.x = sp.sx; MV.ball.y = 32; } MV.poss = o.s; MV.bz = 0;
   retarget(M);
   const at = (ms, f) => later(() => { if (MV && MV.pen === P) f(); }, ms);
-  const sgn = rnd2() < 0.5 ? -1 : 1, shotY = o.res === 'goal' ? 32 + sgn * (3.2 + rnd2() * 1.3) : o.res === 'save' ? 32 + sgn * (2.5 + rnd2() * 2) : o.res === 'post' ? 32 + sgn * 4.2 : 32 + sgn * (9 + rnd2() * 4);
+  const sgn = rnd2() < 0.5 ? -1 : 1, shotY = o.res === 'goal' ? 32 + sgn * (1.4 + rnd2() * 1.6) : o.res === 'save' ? 32 + sgn * (0.8 + rnd2() * 2) : o.res === 'post' ? 32 + sgn * 3.3 : 32 + sgn * (5 + rnd2() * 3);
   let t = 0; const lead = o.so ? 900 : (o.intro || []).reduce((a, x) => a + x[2], 0) + 1400;
   if (o.intro) { let u = 0; o.intro.forEach(([h, c, ms]) => { at(u, () => fxShow(h, c, ms, false)); u += ms; }); }
   at(lead - 1000, () => { if (!o.so) { PX.ui.sfx('whistle'); lbl('휘슬'); } });
