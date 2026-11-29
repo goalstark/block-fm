@@ -12,5 +12,9 @@ if(process.env.BFM_OBF==='1'){
   if(/<\/script/i.test(js))throw new Error('난독화 결과에 </script 가 들어 있음');
   console.log('obfuscated');
 }
-const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BFM</title><style>${R('style.css')}</style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">${R('vendor/three.min.js')}</script><script>\n${js}\n</script></body></html>`;
+// 새 경기 엔진: 웹 워커에서 돌리도록 글자 그대로 넣음(출시 빌드면 같은 옵션으로 난독화)
+let neSrc=R('engine3.js');
+if(process.env.BFM_OBF==='1'){const O=require('javascript-obfuscator');neSrc=O.obfuscate(neSrc,{compact:true,simplify:true,target:'browser',seed:20261126,renameGlobals:false,identifierNamesGenerator:'mangled',stringArray:false,controlFlowFlattening:false,deadCodeInjection:false,selfDefending:false,debugProtection:false,disableConsoleOutput:false,numbersToExpressions:false,splitStrings:false,transformObjectKeys:false,unicodeEscapeSequence:false}).getObfuscatedCode();}
+if(/<\/script/i.test(neSrc))throw new Error('engine3에 </script 가 들어 있음');
+const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BFM</title><style>${R('style.css')}</style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">${R('vendor/three.min.js')}</script><script type="text/plain" id="ne-src">${neSrc}</script><script>\n${js}\n</script></body></html>`;
 fs.mkdirSync(path.join(d,'www'),{recursive:true});fs.writeFileSync(path.join(d,'www','index.html'),html);console.log('built',html.length);

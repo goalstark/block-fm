@@ -157,7 +157,7 @@ nav{padding:4px 4px 10px}
 .fxb.goal{inset:auto;top:6px;left:50%;margin-left:-105px;width:210px;height:auto;border-radius:14px;padding:6px 10px;background:rgba(10,30,15,.88)}
 .fxb.goal.opp{background:rgba(70,16,16,.88)}.fxb.goal .gchar,.fxb.goal .gb{display:none}.fxb.goal .gt{font-size:26px;line-height:1.1}
 /* 경기 통계·평점 탭 */
-.mtabs{display:flex;gap:6px;margin:4px 0 6px}.mtb{flex:1;min-height:32px;border-radius:10px;border:0;background:#161C26;color:#93A0B4;font-family:inherit;font-size:calc(13px*var(--fs,1));font-weight:700;cursor:pointer}.mtb.on{background:#FFD23F;color:#10200f}
+.mtabs{display:flex;gap:6px;margin:4px 0 6px}.mtb{flex:1 1 auto;min-height:32px;white-space:nowrap;padding:0 6px;border-radius:10px;border:0;background:#161C26;color:#93A0B4;font-family:inherit;font-size:calc(13px*var(--fs,1));font-weight:700;cursor:pointer}.mtb.on{background:#FFD23F;color:#10200f}
 .stnm{display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:#EEF2F7;margin:2px 0 4px}.stnm span{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .strow{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:6px;margin:5px 0;font-size:calc(13px*var(--fs,1))}.strow>b:first-child{text-align:left}.strow>b:last-child{text-align:right}
 .stm{display:flex;flex-direction:column;gap:3px;text-align:center;font-size:11px;color:#93A0B4}.stm i{display:flex;height:5px;border-radius:3px;overflow:hidden;background:#0f1612}.stm u{display:block;background:#FFD23F}.stm u.o{background:#FF8A80;margin-left:auto}
@@ -369,3 +369,171 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 #vdrawer .mf{flex:none;padding:6px 10px 10px;background:transparent;border:0;border-top:1px solid #1A2130;display:flex}
 #vmtab{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:21;pointer-events:auto;padding:12px 8px;border-radius:10px 0 0 10px;border:1px solid #2A3446;border-right:0;background:rgba(14,19,26,.88);color:#FFD23F;font-weight:800;font-size:13px;writing-mode:vertical-rl;letter-spacing:2px;transition:right .22s ease}
 #vmtab.open{right:min(360px,44%)}
+/* 새 경기 엔진: 다른 경기 진행 화면 */
+.nep{position:absolute;inset:0;z-index:15;background:rgba(5,8,12,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.nep-box{width:100%;max-width:420px;max-height:86%;display:flex;flex-direction:column;gap:10px;background:#0B0F14;border:2px solid #1E2735;border-radius:18px;padding:16px}
+.nep-h{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:16px}.nep-h #nep-c{color:#FFD23F;font-size:14px}
+.nep-bar{height:6px;border-radius:3px;background:#161C26;overflow:hidden}.nep-bar i{display:block;height:100%;width:0;background:#FFD23F;transition:width .3s}
+.nep-list{overflow-y:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
+.nep-comp{font-size:12px;color:#8A96A8;font-weight:700;margin-top:4px}
+.nep-r{display:grid;grid-template-columns:1fr 64px 1fr;align-items:center;gap:6px;padding:7px 10px;border-radius:10px;background:#121821;font-size:13px;color:#8A96A8}
+.nep-r.on{color:#EEF2F7}.nep-r.on .nep-s{color:#FFD23F}
+.nep-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nep-ra{text-align:right}.nep-s{text-align:center;font-variant-numeric:tabular-nums}
+.nep-news{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#C9D2DE;border-top:1px solid #1E2735;padding-top:10px;min-height:34px}
+.nep-tag{flex:none;background:#FFD23F;color:#141414;font-weight:900;border-radius:6px;padding:1px 6px}
+/* 홈: 다른 경기 결과 · 순위 */
+.wcard{display:flex;flex-direction:column;gap:2px}
+.wres{display:grid;grid-template-columns:1fr 54px 1fr;gap:6px;align-items:center;font-size:13px;padding:4px 0}.wres b{text-align:center;color:#FFD23F;font-variant-numeric:tabular-nums}.wres.me{color:#C6F36B;font-weight:700}
+.wt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.wt.r{text-align:right}
+.wtb{display:grid;grid-template-columns:22px 1fr 34px 38px 40px;gap:6px;align-items:center;font-size:13px;padding:4px 6px;border-radius:8px;font-variant-numeric:tabular-nums}.wtb>span:not(.wt),.wtb b{text-align:right}
+.wtb.hd{font-size:11px;color:#8A96A8}.wtb.me{background:#24324A;color:#C6F36B;font-weight:700}.wtb.gap{display:block;text-align:center;color:#55607A;padding:0}
+/* 날짜 진행 화면 */
+.dayp{position:absolute;inset:0;z-index:14;background:rgba(5,8,12,.86);display:flex;align-items:center;justify-content:center;padding:16px}
+.dayp-box{width:100%;max-width:420px;height:78%;display:flex;flex-direction:column;gap:10px;background:#0B0F14;border:2px solid #1E2735;border-radius:18px;padding:16px}
+.dayp-top{text-align:center;display:flex;flex-direction:column;gap:2px}.dayp-date{font-size:22px;font-weight:900;color:#FFD23F;font-variant-numeric:tabular-nums}
+.dayp-feed{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.dayp-day{font-size:11px;color:#8A96A8;font-weight:700;margin-top:4px}
+.dayp-mid{flex:1;min-height:0;display:flex;flex-direction:column-reverse;gap:10px}.dayp-nx{display:flex;flex-direction:column;align-items:center;gap:4px;background:#121821;border-radius:14px;padding:10px;text-align:center}.dayp-nx .vs{margin:2px 0}.dayp-dd{font-size:20px;font-weight:900;color:#C6F36B}
+.dayp-it{font-size:13px;line-height:1.5;background:#121821;border-radius:10px;padding:8px 10px;animation:daypIn .35s ease}.dayp-it.me{border-left:3px solid #C6F36B}
+@keyframes daypIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+/* ===== 가로 화면(FM식): 왼쪽 세로 메뉴 · 위쪽 진행 막대(다음 일정·계속) · 오른쪽 넓은 내용 ===== */
+.nvi{display:none;font-style:normal}
+.hcols,.hcol,.g2,.g3{display:contents}.tbw{overflow-x:auto;min-width:0}
+@media (orientation: landscape) and (min-width: 600px) {
+  #wrap{max-width:none}
+  #app:not(.gm):not(:has(#spl3d)){max-width:980px;margin:0 auto;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+  #app.gm{display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  #app.gm>nav{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:4px;padding:10px 6px calc(10px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));border-top:0;border-right:1px solid #222B3A;box-shadow:6px 0 16px rgba(0,0,0,.3);overflow-y:auto}
+  #app.gm>nav .nv{flex:none;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;margin:0}
+  #app.gm>nav .nvi{display:block;font-size:20px;line-height:1}
+  #app.gm>nav .bdg{top:6px;right:14px}
+  #app.gm>.act{grid-column:2;grid-row:1;flex-wrap:nowrap;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px 16px;border-bottom:1px solid #222B3A;background:linear-gradient(180deg,#111721,#0B0F14)}
+  #app.gm>.act .actinfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #app.gm>.act .skiprow{order:1;flex:0 0 auto}
+  #app.gm>.act .skiprow .chip{flex:none;padding:8px 12px;min-height:40px}
+  #app.gm>.act .actrow{order:2}
+  #app.gm>.scr{grid-column:2;grid-row:2;padding:0 max(20px,env(safe-area-inset-right,0px)) 14px 20px}
+  #app.gm .scr .top{padding:10px 0 6px}
+  #modal .sheet{left:50%;right:auto;width:min(760px,92vw);transform:translateX(-50%);top:24px;overflow-x:hidden}
+  .hcols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+  .hcol{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .hcol>.card.row{flex-direction:row;align-items:center}
+  .hcol .tile .big{font-size:18px;white-space:nowrap}
+  .hcol .tile{padding:10px 4px}
+  .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .g3>.card{margin:0}
+  .opts.o3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .g2>.card{margin:0}
+  #app.gm .card.slotr{flex-direction:row;padding:8px 12px}
+  .card.xi2{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:2px}
+  .card.xi2 .sqr{padding-top:3px;padding-bottom:3px;min-height:0}
+  .card.xi2 .grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card.xi2 .grow .dim{display:none}
+  .dayp-x,#dayp-x{min-height:40px;margin-top:0}
+  #app.gm .card.hero{flex-direction:row;padding:10px 16px}
+  .dayp-box{max-width:780px;height:88%}
+  .dayp-mid{flex-direction:row}
+  .dayp-feed{flex:1.4}
+  .dayp-nx{flex:1;justify-content:center;align-self:stretch}
+}
+/* 가로 화면: 스크롤을 줄이려고 간격·글자·버튼을 촘촘하게, 긴 설명 문장은 숨김(목록 화면만 스크롤) */
+@media (orientation: landscape) and (min-width: 600px) {
+  #app.gm .scr .top{padding:6px 0 4px}
+  #app.gm .scr .top .ttl,#modal .sheet .ttl{font-size:17px}
+  #app.gm .body,#app.gm .hcol,.hcol{gap:7px}
+  #app.gm .card,#modal .card{padding:9px 12px;gap:5px;border-radius:12px}
+  #app.gm .sec,#modal .sec{font-size:13px;margin-top:0}
+  #app.gm .btn,#modal .btn{min-height:38px}
+  #app.gm .btn.wide,#modal .btn.wide{min-height:40px;margin-top:2px}
+  #app.gm .opt,#modal .opt{min-height:40px;padding:5px 10px}
+  #app.gm .opt .dim{font-size:11px;line-height:1.25}
+  #app.gm .tile,#modal .tile{padding:6px 4px;border-radius:10px}
+  #app.gm .tile .big,#modal .tile .big{font-size:17px}
+  #app.gm .li,#modal .li{padding:2px 0;line-height:1.4}
+  #app.gm .chips{gap:6px}
+  #app.gm .chip{padding:6px 11px;min-height:0}
+  #app.gm .body>.dim,#app.gm .hcol>.dim,#modal .hcol>.dim,#app:not(.gm) .body>.dim,#app:not(.gm) .hcol>.dim{display:none}
+  #app.gm .card.hero{padding:6px 12px}
+  #modal .sheet{padding:12px 16px;top:12px}
+  #modal .vs{margin:0}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .hcols.c3{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .c3 .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .c3 .tile{display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:5px 8px;text-align:left}
+  .c3 .tile .big{font-size:16px}.c3 .tile .s{display:none}
+  .c3 .wres{font-size:12px;padding:2px 0;grid-template-columns:1fr 40px 1fr;gap:4px}
+  .c3 .wtb{font-size:12px;padding:2px 4px;grid-template-columns:18px 1fr 26px 30px 30px;gap:4px}
+  .c3 .wt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .c3 .li{font-size:12px}
+  .opts.hplan{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .opts.hplan .opt{min-height:34px;padding:4px 6px;align-items:center}
+  .opts.hplan .opt .dim{display:none}
+  .opts.hplan .opt b{font-size:12.5px}
+  .pon{display:none!important}
+  #app.gm .card.hero{padding:4px 10px;gap:8px}
+  #app.gm .card.hero .herochar{transform:scale(.8);transform-origin:center}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .c3 .li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .c3 .card .vs{font-size:12px}
+  .c3 .tag{white-space:nowrap}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .c3 .opts:not(.hplan){gap:4px}
+  .c3 .opts:not(.hplan) .opt{min-height:0;padding:4px 8px}
+  .c3 .opts:not(.hplan) .opt b{font-size:12px}
+  .c3 .opts:not(.hplan) .opt .dim{font-size:10.5px}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .c3 .card.slotr{padding:3px 8px;gap:6px;min-height:0}
+  .c3 .card.slotr .grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+  .c3 .card.slotr .grow .dim{font-size:10.5px}
+  .c3 .rsel{min-height:28px;font-size:11px;width:44%}
+  .c3 .tins .inrow{margin:2px 0}
+  .c3 .tins .seg button{min-height:28px;font-size:11.5px}
+  .c3 .tins .inrow>.dim{min-width:46px}
+  .c3 .xi1 .sqr,.c3 .sqr.mini{padding-top:2px;padding-bottom:2px;min-height:0;font-size:12.5px}
+  .c3 .chips.w .chip{padding:5px 9px;font-size:12px}
+  .c3 .spc{padding:4px 0}
+  .c3 .mbar{margin:4px 0;height:8px}
+  .c3 .card.gl{padding:7px 10px}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  #app.gm .c3 .card.slotr{padding:3px 8px;gap:6px}
+  #app.gm .c3 .card.gl{padding:7px 10px}
+  #app.gm .c3 .spc .btn{min-height:30px;padding:0 10px}
+  #app.gm .c3 .spc .dim{font-size:10.5px;line-height:1.3}
+  #app.gm .c3 .spc .row{padding:2px 0!important}
+  #app.gm .c3 .hcol>.row{flex-wrap:nowrap;white-space:nowrap}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  #app.gm .g3 .spc{border-top:0;padding:0 8px 0 0}
+  #app.gm .c3 .stf .dim{font-size:10.5px;line-height:1.3}
+  #app.gm .c3 .stf{padding:4px 0}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  #modal .c3 .card{padding:7px 10px;gap:4px}
+  #modal .c3 .btn{min-height:32px;padding:0 10px;font-size:12.5px}
+  #modal .c3 .dim{font-size:11px}
+  #modal .c3 textarea{font-size:11px}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  #app.gm .c3 .card.hero .herochar{zoom:.62}
+  #app.gm .c3 .card.hero{padding:4px 10px}
+  .opts.hplan{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .opts.hplan .opt{padding:4px 2px}
+  .c3 .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #app.gm .c3 .tile{display:block;text-align:center;padding:4px 2px}
+  #app.gm .c3 .tile .dim{font-size:10px}
+  #app.gm .c3 .tile .big{font-size:15px}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .opts.hplan .opt b{font-size:11.5px;white-space:nowrap;letter-spacing:-.3px}
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .fing{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+  .fing .row{font-size:12px}
+  #app.gm .c3 .fing+div{margin-top:4px!important}
+}

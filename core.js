@@ -345,7 +345,8 @@ function koFav(ctx, ch, ca, o, again) {                                         
   const d = (ch.strength || 60) - (ca.strength || 60); if (Math.abs(d) < 5) return o; const fav = d > 0 ? 'A' : 'B', upset = fav === 'A' ? o.gB > o.gA : o.gA > o.gB;
   return upset && rnd() < 0.3 ? again() : o;
 }
-function simMatch(ctx, h, a) {
+function simMatch(ctx, h, a, ne) {
+  if (ne && ne.res) return finishMatch(ctx, h, a, ne.res.gA, ne.res.gB, ne.sqH, ne.sqA);          // 새 경기 엔진(세부 진행 대회)으로 미리 계산한 결과
   const ch = clubOf(h), ca = clubOf(a);
   const sqH = availableSquad(ch, true), sqA = availableSquad(ca, true);
   const neutral = ctx.t==='po' || ctx.t==='wc' || ctx.t==='nc' || (ctx.t==='cont' && ctx.fin);
@@ -761,7 +762,8 @@ function callups() {
 // ----- 하루 진행 -----
 const pendingFinish = [];
 function mineIn(id) { const mp = me(); if (!mp || (mp.retired && !mp.mgr)) return false; if (id >= 10000) { const t = G.nt[id]; return !!t && t.pl.includes(mp.id); } return mp.club===id; }
-function step(silent) {
+function step(silent) { return stepEnd(stepBegin(silent)); }
+function stepBegin(silent) {
   G.day++;
   const t = dateOf(G.day);
   G.pendingMine = null;
@@ -781,9 +783,13 @@ function step(silent) {
   }
   const fl = G.fx[G.day]; if (fl) { for (const f of fl) fixtures.push(f); delete G.fx[G.day]; }
   { const nat = (f) => f.ctx.t === 'nc' || f.ctx.t === 'nt' ? 0 : 1; fixtures.sort((a, b) => nat(a) - nat(b)); }      // 같은 날 대표팀 경기가 있으면 내 경기는 대표팀 경기 우선
+  return { t, fixtures, silent };
+}
+function stepEnd(st) {
+  const { t, fixtures, silent } = st;
   for (const f of fixtures) {
     if (G.me!==null && !silent && !G.pendingMine && (mineIn(f.h) || mineIn(f.a))) { G.pendingMine = { ctx:f.ctx, h:f.h, a:f.a }; continue; }
-    simMatch(f.ctx, f.h, f.a);
+    simMatch(f.ctx, f.h, f.a, f.ne);
   }
   if (!G.pendingMine) flushFinish();
   for (const id in G.players) { const p = G.players[id]; if (p.inj>0) p.inj--; }
@@ -793,6 +799,42 @@ function step(silent) {
   if (t.m===1 && t.d===1) yearEnd();
   if (!silent && !G.wc) { if (t.dow===1) weeklyNews(); dailyNews(t); }
   return G.pendingMine;
+}
+// ----- 새 경기 엔진: 세부 진행 대회의 경기를 화면 뒤(웹 워커)에서 계산하도록 작업 목록을 만듦 -----
+function neHas(o, id, d) { if (o == null || d > 4) return false; if (o === id) return true; if (Array.isArray(o)) return o.some(x => neHas(x, id, d + 1)); if (typeof o === 'object') { for (const k in o) if (neHas(o[k], id, d + 1)) return true; } return false; }
+function neFull(ctx) {
+  const mp = G.me !== null ? me() : null; if (!mp || mp.retired && !mp.mgr || mp.club == null || G.wc) return false; const mc = clubOf(mp.club); if (!mc) return false;
+  if (ctx.t === 'lg') return ctx.id === mc.lg;
+  if (ctx.t === 'cup' || ctx.t === 'cont' || ctx.t === 'po') { const comp = compById(ctx.id); return !!comp && (neHas(comp.alive, mc.id, 0) || neHas(comp.ties, mc.id, 0) || neHas(comp.groups, mc.id, 0)); }
+  return false;
+}
+function neTeam(c, sq, tac0) {
+  const tac = Object.assign(Eng.defaultTactic(), tac0 || c.tactic || {}); const lu = Eng.buildLineup(sq, tac);
+  if (tac.mark == null) tac.mark = c.style === 'press' ? 2 : (c.style === 'counter' || c.style === 'direct') ? 0 : 1;
+  const ids = new Set(lu.map(e => e.p.id)), P = (p, x) => Object.assign({ id: p.id, name: p.name, sub: p.sub, a: p.a, ovr: p.ovr, cond: p.cond, foot: p.foot || (p.look && p.look.foot) || 'R', h: p.h }, x);
+  return { id: c.id, name: c.name, cc: c.cc, strength: c.strength, style: c.style || 'balanced', tactic: tac, xi: lu.map(e => P(e.p, { slot: e.slot, role: e.role })), bench: sq.filter(p => !ids.has(p.id)).sort((x, y) => y.ovr - x.ovr).slice(0, 9).map(p => P(p, { slot: p.sub })) };
+}
+function neSeed(day, h, a) { let x = (day * 73856093) ^ (h * 19349663) ^ (a * 83492791) ^ 0x5bd1e995; x = Math.imul(x ^ (x >>> 15), 2246822507); x = Math.imul(x ^ (x >>> 13), 3266489909); return (x ^ (x >>> 16)) >>> 0; }
+function neJob(f, day, ch, ca, sqH, sqA, tH, tA) {
+  const neutral = f.ctx.t === 'po' || (f.ctx.t === 'cont' && f.ctx.fin), home = neTeam(ch, sqH, tH), away = neTeam(ca, sqA, tA);
+  const sg = (t) => [t.tactic, t.xi.map(p => p.id + ':' + p.role), t.bench.map(p => p.id)];
+  return { f, key: day + '|' + f.h + '|' + f.a, sig: JSON.stringify([sg(home), sg(away), neutral]), home, away, neutral, seed: neSeed(day, f.h, f.a), hn: ch.name, an: ca.name, comp: f.ctx.t === 'lg' ? (leagueOf(f.ctx.id) || {}).name : (compById(f.ctx.id) || {}).name };
+}
+function nePreview(nd) {                                                                          // 앞으로 nd일 안의 세부 진행 경기(오늘 상태로 미리 계산용). 게임 상태는 바꾸지 않음
+  const out = []; if (G.wc) return out; const last = G.day + nd;
+  const add = (f, day) => { if (mineIn(f.h) || mineIn(f.a) || f.h >= 10000 || f.a >= 10000 || !neFull(f.ctx)) return; try { const ch = clubOf(f.h), ca = clubOf(f.a), sqH = availableSquad(ch, true), sqA = availableSquad(ca, true); if (sqH.length < 11 || sqA.length < 11) return; const pt = (c) => c.coachR ? Object.assign({}, c.tactic, { coach: c.coachR.tac, fam: c.fam == null ? 80 : c.fam }) : null, tH = pt(ch), tA = pt(ca); if (!tH || !tA) return;   // 경기 날 coachTac이 넣을 값과 같게(게임 상태는 안 바꿈)
+    out.push(neJob({ ctx: f.ctx, h: f.h, a: f.a }, day, ch, ca, sqH, sqA, tH, tA)); } catch (e) {} };
+  for (const lg of G.leagues) { let p = lg.ptr, hf = lg.half;
+    for (let k = 0; k < 6; k++) { const r = lg.rd[p]; if (!r) break; const day = r.day + hf; if (day > last) break; if (day > G.day) r.ms.forEach((m, i) => { if (i % 2 === hf) add({ ctx: { t: 'lg', id: lg.id }, h: m[0], a: m[1] }, day); }); if (hf === 0) hf = 1; else { hf = 0; p++; } } }
+  for (let day = G.day + 1; day <= last; day++) (G.fx[day] || []).forEach(f => add(f, day));
+  return out;
+}
+function neJobs(st) {                                                                             // stepBegin 뒤·stepEnd 앞에서 부름. 같은 날 내 경기는 제외(내 경기는 따로 진행)
+  const jobs = []; if (!st || st.silent) return jobs;
+  for (const f of st.fixtures) { if (mineIn(f.h) || mineIn(f.a) || !neFull(f.ctx) || f.h >= 10000 || f.a >= 10000) continue;
+    try { const ch = clubOf(f.h), ca = clubOf(f.a), sqH = availableSquad(ch, true), sqA = availableSquad(ca, true); if (sqH.length < 11 || sqA.length < 11) continue; coachTac(ch); coachTac(ca);
+      f.ne = { sqH, sqA, res: null }; const j = neJob(f, G.day, ch, ca, sqH, sqA); j.id = jobs.length; jobs.push(j); } catch (e) { f.ne = null; } }
+  return jobs;
 }
 function flushFinish() { while (pendingFinish.length) finishSeason(pendingFinish.shift()); }
 function sortedTable(lg) {
@@ -2115,6 +2157,27 @@ function mgrCerPress() {
   const g = mgrX(), cr = G.cer; if (!g || !cr) return null;
   g.press = { q: `🏆 ${cr.name} — 우승을 축하드립니다! 소감을 부탁드립니다.`, opts: [{ id: 'cfan', t: '팬 여러분 덕분입니다' }, { id: 'cteam', t: '선수단과 스태프가 만든 우승입니다' }, { id: 'cnext', t: '다음 목표는 더 큰 대회입니다' }], k: 'cer', derby: false, done: null }; return g.press;
 }
+function plPressGen(r) {                                                                       // 육성 모드 경기 후 인터뷰
+  if (G.mode === 'mgr' || !r || !(r.role === 'start' || r.role === 'sub')) return null; const m = me(); if (!m) return null;
+  const k = r.mineGoals > r.oppGoals ? 'w' : r.mineGoals < r.oppGoals ? 'l' : 'd', sc = r.myGoals ? ` ${r.myGoals}골${r.myAssists ? ' ' + r.myAssists + '도움' : ''}을 기록했는데,` : r.myAssists ? ` ${r.myAssists}도움을 기록했는데,` : '';
+  const Q = { w: [`승리 축하합니다.${sc} 오늘 경기 소감은?`, [['team', '동료들이 잘해 준 덕분입니다'], ['me', '오늘은 제 날이었습니다'], ['next', '들뜨지 않고 다음 경기를 준비하겠습니다']]],
+    l: [`아쉬운 패배입니다.${sc} 무엇이 부족했나요?`, [['sorry', '팬들께 죄송합니다. 더 노력하겠습니다'], ['coach', '전술이 우리와 맞지 않았던 것 같습니다'], ['work', '제가 더 잘했어야 했습니다']]],
+    d: [`무승부로 끝났습니다.${sc} 결과에 만족하나요?`, [['no', '이길 수 있는 경기였습니다'], ['pt', '승점 1점도 소중합니다'], ['team', '팀 모두 최선을 다했습니다']]] }[k];
+  G.plPress = { q: Q[0], opts: Q[1].map(([id, t]) => ({ id, t })), k, done: null }; return G.plPress;
+}
+function plPressPick(id) {
+  const pr = G.plPress, m = me(); if (!pr || pr.done || !m) return null; let mo = 0, tr = 0, fa = 0, text = '';
+  if (id === 'team') { mo = 2; tr = 1; text = '겸손한 태도에 동료들과의 사이가 좋아집니다.'; }
+  else if (id === 'me') { fa = 2; tr = -1; text = '자신감 넘치는 인터뷰가 화제가 됩니다. 감독은 조금 못마땅해합니다.'; }
+  else if (id === 'next') { tr = 2; text = '감독이 프로다운 자세를 높이 평가합니다.'; }
+  else if (id === 'sorry') { fa = 1; mo = -1; text = '팬들이 진심을 알아줍니다.'; }
+  else if (id === 'coach') { tr = -3; fa = 1; text = '감독 전술을 탓하는 말이 기사로 나갑니다. 감독의 신뢰가 떨어집니다.'; }
+  else if (id === 'work') { tr = 2; mo = -1; text = '책임감 있는 모습에 감독의 신뢰가 오릅니다.'; }
+  else if (id === 'no') { mo = 1; fa = 1; text = '승부욕이 있다는 평가를 받습니다.'; }
+  else if (id === 'pt') { tr = 1; text = '침착한 인터뷰였습니다.'; }
+  m.mor = clamp((m.mor || 50) + mo, 0, 100); m.trust = clamp((m.trust || 50) + tr, 0, 100); m.fame = clamp((m.fame || 0) + fa, 0, 100);
+  pr.done = { text, mo, tr, fa }; return pr.done;
+}
 function mgrPressPick(id) {
   const g = mgrX(), pr = g.press; if (!pr || pr.done) return null; const dm = pr.derby ? 1.6 : 1; let b = 0, f = 0, mo = 0, text = '';
   if (id === 'humble') { mo = 3; b = 0.5; f = 0.5; text = '"겸손한 감독이네요." 선수단 분위기가 좋아집니다.'; }
@@ -2186,6 +2249,6 @@ function mgrReplan(min) {                                                  // �
 }
 
 const NATFLAG = (c) => DD.FLAG[c] || (WCN[c] && WCN[c][1]) || '';
-const API2 = { mgrAbil, wcKO, koTied, wcExtra, wcAutoPick, wcSquadCheck, wcSquadSet, mgrK, SP_SLOT, mgrSponsorGen, mgrSponsorSign, mgrPreGen, mgrCerPress, renamePlayer, renameClub, NATFLAG, mgrTrophy, mgrX, STAFF, mgrStaffUp, mgrStaffCost, mgrStaffLv, mgrWage, mgrFanText, mgrPressGen, mgrPressPick, rivalOf, wcStart, wcInfo, wcRank, WCN, Eng, isMgr, mgrWin, createMgr, mgrOffers, mgrJobs, mgrGoal, mgrSquad, mgrLineup, mgrSetXi, mgrSetRole, mgrSetFormation, mgrSetInstr, mgrAutoXi, mgrMarket, mgrBuy, mgrSell, mgrValue, mgrStanding, mgrTakeJob, mgrTalkInfo, mgrTalkPick, mgrSub, mgrReplan, talkInfo, talkPick, posKinds: (sub) => POSK[sub] || POSK.ST, optInfo, nextEvent, plansOf, normPlan, mvpOf, get G() { return G; }, newWorld, newWorldGen, createMe, me, clubOf, leagueOf, compById, step, prepareMine, momentOptions, resolveMoment, finishMine, autoMine, sortedTable, topList, ratingList, acceptOffer, declineOffer, acceptRenewal, serialize, load, fmtDate, dateOf, dayOf, POS_KO, PLANS, price, MEET, answerMeeting, scoutOf, marketInfo, coachOf, PREFS, PREF_POS, momentText, negotiate, cancelPending, inWindow, nextWindowDay, pitchOf, finOf, sponsorAccept, sponsorDecline, setInv, INV, normStats, BOOTS, GEAR, AGENTS, shopBuy, shopOf, adAccept, adDecline, TRAITS, STYLE_KO, STYLE_DESC, ROLES, roleOf, setCust, setRoleTraining, mentorOf, pickMentor, ACH, flushFinish, startersOf, stageOf, lvl, seasonLabel, COUNTRIES: DD.COUNTRIES, NAT_KO: DD.NAT_KO, FLAG: DD.FLAG, NAT_CODES: DD.NAT_CODES, CODES: DD.CODES, NATK, matchTitle, mineIn, NT_WIN };
+const API2 = { mgrAbil, wcKO, koTied, wcExtra, wcAutoPick, wcSquadCheck, wcSquadSet, mgrK, SP_SLOT, mgrSponsorGen, mgrSponsorSign, mgrPreGen, mgrCerPress, renamePlayer, renameClub, NATFLAG, mgrTrophy, mgrX, STAFF, mgrStaffUp, mgrStaffCost, mgrStaffLv, mgrWage, mgrFanText, mgrPressGen, mgrPressPick, plPressGen, plPressPick, rivalOf, wcStart, wcInfo, wcRank, WCN, Eng, isMgr, mgrWin, createMgr, mgrOffers, mgrJobs, mgrGoal, mgrSquad, mgrLineup, mgrSetXi, mgrSetRole, mgrSetFormation, mgrSetInstr, mgrAutoXi, mgrMarket, mgrBuy, mgrSell, mgrValue, mgrStanding, mgrTakeJob, mgrTalkInfo, mgrTalkPick, mgrSub, mgrReplan, talkInfo, talkPick, posKinds: (sub) => POSK[sub] || POSK.ST, optInfo, nextEvent, plansOf, normPlan, mvpOf, get G() { return G; }, newWorld, newWorldGen, createMe, me, clubOf, leagueOf, compById, step, stepBegin, stepEnd, neJobs, nePreview, prepareMine, momentOptions, resolveMoment, finishMine, autoMine, sortedTable, topList, ratingList, acceptOffer, declineOffer, acceptRenewal, serialize, load, fmtDate, dateOf, dayOf, POS_KO, PLANS, price, MEET, answerMeeting, scoutOf, marketInfo, coachOf, PREFS, PREF_POS, momentText, negotiate, cancelPending, inWindow, nextWindowDay, pitchOf, finOf, sponsorAccept, sponsorDecline, setInv, INV, normStats, BOOTS, GEAR, AGENTS, shopBuy, shopOf, adAccept, adDecline, TRAITS, STYLE_KO, STYLE_DESC, ROLES, roleOf, setCust, setRoleTraining, mentorOf, pickMentor, ACH, flushFinish, startersOf, stageOf, lvl, seasonLabel, COUNTRIES: DD.COUNTRIES, NAT_KO: DD.NAT_KO, FLAG: DD.FLAG, NAT_CODES: DD.NAT_CODES, CODES: DD.CODES, NATK, matchTitle, mineIn, NT_WIN };
 Object.assign(API2, { rivalP, rivalInfo, agentNote, FAC, facLv, facCost, facUp, EVTS, evtInfo, evtPick, legendCheck, qTable, ntNext, confOf, NC_NAME, awayNT, offInfo, offStart, OFF_ACTS, tourPick, preDays, mePush, ORDERS, mgrSegment, OPT_N: (id) => (OPT[id] && OPT[id].n) || id, susOf, ovrSnap, hallList, careerOf, meRetire, retireOffers, meToMgr });
 if (typeof module !== 'undefined') module.exports = API2;

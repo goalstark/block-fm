@@ -139,9 +139,10 @@ async function loadSave() { try { const s = await idbGet('save'); if (s) { Core.
 function compLabel(ctx) { if (ctx.t==='lg') return lgName(ctx.id); if (ctx.t==='fr') return '🤝 ' + (ctx.name || '친선경기'); if (ctx.t==='nt') return ctx.cat && ctx.cat !== 'A' ? `${ctx.cat} 대표팀 친선경기` : 'A매치 친선경기'; const c = Core.compById(ctx.id); return c ? c.name + (ctx.g!==undefined ? ' 조별리그' : ctx.third ? ' 3·4위전' : c.rl ? ' '+c.rl : '') : '대회'; }
 function nextFixture(clubId) {
   const G = G0(), m = Core.me(); const c = Core.clubOf(clubId), lg = Core.leagueOf(c.lg); let best = null;
-  if (lg) for (let i=lg.ptr;i<lg.rd.length && !best;i++) { const r = lg.rd[i]; for (let k=0;k<r.ms.length;k++) { const [h,a] = r.ms[k]; if ((h===clubId||a===clubId) && (r.day + (k%2)) >= G.day) { best = { day: r.day + (k%2), h, a, label: `${lg.name} ${i+1}R` }; break; } } }
+  const lr = G.lastRes && G.lastRes[clubId], d0 = (!G.pendingMine && lr && lr.day === G.day) ? G.day + 1 : G.day;   // 오늘 경기를 이미 치렀으면 내일부터
+  if (lg) for (let i=lg.ptr;i<lg.rd.length && !best;i++) { const r = lg.rd[i]; for (let k=0;k<r.ms.length;k++) { const [h,a] = r.ms[k]; if ((h===clubId||a===clubId) && (r.day + (k%2)) >= d0) { best = { day: r.day + (k%2), h, a, label: `${lg.name} ${i+1}R` }; break; } } }
   const lim = best ? best.day : G.day + 90, cu = m.callup ? m.callup.id : -1;
-  for (let d=G.day; d<=lim; d++) { const fl = G.fx[d]; if (!fl) continue; for (const f of fl) if (f.h===clubId || f.a===clubId || f.h===cu || f.a===cu) { if (!best || d < best.day) best = { day:d, h:f.h, a:f.a, label: compLabel(f.ctx), nt: f.ctx.t==='nt' }; } }
+  for (let d=d0; d<=lim; d++) { const fl = G.fx[d]; if (!fl) continue; for (const f of fl) if (f.h===clubId || f.a===clubId || f.h===cu || f.a===cu) { if (!best || d < best.day) best = { day:d, h:f.h, a:f.a, label: compLabel(f.ctx), nt: f.ctx.t==='nt' }; } }
   return best;
 }
 // ---------- 공통 ----------
@@ -155,6 +156,8 @@ function mtile(k, v, s) {                                                       
   const num = m[1], unit = (m[2] || '') + ' 원', n = num.length, fs = n <= 5 ? 20 : n <= 6 ? 17 : n <= 7 ? 14.5 : 12.5;
   return `<div class="tile"><div class="dim">${k}</div><div class="big mny" style="font-size:${fs}px">${num}</div><div class="mu">${unit}</div><div class="s" style="color:#9DB0A4">${s}</div></div>`;
 }
+function cols3(a, b, c) { return `<div class="hcols c3"><div class="hcol">${a}</div><div class="hcol">${b}</div><div class="hcol">${c}</div></div>`; }
+function cols(l, r) { return `<div class="hcols"><div class="hcol">${l}</div><div class="hcol">${r}</div></div>`; }
 function tile(k,v,s,c) { return `<div class="tile"><div class="dim">${k}</div><div class="big">${v}</div><div class="s" style="color:${c||'#9DB0A4'}">${s}</div></div>`; }
 const won = (v) => { v = Math.round(v); const a = Math.abs(v); return (v<0?'-':'') + (a >= 10000 ? (a/10000).toFixed(a>=100000?0:1)+'억' : a.toLocaleString()+'만') + ' 원'; };
 function offerModal(i) {
@@ -185,7 +188,7 @@ function animBars() { requestAnimationFrame(() => requestAnimationFrame(() => do
 function roleCard(m) {
   const c = Core.clubOf(m.club); if (c.kind==='nt') return '';
   const r = Core.roleOf(m), fit = Math.round(r.fit), lab = fit >= 2 ? '잘 맞음' : fit >= -3 ? '보통' : '부족', col = fit >= 2 ? '#C6F36B' : fit >= -3 ? '#9DB0A4' : '#FFB27A';
-  return `<div class="card"><div class="row"><b>감독이 원하는 역할</b><span class="tag">${Core.STYLE_KO[r.style]||''}</span></div><div class="dim">${esc(c.name)}은(는) ${Core.STYLE_DESC[r.style]||''}</div><div class="row" style="margin-top:6px"><span><b>${r.n}</b> <span class="dim">(${r.k.map(k=>AT_KO[k]).join('·')})</span></span><span style="color:${col}">적합도 ${lab}</span></div><div class="dim">역할에 맞을수록 경기 후 신뢰가 더 오르고, 어긋나면 덜 오릅니다.</div><button class="btn sec wide" data-act="roletrain">역할 맞춤 특훈 시작</button></div>`;
+  return `<div class="card"><div class="row"><b>감독이 원하는 역할</b><span class="tag">${Core.STYLE_KO[r.style]||''}</span></div><div class="dim">${esc(c.name)}은(는) ${Core.STYLE_DESC[r.style]||''}</div><div class="row" style="margin-top:6px"><span><b>${r.n}</b> <span class="dim">(${r.k.map(k=>AT_KO[k]).join('·')})</span></span><span style="color:${col}">적합도 ${lab}</span></div><div class="dim">역할에 맞을수록 경기 후 신뢰가 더 오르고, 어긋나면 덜 오릅니다.</div><button class="btn sec wide" data-act="roletrain">맞춤 특훈</button></div>`;
 }
 function custPick(m) {
   const keys = m.sub==='GK' ? ['REF','HAN','KIC','AER','DEC'] : ['FIN','PAS','CRS','DRI','TEC','HEA','TAK','MAR','VIS','OTB','POS','DEC','COM','WOR','AGG','PAC','STA','STR','AGI','JUM'];
@@ -201,7 +204,7 @@ function shopCard(m) {
   const sh = Core.shopOf(m), now = Core.G.day, B = Core.BOOTS.map((x,i)=>i? `<button class="opt ${sh.boots===i&&now<=sh.bUntil?'on':''}" data-act="shop" data-id="boots:${i}"><b>${x.n}</b><span class="dim">${won(x.p)} · 평점 +${x.r} · 1년</span></button>`:'').join(''),
   G = Core.GEAR.map((x,i)=>i? `<button class="opt ${sh.gear===i?'on':''}" data-act="shop" data-id="gear:${i}"><b>${x.n}</b><span class="dim">${won(x.p)} · 부상 -${Math.round(x.inj*100)}% · 회복 +${x.rec}</span></button>`:'').join(''),
   A = Core.AGENTS.map((x,i)=>`<button class="opt ${sh.ag===i?'on':''}" data-act="shop" data-id="agent:${i}"><b>${x.n}</b><span class="dim">수수료 ${Math.round(x.fee*100)}% · 이적제안 ×${x.o} · 광고 ×${x.ad}${x.fame?' · 인지도 '+x.fame+'↑':''}</span></button>`).join('');
-  return `<div class="card"><div class="dim">축구화 (현재: ${Core.BOOTS[now<=sh.bUntil?sh.boots:0].n})</div><div class="opts">${B}</div><div class="dim">회복 장비</div><div class="opts">${G}</div><div class="dim">에이전트</div><div class="opts">${A}</div></div>`;
+  return `<div class="card shop"><div class="dim">축구화 (현재: ${Core.BOOTS[now<=sh.bUntil?sh.boots:0].n})</div><div class="opts">${B}</div><div class="dim">회복 장비</div><div class="opts">${G}</div><div class="dim">에이전트</div><div class="opts">${A}</div></div>`;
 }
 function finCard(m) {
   const f = Core.finOf(m), c = Core.clubOf(m.club), pro = c.kind==='pro';
@@ -209,7 +212,7 @@ function finCard(m) {
   const spOf = f.spOff.map((o,i)=>`<div class="card gl"><b>${esc(o.b)}</b> <span class="dim">월 ${won(o.m)} · ${o.years}년</span><div class="row g8"><button class="btn" data-act="spa" data-id="${i}">수락</button><button class="btn sec" data-act="spd" data-id="${i}">거절</button></div></div>`).join('');
   const out = f.tax + f.cost + f.inv, inv = Core.INV.map((x,i)=>`<button class="opt ${(m.inv||0)===i?'on':''}" data-act="inv" data-id="${i}"><b>${x.n}</b><span class="dim">${x.c?'월 '+won(x.c)+' · 성장 +'+Math.round((x.g-1)*100)+'%':'비용 없음'}</span></button>`).join('');
   const led = f.log.slice(0,6).map(l=>`<tr><td>${l.y%100}.${String(l.m).padStart(2,'0')}</td><td>${l.wage}</td><td>${l.sp+l.bonus}</td><td>${l.tax+l.live+l.inv}</td><td><b style="color:${l.net>=0?'#C6F36B':'#FFB27A'}">${l.net}</b></td></tr>`).join('');
-  return `<div class="sec">재정</div><div class="tiles">${tile('주급', pro?won(m.ct.wage):'—', pro?'연봉 약 '+won(m.ct.wage*52):'프로 계약 전')}${mtile('잔고', won(f.bal), '누적 순이익')}${mtile('누적 수입', won(f.earn+f.sp+f.bonus), '급여 '+won(f.earn))}${mtile('누적 지출', won(out+(f.shopCost||0)), '세금 '+won(f.tax))}</div><div class="card"><div class="dim">수입 내역 — 급여 ${won(f.earn)} · 스폰서 ${won(f.sp)} · 보너스(골·도움·MVP·계약·광고) ${won(f.bonus)}</div><div class="dim">지출 내역 — 세금 ${won(f.tax)} · 생활·에이전트 ${won(f.cost)} · 자기 투자 ${won(f.inv)} · 장비 ${won(f.shopCost||0)}</div></div><div class="sec">스폰서</div>${spOf}<div class="card">${spOn}</div><div class="sec">광고 <span class="dim">월 1회 · 누적 ${won(f.ad)} (${f.adN}회)</span></div>${f.adOff.map((o,i)=>`<div class="card gl"><b>${esc(o.b)}</b> <span class="tag">${o.k}</span> <span class="dim">출연료 ${won(o.fee)} · 피로 +${o.fat} · ${o.d}일</span><div class="row g8"><button class="btn" data-act="ada" data-id="${i}">촬영</button><button class="btn sec" data-act="add" data-id="${i}">거절</button></div></div>`).join('') || '<div class="card dim">들어온 광고 제안이 없습니다. 인지도 20 이상이면 제안이 옵니다. 부진할 때 찍으면 감독 신뢰가 깎입니다.</div>'}<div class="sec">장비·에이전트 <span class="dim">게임 내 수입으로 구매</span></div>${shopCard(m)}<div class="sec">자기 투자 <span class="dim">매달 비용</span></div><div class="opts">${inv}</div>${led?`<div class="sec">월별 수지 <span class="dim">(만 원)</span></div><div class="card"><table class="tb"><tr><th>월</th><th>급여</th><th>스폰·보너스</th><th>지출</th><th>순이익</th></tr>${led}</table></div>`:''}`;
+  return `<div class="hcols c3"><div class="hcol"><div class="sec">재정</div><div class="tiles">${tile('주급', pro?won(m.ct.wage):'—', pro?'연봉 약 '+won(m.ct.wage*52):'프로 계약 전')}${mtile('잔고', won(f.bal), '누적 순이익')}${mtile('누적 수입', won(f.earn+f.sp+f.bonus), '급여 '+won(f.earn))}${mtile('누적 지출', won(out+(f.shopCost||0)), '세금 '+won(f.tax))}</div><div class="card"><div class="dim">수입 내역 — 급여 ${won(f.earn)} · 스폰서 ${won(f.sp)} · 보너스(골·도움·MVP·계약·광고) ${won(f.bonus)}</div><div class="dim">지출 내역 — 세금 ${won(f.tax)} · 생활·에이전트 ${won(f.cost)} · 자기 투자 ${won(f.inv)} · 장비 ${won(f.shopCost||0)}</div></div><div class="sec">스폰서</div>${spOf}<div class="card">${spOn}</div><div class="sec">광고 <span class="dim">월 1회 · 누적 ${won(f.ad)} (${f.adN}회)</span></div>${f.adOff.map((o,i)=>`<div class="card gl"><b>${esc(o.b)}</b> <span class="tag">${o.k}</span> <span class="dim">출연료 ${won(o.fee)} · 피로 +${o.fat} · ${o.d}일</span><div class="row g8"><button class="btn" data-act="ada" data-id="${i}">촬영</button><button class="btn sec" data-act="add" data-id="${i}">거절</button></div></div>`).join('') || '<div class="card dim">들어온 광고 제안이 없습니다. 인지도 20 이상이면 제안이 옵니다. 부진할 때 찍으면 감독 신뢰가 깎입니다.</div>'}</div><div class="hcol"><div class="sec">장비·에이전트 <span class="dim">게임 내 수입으로 구매</span></div>${shopCard(m)}</div><div class="hcol"><div class="sec">자기 투자 <span class="dim">매달 비용</span></div><div class="opts">${inv}</div>${led?`<div class="sec">월별 수지 <span class="dim">(만 원)</span></div><div class="card"><table class="tb"><tr><th>월</th><th>급여</th><th>스폰·보너스</th><th>지출</th><th>순이익</th></tr>${led}</table></div>`:''}</div></div>`;
 }
 function potCard(m) {
   const l = (m.potLog||[]).slice().reverse().map(x=>`<div class="li"><span class="dim">${x[0]}</span> 잠재 ${x[1]} → <b style="color:${x[2]>x[1]?'#C6F36B':x[2]<x[1]?'#FFB27A':'#9DB0A4'}">${x[2]}</b></div>`).join('');
@@ -248,22 +251,43 @@ function homeView() {
   const G = G0(), m = Core.me(), c = Core.clubOf(m.club);
   const nf = nextFixture(m.club); let nx = '';
   if (nf) { const h = Core.clubOf(nf.h), a = Core.clubOf(nf.a); const d = nf.day - G.day; nx = `<div class="card"><div class="row"><span class="dim">다음 경기 · ${Core.fmtDate(nf.day)} ${d===0?'· 오늘':'· D-'+d}</span><span class="tag">${esc(nf.label)}</span></div><div class="vs"><div><i class="dot" style="background:${h.col}"></i>${esc(h.name)}</div><b>VS</b><div><i class="dot" style="background:${a.col}"></i>${esc(a.name)}</div></div><div class="dim">전력 ${Math.round(h.strength)} : ${Math.round(a.strength)}</div></div>`; }
-  const plans = (Core.normPlan(m), Object.entries(Core.plansOf(m))).map(([id,p]) => `<button class="opt ${m.plan===id?'on':''}" data-act="plan" data-id="${id}"><b>${p.n}</b><span class="dim">${id==='custom'?(m.cust&&m.cust.length?m.cust.map(k=>AT_KO[k]).join('·'):'직접 선택'):(p.k.map(k=>AT_KO[k]).join('·')||'피로 회복')}</span></button>`).join('');
+  const PSN = { '골 결정력': '결정력', '헤딩·점프': '헤딩', '침투·오프더볼': '침투', '몸싸움·키핑': '몸싸움', '연계 패스': '패스', '개인 특훈': '특훈' };
+  const plans = (Core.normPlan(m), Object.entries(Core.plansOf(m))).map(([id,p]) => `<button class="opt ${m.plan===id?'on':''}" data-act="plan" data-id="${id}" title="${esc(p.n)}"><b>${PSN[p.n] || p.n}</b><span class="dim">${id==='custom'?(m.cust&&m.cust.length?m.cust.map(k=>AT_KO[k]).join('·'):'직접 선택'):(p.k.map(k=>AT_KO[k]).join('·')||'피로 회복')}</span></button>`).join('');
   const offers = m.offers.map(offerCard).join('');
   const ren = m.renewal ? `<div class="card gl"><b>${esc(c.name)} 재계약 제안</b><div class="dim">주급 ${won(m.renewal.wage)} · ${m.renewal.years}년</div><div class="row g8"><button class="btn" data-act="ren">수락</button></div></div>` : '';
-  const logs = m.log.slice(0,5).map(l => `<div class="li"><span class="dim">${Core.fmtDate(l[0]).slice(5,10)}</span> ${esc(l[1])}</div>`).join('') || '<div class="dim">아직 기록이 없습니다.</div>';
+  const logs = m.log.slice(0,3).map(l => `<div class="li"><span class="dim">${Core.fmtDate(l[0]).slice(5,10)}</span> ${esc(l[1])}</div>`).join('') || '<div class="dim">아직 기록이 없습니다.</div>';
   const inj = (m.inj>0 ? `<div class="card warn">부상 중 · ${m.inj}일 남음</div>` : '') + (m.sus && (m.sus.c > 0 || m.sus.n > 0) ? `<div class="card warn">🟥 출전 정지 · ${m.sus.c > 0 ? `클럽 경기 ${m.sus.c}경기` : ''}${m.sus.c > 0 && m.sus.n > 0 ? ' · ' : ''}${m.sus.n > 0 ? `대표팀 ${m.sus.n}경기` : ''} 남음</div>` : '') + (m.yc && m.yc.c >= 3 ? `<div class="card">🟨 경고 ${m.yc.c}회 누적 — 5회가 되면 1경기 출전 정지</div>` : '');
   const cu = m.callup ? `<div class="card gl">${esc(m.callup.name)} 소집 중 — 대표팀 경기를 앞두고 있습니다.</div>` : '';
   const stage = Core.stageOf(c);
   const feel = m.inj>0 ? '😣 부상 중이에요' : m.fat>75 ? '😮‍💨 많이 지쳤어요' : m.mor>=75 ? '😄 컨디션 최고!' : m.mor<45 ? '😟 사기가 낮아요' : '🙂 준비됐어요';
   const hero = `<div class="card hero"><div class="herochar">${sprH(m, c, 46, m.plan==='rest'?'sleepy':m.inj>0?'':'train')}</div><div><div class="dim">${feel}</div><div><b>${esc(m.name)}</b> <span class="dim">종합 ${m.ovr} · ${m.plan==='rest'?'휴식 중':'훈련 중'}</span></div></div></div>`;
-  const meet = m.meet ? `<div class="card gl"><div class="row"><b>감독 면담 요청</b><span class="tag">${esc(m.meet.coach)}</span></div><div class="dim">${esc(m.meet.title)} — 감독이 불렀습니다.</div><button class="btn wide" data-act="meet">면담하러 가기</button></div>` : '';
-  const fw = m.fat >= 75 && m.plan !== 'rest' ? `<div class="card warn"><b>😮‍💨 피로 ${Math.round(m.fat)} — 부상 위험</b><div class="dim">피로가 75를 넘으면 성장이 절반으로 줄고 선발 확률이 떨어집니다.${m.autoRest !== false ? ' 자동 관리가 켜져 있어 80부터 알아서 쉽니다.' : ''}</div><button class="btn sec wide" data-act="plan" data-id="rest">오늘부터 휴식으로 바꾸기</button></div>` : '';
-  return topbar() + `<div class="body">${hero}${meet}${fw}${evtCard()}${offCard(m)}${inj}${cu}${pendCard(m)}${offers}${ren}${nx}${snsCard(m)}
+  const meet = m.meet ? `<div class="card gl"><div class="row"><b>감독 면담 요청</b><span class="tag">${esc(m.meet.coach)}</span></div><div class="dim">${esc(m.meet.title)} — 감독이 불렀습니다.</div><button class="btn wide" data-act="meet">면담하기</button></div>` : '';
+  const fw = m.fat >= 75 && m.plan !== 'rest' ? `<div class="card warn"><b>😮‍💨 피로 ${Math.round(m.fat)} — 부상 위험</b><div class="dim">피로가 75를 넘으면 성장이 절반으로 줄고 선발 확률이 떨어집니다.${m.autoRest !== false ? ' 자동 관리가 켜져 있어 80부터 알아서 쉽니다.' : ''}</div><button class="btn sec wide" data-act="plan" data-id="rest">휴식으로 변경</button></div>` : '';
+  const L1 = `${hero}${meet}${fw}${evtCard()}${offCard(m)}${inj}${cu}${pendCard(m)}${offers}${ren}${nx}
   <div class="tiles">${tile('종합',m.ovr,'잠재 '+m.pot)}${tile('피로',Math.round(m.fat),m.fat>70?'위험':'양호',m.fat>70?'#FFB27A':'#C6F36B')}${tile('사기',Math.round(m.mor),'')}${tile('신뢰',Math.round(m.trust),m.trust<45?'부족':'보통')}</div>
   <div class="dim">현재 단계: ${stage==='프로' ? '프로 · '+lgName(c.lg) : lgName(c.lg)}</div>
-  <div class="sec">오늘 훈련 <span class="dim">매일 적용</span></div><div class="opts">${plans}</div>${m.plan==='custom'?custPick(m):''}${trainCard(m)}<div class="card lnk" data-act="gogrow"><b>역할·멘토·잠재력 보기</b><span class="dim">내 선수 › 성장 ›</span></div>
-  <div class="sec">최근 기록</div><div class="card">${logs}</div></div>`;
+${snsCard(m)}`;
+  const T1 = `<div class="sec">오늘 훈련</div><div class="opts hplan">${plans}</div>${m.plan==='custom'?custPick(m):''}${trainCard(m)}<div class="card lnk pon" data-act="gogrow"><b>역할·멘토·잠재력 보기</b><span class="dim">내 선수 › 성장 ›</span></div><div class="sec">최근 기록</div><div class="card">${logs}</div>${worldCards(m.club, 'news')}`;
+  return topbar() + `<div class="body">${cols3(L1, T1, worldCards(m.club, 'rt'))}</div>`;
+}
+function lgResults(lg, maxDay) {                                                      // 그 리그의 가장 최근 경기일 결과(같은 날 두 번에 나눠 치르면 둘 다)
+  const G = G0(); let last = -1; const rs = []; lg.clubs.forEach(id => { const r = G.lastRes[id]; if (r && !r.fr && r.h === id && lg.clubs.includes(r.a) && (maxDay == null || r.day <= maxDay)) rs.push(r); });
+  rs.sort((a, b) => b.day - a.day); if (!rs.length) return rs; last = rs[0].day;
+  const k = Math.max(1, Math.floor(lg.clubs.length / 2)), cut = Math.min(last - 1, rs[Math.min(k, rs.length) - 1].day);   // 한 라운드만큼은 보여 줌(연기 경기가 따로 있어도)
+  return rs.filter(r => r.day >= cut);
+}
+function worldCards(clubId, part) {                                                    // part: 'rt' = 결과·순위만, 'news' = 뉴스만                                                          // 홈 화면: 우리 리그 다른 경기 결과 · 순위표 · 뉴스
+  const G = G0(), c = Core.clubOf(clubId), lg = c && Core.leagueOf(c.lg); if (!lg) return '';
+  const nm = (id) => { const x = Core.clubOf(id); return x ? x.name : '-'; };
+  const res = lgResults(lg).slice(0, 8).map(r => `<div class="wres ${r.h === clubId || r.a === clubId ? 'me' : ''}"><span class="wt">${esc(nm(r.h))}</span><b>${r.gh} : ${r.ga}</b><span class="wt r">${esc(nm(r.a))}</span></div>`).join('');
+  const tb = Core.sortedTable(lg), myR = tb.indexOf(clubId), show = tb.map((id, i) => [id, i]).filter(([id, i]) => i < 5 || Math.abs(i - myR) <= 1);
+  let prev = -1; const rows = show.map(([id, i]) => { const t = lg.table[id] || {}, gap = prev >= 0 && i > prev + 1 ? '<div class="wtb gap">⋯</div>' : ''; prev = i;
+    return gap + `<div class="wtb ${id === clubId ? 'me' : ''}"><span>${i + 1}</span><span class="wt">${esc(nm(id))}</span><span>${(t.w || 0) + (t.d || 0) + (t.l || 0)}</span><span>${(t.gf || 0) - (t.ga || 0)}</span><b>${t.pts || 0}</b></div>`; }).join('');
+  const news = G.news.filter(n => !n.me).slice(0, part ? 3 : 5).map(n => `<div class="li"><span class="dim">${Core.fmtDate(n.d).slice(5, 10)}</span> ${NEWS_IC[n.type] || '📰'} ${esc(n.text)}</div>`).join('');
+  const A = (res ? `<div class="sec">최근 결과 <span class="dim">${esc(lg.name)}</span></div><div class="card wcard">${res}</div>` : '')
+    + `<div class="sec">순위 <span class="dim" data-act="tab" data-id="league" style="float:right">전체 ›</span></div><div class="card wcard"><div class="wtb hd"><span>#</span><span class="wt">팀</span><span>경기</span><span>득실</span><b>승점</b></div>${rows}</div>`;
+  const B = news ? `<div class="sec">뉴스 <span class="dim" data-act="tab" data-id="news" style="float:right">전체 ›</span></div><div class="card">${news}</div>` : '';
+  return part === 'rt' ? A : part === 'news' ? B : A + B;
 }
 const NCHIPS = [['all','전체'],['me','내 소식'],['transfer','이적'],['rumor','이적설'],['match','경기'],['cup','대회'],['nat','대표팀'],['youth','유망주'],['season','시즌']];
 function newsView() {
@@ -353,10 +377,18 @@ function leagueView() {
     sub += hs;
     const fresh = lg.hist.length && Object.values(lg.table || {}).every(t => !t.p), autoPast = S.sea == null && !S.seaUser && fresh && S.lt!=='hist';
     const past = S.sea != null && S.lt!=='hist' ? lg.hist[S.sea] : autoPast ? lg.hist[lg.hist.length - 1] : null;
-    inner = past ? pastView(lg, past, S.lt) : S.lt==='table' ? tableView(lg) : S.lt==='team' ? teamView(lg) : S.lt==='hist' ? (lg.hist.length ? lg.hist.map((h,i)=>[h,i]).reverse().map(([h,i]) => `<div class="card" data-act="lsea" data-id="${i}" style="cursor:pointer"><b>${h.season}</b> 우승 ${clubLink(h.champ)} <span class="dim" style="float:right">상세 ›</span><div class="dim">${h.top?`득점왕 ${esc(h.top[0])} ${h.top[1]}골`:''}${h.mvp?` · ${IC.crown} MVP ${esc(h.mvp[0])}`:''}${h.aw && h.aw.young?` · 🌱 영플레이어 ${esc(h.aw.young[0])}`:''}${h.aw && h.aw.ast?` · 🅰 도움왕 ${esc(h.aw.ast[0])}`:''}</div>${h.aw && h.aw.b11 && h.aw.b11.length ? `<div class="dim s11">베스트11: ${h.aw.b11.map(r => esc(r[0])).join(', ')}</div>` : ''}</div>`).join('') : '<div class="dim">아직 끝난 시즌이 없습니다.</div>') : listView(lg, S.lt);
+    inner = past ? pastView(lg, past, S.lt) : S.lt==='table' ? cols(tableView(lg), lgSide(lg)) : S.lt==='team' ? teamView(lg) : S.lt==='hist' ? (lg.hist.length ? lg.hist.map((h,i)=>[h,i]).reverse().map(([h,i]) => `<div class="card" data-act="lsea" data-id="${i}" style="cursor:pointer"><b>${h.season}</b> 우승 ${clubLink(h.champ)} <span class="dim" style="float:right">상세 ›</span><div class="dim">${h.top?`득점왕 ${esc(h.top[0])} ${h.top[1]}골`:''}${h.mvp?` · ${IC.crown} MVP ${esc(h.mvp[0])}`:''}${h.aw && h.aw.young?` · 🌱 영플레이어 ${esc(h.aw.young[0])}`:''}${h.aw && h.aw.ast?` · 🅰 도움왕 ${esc(h.aw.ast[0])}`:''}</div>${h.aw && h.aw.b11 && h.aw.b11.length ? `<div class="dim s11">베스트11: ${h.aw.b11.map(r => esc(r[0])).join(', ')}</div>` : ''}</div>`).join('') : '<div class="dim">아직 끝난 시즌이 없습니다.</div>') : listView(lg, S.lt);
     head = past ? `<div class="dim">${autoPast ? '새 시즌 개막 전 · ' : ''}${lg.name} · ${past.season} 시즌 최종${past.n?` · ${past.n}경기`:''}</div>` : `<div class="dim">${lg.name} · ${Math.min(lg.ptr,lg.rd.length)}/${lg.rd.length}라운드</div>`;
   }
   return `<div class="top"><div class="ttl">순위·대회</div>${head}</div><div class="chips">${ctop}</div>${sub}<div class="body">${inner}</div>`;
+}
+function lgSide(lg) {                                                                     // 순위표 옆: 최근 결과 · 다음 라운드
+  const G = G0(), my = Core.me() ? Core.me().club : -1, nm = (id) => { const x = Core.clubOf(id); return x ? x.name : '-'; };
+  const row = (h, a, mid) => `<div class="wres ${h === my || a === my ? 'me' : ''}"><span class="wt">${clubLink(h)}</span><b>${mid}</b><span class="wt r">${clubLink(a)}</span></div>`;
+  const rs = lgResults(lg).slice(0, 12), played = (x) => { const q = G.lastRes[x[0]]; return q && q.day === x[2]; };
+  let nx = []; for (let p = lg.ptr; p < lg.rd.length && !nx.length; p++) { const r = lg.rd[p]; nx = r.ms.map(([h, a], i) => [h, a, r.day + (i % 2)]).filter(x => x[2] >= G.day && !played(x)); }
+  return (rs.length ? `<div class="sec">최근 결과 <span class="dim">${Core.fmtDate(rs[0].day).slice(5, 10)}</span></div><div class="card wcard">${rs.map(x => row(x.h, x.a, x.gh + ' : ' + x.ga)).join('')}</div>` : '')
+    + (nx.length ? `<div class="sec">다음 라운드 <span class="dim">${Core.fmtDate(nx[0][2]).slice(5, 10)}</span></div><div class="card wcard">${nx.map(x => row(x[0], x[1], 'vs')).join('')}</div>` : '');
 }
 function attrBars(p) { const keys = p.sub==='GK' ? ['REF','HAN','KIC','AER','DEC'] : Object.keys(p.a); return `<div class="attrs">${keys.map(k => `<div class="at"><span>${AT_KO[k]||k}</span><i><b style="width:${p.a[k]}%;background:${p.a[k]>=75?'#C6F36B':p.a[k]>=55?'#6FBF8A':'#7A8F82'}"></b></i><em>${p.a[k]}</em></div>`).join('')}</div>`; }
 function histTable(p) {
@@ -367,21 +399,22 @@ function histTable(p) {
   return `<table class="tb"><tr><th>시즌</th><th>팀</th><th>출전</th><th>${IC.ball}</th><th>${IC.boot}</th><th>${IC.star}</th><th>컵</th></tr>${cur}${rows.map(h=>`<tr><td>${h[0]}</td><td>${clubLink(h[1])}<div class="dim s9">${esc(lgName(h[2]))}</div></td><td>${h[3]}</td><td>${h[5]}</td><td>${h[6]}</td><td>${h[7]?f1(h[7]):'-'}</td><td>${cup(h[11]||0,h[12]||0)}</td></tr>`).join('')}<tr class="sum"><td colspan=2>통산${p.me?'':' (표시 구간)'}</td><td>${tot[0]}</td><td>${tot[1]}</td><td>${tot[2]}</td><td></td><td></td></tr></table>${(!p.me && p.hist.length>15)?'<div class="dim">최근 15시즌만 표시됩니다.</div>':''}<div class="dim">컵 = 컵·대륙대회 출전-골</div>`;
 }
 function xferList(p) { if (!p.xfers||!p.xfers.length) return ''; return `<div class="sec">이적 이력</div><div class="card">${p.xfers.slice().reverse().map(x=>`<div class="li"><span class="dim">${Core.fmtDate(x[0]).slice(0,10)}</span> ${x[1]!==null?esc(Core.clubOf(x[1]).name):'자유계약'} → ${esc(Core.clubOf(x[2]).name)} ${x[3]>0?`<span class="dim">(${x[3]}억)</span>`:''}</div>`).join('')}</div>`; }
-function profileHTML(p) {
+function profileHTML(p, extra) {                                                     // extra가 있으면(내 선수) 세 칸: 프로필·추가 정보 / 기록 / 능력치
   const c = p.club!==null ? Core.clubOf(p.club) : null;
   const head = p.me ? mySprite(56) : `<span class="spr" style="width:56px;height:119px;background-image:url(${sprite(lookOf(p),c?(p.sub==='GK'?gkKitFor(c):[c.col,c.col2]):null)})"></span>`;
   const nt = p.nst && p.nst.a>0 ? `<span class="tag">대표 ${p.nst.a}경기 ${p.nst.g}골</span>` : '';
-  return `<div class="prof">${head}<div><div class="ttl">${esc(p.name)} <button class="btn sm sec" data-act="rnopen" data-id="p:${p.id}" aria-label="이름 변경">✏</button></div><div class="dim">${Core.POS_KO[p.sub]} · ${p.age}세 · ${Core.NATK(p.nat)} · ${c?esc(c.name):'무소속'}</div><div class="row g8" style="flex-wrap:wrap"><span class="tag">종합 ${p.ovr}</span>${p.me?`<span class="tag">잠재 ${p.pot}</span>`:''}<span class="tag">계약 ${p.ct.until}</span>${nt}</div>${p.inj>0?`<div class="dim" style="color:#FFB27A">부상 ${p.inj}일</div>`:''}</div></div><div class="sec">시즌별 기록</div>${histTable(p)}${xferList(p)}<div class="sec">능력치</div>${attrBars(p)}`;
+  const ph = `<div class="prof">${head}<div><div class="ttl">${esc(p.name)} <button class="btn sm sec" data-act="rnopen" data-id="p:${p.id}" aria-label="이름 변경">✏</button></div><div class="dim">${Core.POS_KO[p.sub]} · ${p.age}세 · ${Core.NATK(p.nat)} · ${c?esc(c.name):'무소속'}</div><div class="row g8" style="flex-wrap:wrap"><span class="tag">종합 ${p.ovr}</span>${p.me?`<span class="tag">잠재 ${p.pot}</span>`:''}<span class="tag">계약 ${p.ct.until}</span>${nt}</div>${p.inj>0?`<div class="dim" style="color:#FFB27A">부상 ${p.inj}일</div>`:''}</div></div>`, hs = `<div class="sec">시즌별 기록</div><div class="tbw">${histTable(p)}</div>${xferList(p)}`, at = `<div class="sec">능력치</div>${attrBars(p)}`;
+  return extra != null ? cols3(ph + extra, hs, at) : ph + cols(hs, at);
 }
 const ME_TABS = [['prof','프로필'],['grow','성장'],['fin','재정'],['ach','업적·면담']];
 function subChips(cur, tabs, act) { return `<div class="chips">${tabs.map(([i,n])=>`<button class="chip ${cur===i?'on':''}" data-act="${act}" data-id="${i}">${n}</button>`).join('')}</div>`; }
 function meView() {
   const m = Core.me(), tr = Core.TRAITS[m.trait] || Core.TRAITS.grinder; let body = '';
   const pf = (m.prefs||[]).map(x => (Core.PREFS[x]||{}).n).filter(Boolean);
-  if (S.mt==='prof') body = `${profileHTML(m)}${m.age >= 32 ? `<div class="card"><div class="row"><b>현역 은퇴</b><button class="btn sm sec" data-act="retire">은퇴하기</button></div><div class="dim">은퇴하면 명예의 전당에 오르고, 같은 세계에서 감독으로 이어서 할 수 있습니다.</div></div>` : ''}${(m.b11n || 0) ? `<div class="card"><b>⭐ 시즌 베스트11 ${m.b11n}회</b></div>` : ''}${(m.awards || []).length ? `<div class="card"><b>🏆 수상 경력</b>${m.awards.slice().reverse().map(a => `<div class="li dim">${esc(a[0])} ${esc(a[1])} — <b>${esc(a[2])}</b></div>`).join('')}</div>` : ''}<div class="card"><div class="row"><b>신체·성향</b><span class="tag">${tr.n}</span></div><div class="dim">키 ${m.h||178}cm · 선호 플레이: ${pf.length?pf.join(', '):'없음'}</div><div class="dim">${tr.d}</div></div>`;
-  else if (S.mt==='grow') body = `${growCard(m)}${rivalCard(m)}${roleCard(m)}${potCard(m)}${mentorCard(m)}`;
+  if (S.mt==='prof') body = profileHTML(m, `${m.age >= 32 ? `<div class="card"><div class="row"><b>현역 은퇴</b><button class="btn sm sec" data-act="retire">은퇴하기</button></div><div class="dim">은퇴하면 명예의 전당에 오르고, 같은 세계에서 감독으로 이어서 할 수 있습니다.</div></div>` : ''}${(m.b11n || 0) ? `<div class="card"><b>⭐ 시즌 베스트11 ${m.b11n}회</b></div>` : ''}${(m.awards || []).length ? `<div class="card"><b>🏆 수상 경력</b>${m.awards.slice().reverse().map(a => `<div class="li dim">${esc(a[0])} ${esc(a[1])} — <b>${esc(a[2])}</b></div>`).join('')}</div>` : ''}<div class="card"><div class="row"><b>신체·성향</b><span class="tag">${tr.n}</span></div><div class="dim">키 ${m.h||178}cm · 선호 플레이: ${pf.length?pf.join(', '):'없음'}</div><div class="dim">${tr.d}</div></div>`);
+  else if (S.mt==='grow') body = cols3(`${growCard(m)}${potCard(m)}`, `${roleCard(m)}${mentorCard(m)}`, rivalCard(m));
   else if (S.mt==='fin') body = finCard(m);
-  else body = `${achCard(m)}${meetLogCard(m)}`;
+  else body = cols(achCard(m), meetLogCard(m));
   return `<div class="top"><div class="ttl">내 선수</div></div>${subChips(S.mt, ME_TABS, 'mt')}<div class="body">${body}</div>`;
 }
 function growCard(m) {                                                                      // 성장 그래프: 월별 종합 능력치 + 처음 대비 많이 오른 능력치
@@ -412,19 +445,19 @@ function scoutView(m) {
   const fk = (k) => `${AT_KO[k]||k} ${m.a[k]}`;
   const gc = { S:'#FFE45C', A:'#C6F36B', 'B+':'#8EDB8A', B:'#9DB0A4', C:'#FFB27A', D:'#FF8A7A' }[sc.grade];
   const ints = sc.interest.map(x => `<div class="li">${clubLink(x.id)} <span class="tag">${x.lv}</span> <span class="dim">${lgName(Core.clubOf(x.id).lg)}</span></div>`).join('') || '<div class="dim">아직 관심을 보이는 구단이 없습니다.</div>';
-  return `<div class="card gl"><div class="row"><b>스카우트 종합 평가</b><span class="dim">정확도 ${sc.unc<=2?'높음':sc.unc<=4?'보통':'낮음'} (인지도 ${Math.round(sc.fame)})</span></div><div class="tiles t3"><div class="tile"><div class="dim">현재 능력</div><div class="big" style="color:${gc}">${sc.grade}</div><div class="s">종합 ${m.ovr}</div></div><div class="tile"><div class="dim">성장 잠재력</div><div class="big">${stars}</div><div class="s">추정 ${sc.lo}~${sc.hi}</div></div><div class="tile"><div class="dim">시장 가치</div><div class="big">${sc.value}억</div><div class="s">원</div></div></div></div>
+  return `<div class="hcols"><div class="hcol"><div class="card gl"><div class="row"><b>스카우트 종합 평가</b><span class="dim">정확도 ${sc.unc<=2?'높음':sc.unc<=4?'보통':'낮음'} (인지도 ${Math.round(sc.fame)})</span></div><div class="tiles t3"><div class="tile"><div class="dim">현재 능력</div><div class="big" style="color:${gc}">${sc.grade}</div><div class="s">종합 ${m.ovr}</div></div><div class="tile"><div class="dim">성장 잠재력</div><div class="big">${stars}</div><div class="s">추정 ${sc.lo}~${sc.hi}</div></div><div class="tile"><div class="dim">시장 가치</div><div class="big">${sc.value}억</div><div class="s">원</div></div></div></div>
   <div class="sec">강점 · 약점</div><div class="card"><div class="dim">강점</div><div class="chips w">${sc.strong.map(k=>`<span class="tag">${fk(k)}</span>`).join('')}</div><div class="dim">약점</div><div class="chips w">${sc.weak.map(k=>`<span class="tag warn">${fk(k)}</span>`).join('')}</div></div>
-  <div class="sec">스카우트 코멘트</div><div class="card">${sc.tips.map(t=>`<div class="li">• ${esc(t)}</div>`).join('')}</div>
-  <div class="sec">관심을 보이는 구단</div><div class="card">${ints}<div class="dim">실제 제안은 이적 시장 기간에 구단 합의 후 도착합니다.</div></div>`;
+  </div><div class="hcol"><div class="sec">스카우트 코멘트</div><div class="card">${sc.tips.map(t=>`<div class="li">• ${esc(t)}</div>`).join('')}</div>
+  <div class="sec">관심을 보이는 구단</div><div class="card">${ints}<div class="dim">실제 제안은 이적 시장 기간에 구단 합의 후 도착합니다.</div></div></div></div>`;
 }
 function marketView(m) {
   const G = G0(), mi = Core.marketInfo(), c = Core.clubOf(m.club);
   const mt = G.news.filter(n=>n.type==='transfer').slice(0,12).map(n=>`<div class="news">${esc(n.text)}</div>`).join('');
   const fa = mi.fa.map(p => `<div class="li">${pLink(p)} <span class="dim">${Core.POS_KO[p.sub]} · ${p.age}세</span> <span class="tag">종합 ${p.ovr}</span></div>`).join('') || '<div class="dim">자유계약 선수가 없습니다.</div>';
   const contract = c.kind==='pro' ? (m.ct.until <= Core.dateOf(G.day).y + (Core.dateOf(G.day).m>=7?1:0) ? '계약 만료 임박 — 사전 협상(자유계약) 제안이 올 수 있습니다.' : `계약 ${m.ct.until}년까지 — 이적하려면 구단 합의 후 이적 시장에 합류합니다.`) : '프로 계약 전입니다.';
-  return `<div class="card ${mi.open?'gl':''}"><div class="row"><b>이적 시장</b><span class="tag ${mi.open?'on':''}">${mi.open?'열려 있음':'마감'}</span></div><div class="dim">${mi.open?'지금은 이적이 가능한 기간입니다.':`다음 이적 시장까지 ${mi.days}일 (${Core.fmtDate(mi.next).slice(0,10)})`}</div><div class="dim">이적 기간: 1월~2월 중순, 7월~9월 초</div><div class="dim">${contract}</div></div>
+  return `<div class="hcols"><div class="hcol"><div class="card ${mi.open?'gl':''}"><div class="row"><b>이적 시장</b><span class="tag ${mi.open?'on':''}">${mi.open?'열려 있음':'마감'}</span></div><div class="dim">${mi.open?'지금은 이적이 가능한 기간입니다.':`다음 이적 시장까지 ${mi.days}일 (${Core.fmtDate(mi.next).slice(0,10)})`}</div><div class="dim">이적 기간: 1월~2월 중순, 7월~9월 초</div><div class="dim">${contract}</div></div>
   <div class="sec">자유계약(FA) 선수 <span class="dim">상위 10명</span></div><div class="card">${fa}</div>
-  <div class="sec">최근 이적 소식</div>${mt||'<div class="dim">아직 소식이 없습니다.</div>'}`;
+  </div><div class="hcol"><div class="sec">최근 이적 소식</div>${mt||'<div class="dim">아직 소식이 없습니다.</div>'}</div></div>`;
 }
 function contractView() {
   const m = Core.me(), c = Core.clubOf(m.club), G = G0(); let body = '';
@@ -598,7 +631,7 @@ function bgmApply() {
 }
 function sndSet(k, on) { SND[k] = on; try { localStorage.setItem('bfm_' + k, on ? '1' : '0'); } catch (e) {} if (k === 'bgm') bgmApply(); }
 function settingsModal() {
-  return `<div class="ttl">설정</div><div class="sec">저장·불러오기</div><div class="dim">자동 저장은 매 진행마다 이뤄집니다. 칸에 따로 저장해 두면 되돌릴 수 있어요.</div>${slotRows(true)}<div class="sec">백업 코드</div><div class="dim">앱을 지우고 다시 설치할 때를 대비해 코드를 복사해 두세요(메모 앱 등에 붙여넣기). 새로 설치한 뒤 아래 칸에 붙여넣고 복원하면 이어서 할 수 있습니다.</div><textarea id="bkbox" rows="3" style="width:100%;background:#101814;color:#EAF1EC;border:1px solid #2A3A30;border-radius:10px;padding:8px;font-size:11px" placeholder="백업 코드"></textarea><div class="row g8"><button class="btn sec" data-act="bkcopy" style="flex:1">백업 코드 복사</button><button class="btn sec" data-act="bkrestore" style="flex:1">코드로 복원</button></div><div class="sec">글자·버튼 크기</div><div class="row g8">${FS_OPT.map(([v,n])=>`<button class="btn ${fsGet()===v?'':'sec'}" data-act="fs" data-id="${v}" style="flex:1">${n}</button>`).join('')}</div><div class="dim">경기 화면 필드는 그대로, 메뉴·목록·버튼 크기만 바뀝니다.</div><div class="sec">소리</div><div class="row g8"><button class="btn ${SND.sfx?'':'sec'}" data-act="snd" data-id="sfx" style="flex:1">효과음 ${SND.sfx?'ON':'OFF'}</button><button class="btn ${SND.bgm?'':'sec'}" data-act="snd" data-id="bgm" style="flex:1">배경음악 ${SND.bgm?'ON':'OFF'}</button></div><div class="dim">경기 중에는 배경음악이 잠시 멈추고 경기 소리만 나옵니다.</div><div class="sec">경기 화면</div><div class="row g8">${['hy', 'lp'].map(k => `<button class="btn ${viewNow() === k ? '' : 'sec'}" data-act="mview" data-id="${k}" style="flex:1;white-space:nowrap">${VIEW_S[k]}</button>`).join('')}</div><div class="dim">로우폴리는 가볍고, 하이브리드는 조명·재질이 화려합니다. 하이브리드가 느린 폰에서는 자동으로 로우폴리로 바뀝니다. 그림만 바뀌고 경기 결과는 똑같습니다.</div><div class="sec">업데이트</div><div class="row g8" style="align-items:center"><div class="grow">현재 버전 <b>v${APP_VER}</b>${updNewer() ? ` <span class="tag">새 버전 v${esc(String(UPD.info.ver || ''))}</span>` : ''}</div><button class="btn sec" data-act="updchk">업데이트 확인</button></div><div class="dim">게임을 켤 때 새 버전이 있는지 자동으로 확인하고 알려드려요. 인터넷이 없으면 조용히 넘어갑니다.</div>${(() => { try { const g = G0(); if (!g || g.mode === 'mgr' || g.me == null) return ''; const m = Core.me(); const on = m.autoRest !== false; return `<div class="sec">선수 관리</div><div class="row g8" style="align-items:center"><div class="grow"><b>피로 자동 관리</b><div class="dim">피로가 80을 넘으면 55까지 자동으로 쉬어 갑니다.</div></div><button class="btn ${on ? '' : 'sec'}" data-act="autorest">${on ? 'ON' : 'OFF'}</button></div>`; } catch (e) { return ''; } })()}<div class="sec">게임</div><button class="btn sec wide" data-act="reset">새 게임 시작</button><div class="sec">사업자 정보</div><div class="card bizinfo"><div class="ddak l">${ddakLogo(34)}<b>딱알 솔루션</b></div><div class="dim">상호: 딱알 솔루션 | 대표: 양문희</div><div class="dim">사업자등록번호: 798-17-02137</div><div class="dim">통신판매업 신고: 제2024-광주동구-0120호</div><div class="dim">주소: 광주 동구 선교로 38-33 (선교동, 선교2차 우방아이유쉘 리포레) 207-1002</div><div class="dim">전화: 010-5642-4272 | 이메일: huraimuni@naver.com</div></div>`;
+  return `<div class="ttl">설정</div><div class="hcols c3"><div class="hcol"><div class="sec">저장·불러오기</div><div class="dim">자동 저장은 매 진행마다 이뤄집니다. 칸에 따로 저장해 두면 되돌릴 수 있어요.</div>${slotRows(true)}</div><div class="hcol"><div class="sec">백업 코드</div><div class="dim">앱을 지우고 다시 설치할 때를 대비해 코드를 복사해 두세요(메모 앱 등에 붙여넣기). 새로 설치한 뒤 아래 칸에 붙여넣고 복원하면 이어서 할 수 있습니다.</div><textarea id="bkbox" rows="3" style="width:100%;background:#101814;color:#EAF1EC;border:1px solid #2A3A30;border-radius:10px;padding:8px;font-size:11px" placeholder="백업 코드"></textarea><div class="row g8"><button class="btn sec" data-act="bkcopy" style="flex:1">코드 복사</button><button class="btn sec" data-act="bkrestore" style="flex:1">코드로 복원</button></div><div class="sec">글자·버튼 크기</div><div class="row g8">${FS_OPT.map(([v,n])=>`<button class="btn ${fsGet()===v?'':'sec'}" data-act="fs" data-id="${v}" style="flex:1">${n}</button>`).join('')}</div><div class="dim">경기 화면 필드는 그대로, 메뉴·목록·버튼 크기만 바뀝니다.</div><div class="sec">소리</div><div class="row g8"><button class="btn ${SND.sfx?'':'sec'}" data-act="snd" data-id="sfx" style="flex:1">효과음 ${SND.sfx?'ON':'OFF'}</button><button class="btn ${SND.bgm?'':'sec'}" data-act="snd" data-id="bgm" style="flex:1">배경음악 ${SND.bgm?'ON':'OFF'}</button></div><div class="dim">경기 중에는 배경음악이 잠시 멈추고 경기 소리만 나옵니다.</div><div class="sec">경기 화면</div><div class="row g8">${['hy', 'lp'].map(k => `<button class="btn ${viewNow() === k ? '' : 'sec'}" data-act="mview" data-id="${k}" style="flex:1;white-space:nowrap">${VIEW_S[k]}</button>`).join('')}</div><div class="dim">로우폴리는 가볍고, 하이브리드는 조명·재질이 화려합니다. 하이브리드가 느린 폰에서는 자동으로 로우폴리로 바뀝니다. 그림만 바뀌고 경기 결과는 똑같습니다.</div></div><div class="hcol"><div class="sec">업데이트</div><div class="row g8" style="align-items:center"><div class="grow">현재 버전 <b>v${APP_VER}</b>${updNewer() ? ` <span class="tag">새 버전 v${esc(String(UPD.info.ver || ''))}</span>` : ''}</div><button class="btn sec" data-act="updchk">업데이트 확인</button></div><div class="dim">게임을 켤 때 새 버전이 있는지 자동으로 확인하고 알려드려요. 인터넷이 없으면 조용히 넘어갑니다.</div>${(() => { try { const g = G0(); if (!g || g.mode === 'mgr' || g.me == null) return ''; const m = Core.me(); const on = m.autoRest !== false; return `<div class="sec">선수 관리</div><div class="row g8" style="align-items:center"><div class="grow"><b>피로 자동 관리</b><div class="dim">피로가 80을 넘으면 55까지 자동으로 쉬어 갑니다.</div></div><button class="btn ${on ? '' : 'sec'}" data-act="autorest">${on ? 'ON' : 'OFF'}</button></div>`; } catch (e) { return ''; } })()}<div class="sec">게임</div><button class="btn sec wide" data-act="reset">새 게임 시작</button><div class="sec">사업자 정보</div><div class="card bizinfo"><div class="ddak l">${ddakLogo(34)}<b>딱알 솔루션</b></div><div class="dim">상호: 딱알 솔루션 | 대표: 양문희</div><div class="dim">사업자등록번호: 798-17-02137</div><div class="dim">통신판매업 신고: 제2024-광주동구-0120호</div><div class="dim">주소: 광주 동구 선교로 38-33 (선교동, 선교2차 우방아이유쉘 리포레) 207-1002</div><div class="dim">전화: 010-5642-4272 | 이메일: huraimuni@naver.com</div></div></div></div>`;
 }
 function teamView(lg) {
   const G = G0(), me = Core.me();
@@ -641,7 +674,7 @@ function clubModal(id) {
 function setupView() {
   const n = S.sel.length, est = S.sel.reduce((s,c)=>s+(c==='KOR'?1560:c==='USA'?1250:1380),0) + (S.sel.some(c=>CO[c].slots>0)?300:0);
   const cards = Core.CODES.map(c => { const C = CO[c], on = S.sel.includes(c); return `<button class="opt ${on?'on':''}" data-act="sel" data-id="${c}"><b>${on?'✓ ':''}${Core.FLAG[c]||''} ${C.name}</b><span class="dim">${C.l1.name}${C.l2?' · '+C.l2.name:''}</span></button>`; }).join('');
-  return `<div class="top"><div class="ttl">월드 설정 <span class="dim">${S.mode==='mgr'?'· 감독 모드':'· 선수 육성'}</span></div><div class="dim">${n}/10개국</div></div><div class="body"><div class="dim">진행할 나라를 최대 10개까지 고르세요. 고른 나라의 1부·2부·유스 리그, 컵대회, 승강제가 전부 정밀 시뮬레이션되고, 선택하지 않은 나라는 만들어지지 않습니다.</div><div class="opts">${cards}</div><div class="card"><div class="dim">예상 선수 수 약 ${est.toLocaleString()}명 · 대륙대회(유럽·아시아·아프리카·남미·북중미)는 선택한 나라 팀과 외부 초청팀이 함께 참가합니다. 월드 생성에 몇 초가 걸립니다.</div></div><button class="btn wide" data-act="world" ${n<1?'disabled':''}>이 월드로 시작하기</button><button class="btn sec wide" data-act="modeback">← 모드 다시 고르기</button>${Object.keys(S.slots||{}).length?`<div class="sec">저장된 게임 불러오기</div>${slotRows(false)}`:''}</div>`;
+  return `<div class="top"><div class="ttl">월드 설정 <span class="dim">${S.mode==='mgr'?'· 감독 모드':'· 선수 육성'}</span></div><div class="dim">${n}/10개국</div></div><div class="body"><div class="dim">진행할 나라를 최대 10개까지 고르세요. 고른 나라의 1부·2부·유스 리그, 컵대회, 승강제가 전부 정밀 시뮬레이션되고, 선택하지 않은 나라는 만들어지지 않습니다.</div><div class="opts o3">${cards}</div><div class="card"><div class="dim">예상 선수 수 약 ${est.toLocaleString()}명 · 대륙대회(유럽·아시아·아프리카·남미·북중미)는 선택한 나라 팀과 외부 초청팀이 함께 참가합니다. 월드 생성에 몇 초가 걸립니다.</div></div><button class="btn wide" data-act="world" ${n<1?'disabled':''}>월드 시작</button><button class="btn sec wide" data-act="modeback">← 모드 선택</button>${Object.keys(S.slots||{}).length?`<div class="sec">저장된 게임 불러오기</div>${slotRows(false)}`:''}</div>`;
 }
 const NAT_CONT = { EU: 'ENG ESP ITA GER FRA NED POR BEL CRO SRB DEN SUI SCO AUT TUR POL SWE NOR CZE GRE UKR RUS ROU HUN IRL WAL NIR FIN SVK SVN BIH ALB MKD MNE BUL ISL', AS: 'KOR JPN CHN AUS IRN SAU QAT VNM THA UZB IRQ UAE KSA IND IDN MAS', AF: 'EGY MAR RSA SEN NGA GHA CIV ALG TUN CMR MLI', SA: 'BRA ARG COL URU CHI PAR ECU PER VEN BOL', NA: 'USA MEX CAN CRC JAM HON PAN' };
 function natToCc(nat) {                                                   // 국적 → 가장 가까운 선택 리그(같은 나라 > 같은 대륙에서 가장 강한 리그)
@@ -664,17 +697,17 @@ function creatorView() {
   const sw = (key,map) => `<div class="chips">${Object.keys(map).map(v=>`<button class="sw ${c[key]===v?'on':''}" data-act="cr" data-k="${key}" data-id="${v}" style="background:#${map[v]}" aria-label="${v}"></button>`).join('')}</div>`;
   const age = c.stage==='youth' ? 15 : 19;
   const natOpts = ['KOR'].concat(Core.NAT_CODES.filter(x=>x!=='KOR')).map(n=>`<option value="${n}" ${c.nat===n?'selected':''}>${Core.NATK(n)}</option>`).join('');
-  return `<div class="top"><div class="ttl">캐릭터 만들기</div><div class="dim">${Core.fmtDate(G.day)} 시작</div></div><div class="body"><div class="card row g8"><span class="spr" style="width:96px;height:204px;background-image:url(${sprite({skin:c.skin,hair:c.hair,style:c.style},['#1E8F4E','#F3F3F3'])})"></span><div class="grow"><div class="dim">이름</div><input id="nm" value="${esc(c.name)}" maxlength="8"><div class="dim" style="margin-top:8px">${age}세 · ${c.stage==='youth'?'유스·학생 단계에서 시작':'프로 신인'}</div></div></div>
+  return `<div class="top"><div class="ttl">캐릭터 만들기</div><div class="dim">${Core.fmtDate(G.day)} 시작</div></div><div class="body"><div class="hcols"><div class="hcol"><div class="card row g8"><span class="spr" style="width:96px;height:204px;background-image:url(${sprite({skin:c.skin,hair:c.hair,style:c.style},['#1E8F4E','#F3F3F3'])})"></span><div class="grow"><div class="dim">이름</div><input id="nm" value="${esc(c.name)}" maxlength="8"><div class="dim" style="margin-top:8px">${age}세 · ${c.stage==='youth'?'유스·학생 단계에서 시작':'프로 신인'}</div></div></div>
   <div class="sec">국적 <span class="dim">대표팀 선발에 영향</span></div><select id="natsel">${natOpts}</select>
-  <div class="sec">피부색</div>${sw('skin',SKIN_C)}<div class="sec">머리 모양</div>${ch('style',Object.keys(STYLE_N),STYLE_N)}<div class="sec">머리 색</div>${sw('hair',HAIR_C)}<div class="sec">포지션</div>${ch('pos',['ST','W','AM','CM','DM','FB','CB','GK'],Core.POS_KO)}
-  <div class="sec">키 <span class="dim">${c.h}cm · 크면 헤딩·몸싸움↑ 작으면 스피드·민첩↑</span></div><input type="range" id="hrange" min="160" max="200" value="${c.h}" style="width:100%">
+  <div class="sec">피부색</div>${sw('skin',SKIN_C)}<div class="sec">머리 모양</div>${ch('style',Object.keys(STYLE_N),STYLE_N)}<div class="sec">머리 색</div>${sw('hair',HAIR_C)}
+  <div class="sec">키 <span class="dim">${c.h}cm · 크면 헤딩·몸싸움↑ 작으면 스피드·민첩↑</span></div><input type="range" id="hrange" min="160" max="200" value="${c.h}" style="width:100%"></div><div class="hcol"><div class="sec">포지션</div>${ch('pos',['ST','W','AM','CM','DM','FB','CB','GK'],Core.POS_KO)}
   <div class="sec">선호 플레이 <span class="dim">최대 3개 · ${(c.prefs||[]).length}/3</span></div><div class="chips w">${(Core.PREF_POS[c.pos]||[]).map(k=>`<button class="chip ${(c.prefs||[]).includes(k)?'on':''}" data-act="pref" data-id="${k}">${Core.PREFS[k].n}</button>`).join('')}</div><div class="dim">선호 플레이는 경기 중 해당 선택지의 성공률이 오르고 관련 능력치가 조금 높게 시작합니다.</div>
   <div class="sec">플레이 성향 <span class="dim">성장 방식에 영향</span></div><div class="opts">${Object.entries(Core.TRAITS).map(([id,t])=>`<button class="opt ${c.trait===id?'on':''}" data-act="cr" data-k="trait" data-id="${id}"><b>${t.n}</b><span class="dim">${t.d}</span></button>`).join('')}</div>
   <div class="sec">시작 단계</div>${ch('stage',['youth','pro'],{youth:'유스·학교 (15세)',pro:'프로 신인 (19세)'})}
   <div class="sec">리그 국가</div><div class="chips w">${S.sel.map(x=>`<button class="chip ${c.cc===x?'on':''}" data-act="cr" data-k="cc" data-id="${x}">${Core.FLAG[x]||''} ${CO[x].name}</button>`).join('')}</div>
   <div class="sec">고향 <span class="dim">고향 지역 팀에서 랜덤 시작</span></div><div class="row g8"><select id="homesel" style="flex:1"><option value="">전체 지역</option>${creatorRegions().map(([r,n])=>`<option value="${esc(r)}" ${c.home===r?'selected':''}>${esc(r)} (${n}팀)</option>`).join('')}</select><button class="btn sec" data-act="rehome">🎲 다시 뽑기</button></div>
   <div class="sec">입단 팀</div><select id="clubsel">${clubs.map(x=>`<option value="${x.id}" ${c.club===x.id?'selected':''}>${esc(x.name)} (${lgName(x.lg)} · 전력 ${Math.round(x.strength)})</option>`).join('')}</select>
-  <button class="btn wide" data-act="start">이 선수로 시작하기</button></div>`;
+  <button class="btn wide" data-act="start">선수 시작</button></div></div></div>`;
 }
 // ---------- 경기 ----------
 let MV = null;
@@ -1891,7 +1924,7 @@ function emitAt(M, min, anim) {
   for (const o of out.reverse()) MV.log.unshift(o);
   if (anim) { const ch = {}; (M.evx || []).forEach(y => { if ((y.t === 'yc' || y.t === 'rc') && y.defer && !y.shown && !y.dead) { const s0 = y.ms ? 'm' : 'o', ix = sideOf(s0).indexOf(y.p); if (ix > 0) ch[s0 + ix] = 1; } }); MV.chase = ch; }
 }
-const SPD = [1, 1.5, 2], BASE_MS = 1600;
+const SPD = [1, 1.5, 2, 3], BASE_MS = 3600;   // 1배속 = 경기 1분에 3.6초(90분 약 5분 30초)
 function spdGet() { try { const v = +localStorage.getItem('bfm_spd'); if (SPD.includes(v)) return v; } catch (e) {} return 1; }
 function spdMs() { return Math.round(BASE_MS / (S.spd || (S.spd = spdGet()))); }
 // 경기 보기: 풀(전체) / 하이라이트(골·결정적 기회·슈퍼세이브·퇴장·내 장면 앞뒤만 정상 속도, 나머지는 빠르게 지나감)
@@ -1923,8 +1956,9 @@ function placeMe(M) {
 function startMatch() {
   if (S.matchOpen) return;
   try { if (!G0() || !G0().pendingMine) return; } catch (e) { return; }
-  if (isM() && !S.mgrGo) { if (G0().pendingMine) { mgrPre(); render(); } return; } S.mgrGo = false;
-  const M = Core.prepareMine(); if (!M) return;
+  if (isM() && !S.mgrGo) { if (G0().pendingMine && S.modalKind !== 'press') { mgrPre(); render(); } return; } S.mgrGo = false;   // 기자회견 중이면 그대로 둠
+  if (!isM() && !S.plGo) { playPre(); render(); return; } S.plGo = false;
+  const g0 = G0(), M = (g0.mm && g0.mm.pm === g0.pendingMine) ? g0.mm : Core.prepareMine(); if (!M) return;   // 명단 발표 때 정한 출전 여부를 그대로 씀
   const PT = pickPitch(M);
   MV = { ...(() => { const sd = newMatchSeed(M); return { seed: sd, rng: mb32(sd) }; })(), clk: 0, tq: [], min: 0, timer: null, paused: false, log: [], over: false, momentOpen: null, speed: spdMs(), ball: { x: 50, y: 32 }, poss: 'm', holder: null, pos: { m: [], o: [] }, ballFree: false, red: {}, pitch: PT, kit: pickKits(M, PT), t: 0, rt: 0, kick: 0, act: null, dec: 1, els: null, raf: 0, last: 0, run: {}, tgt: { m: [], o: [] }, mst: sortSt(M.stMine), ost: sortSt(M.stOpp), fxT: null, st: { m: { pt: 0, sh: 0, sot: 0, xg: 0, pa: 0, pm: 0 }, o: { pt: 0, sh: 0, sot: 0, xg: 0, pa: 0, pm: 0 } }, heat: new Array(60).fill(0), my: { pa: 0, pm: 0 } };
   placeMe(M); S.vm = S.vm || vmGet(); MV.hl = S.vm === 'hl' || S.vm === 'mine'; MV.keys = keysFor(M); if (MV.hl && !hlNear() && M.role !== 'bench' && M.role !== 'inj' && M.role !== 'sus' && M.role !== 'away') { MV.speed = 40; MV.hlFast = true; }
@@ -2069,7 +2103,7 @@ function statView(M) {
   const [gm, go] = scoreAt(MV.min);
   return `<div class="sec">경기 통계</div><div class="stnm"><span>${esc(M.mine.name)}</span><span>${esc(M.opp.name)}</span></div>${row('점유율', pa, 100 - pa, pa + '%', (100 - pa) + '%')}${row('슈팅', A.sh, B.sh)}${row('유효슈팅', A.sot, B.sot)}${row('기대득점 xG', A.xg.toFixed(2), B.xg.toFixed(2), A.xg.toFixed(2), B.xg.toFixed(2))}${row('주요 패스', A.pa, B.pa)}${row('패스 성공률', pct(A), pct(B), pct(A) + '%', pct(B) + '%')}<div class="dim" style="margin-top:6px">득점 ${gm} : ${go} — 슈팅·패스·점유는 지금 화면의 플레이 기준입니다.</div>`;
 }
-const INSTR_L = { width: ['폭', ['좁게', '보통', '넓게']], build: ['빌드업', ['짧은 패스', '혼합', '롱볼']], line: ['수비 라인', ['낮게', '중간', '높게']], press: ['압박', ['낮음', '중간', '높음']], tempo: ['템포', ['느리게', '보통', '빠르게']], ment: ['성향', ['수비적', '균형', '공격적']], trans: ['전환', ['안정', '보통', '빠른 역습']] };
+const INSTR_L = { width: ['폭', ['좁게', '보통', '넓게']], build: ['빌드업', ['짧게', '혼합', '롱볼']], line: ['라인', ['낮게', '중간', '높게']], press: ['압박', ['낮음', '중간', '높음']], tempo: ['템포', ['느림', '보통', '빠름']], ment: ['성향', ['수비', '균형', '공격']], trans: ['전환', ['안정', '보통', '역습']] };
 function tacView(M) {
   const card = (c, st) => { const t = c.tactic || {}; return `<div class="tacc"><b>${esc(c.name)}</b><span class="tf">${esc(t.formation || '4-4-2')}</span><div class="tacg">${Object.keys(INSTR_L).map(k => `<i><em>${INSTR_L[k][0]}</em>${INSTR_L[k][1][t[k] == null ? 1 : t[k]]}</i>`).join('')}</div></div>`; };
   const me = Core.me(), role = { GK: '골키퍼', CB: '센터백', FB: '풀백', DM: '수비형 미드필더', CM: '중앙 미드필더', AM: '공격형 미드필더', W: '윙어', ST: '스트라이커' }[me.sub] || me.sub;
@@ -2106,7 +2140,7 @@ function renderMatch0() {
   const roleTxt = M.role==='mgr' ? '감독석' : M.role==='start' ? '선발 출전' : M.role==='sub' ? (MV && MV.min >= M.from ? `${M.from}분 교체 투입` : `벤치 → ${M.from}분 투입 예정`) : M.role==='inj' ? '부상으로 결장' : M.role==='sus' ? '출전 정지 (징계)' : M.role==='away' ? '대표팀 차출로 결장' : '벤치 (출전 명단 제외)';
   $('#mh').innerHTML = `<div class="dim">${esc(M.title)} · ${Core.fmtDate(G.day)}</div><div class="sc"><div>${crest(M.h,18)} ${esc(M.h.name)}</div><b>${sh} : ${sa}</b><div>${esc(M.a.name)} ${crest(M.a,18)}</div></div><div class="dim">${MV.so ? '승부차기 ' + MV.so.sm + ' : ' + MV.so.so : (MV.etOn ? '연장 ' : '') + MV.min + "'"} · ${roleTxt}</div><div class="bar"><i style="width:${Math.min(100, MV.min / (MV.etOn ? 120 : 90) * 100)}%"></i></div>`;
   $('#mb').className = 'mb' + (MV.momentOpen || MV.talk ? ' hasdec' : MV.over ? ' isover' : ''); $('#mb').innerHTML = `${MV.momentOpen || MV.talk ? dec : mtabs() + ((S.mtab || 'flow') === 'flow' || !MV.over ? dec : '<button class="btn wide" data-act="mend" style="margin:4px 0">결과 확인</button>')}${MV.momentOpen || MV.talk || (S.mtab || 'flow') === 'flow' ? `<div class="sec">경기 흐름</div>${MV.log.map(x => `<div class="li ev ${x.cls||''}"><span class="mn">${x.min}'</span><span class="ico">${x.ic}</span><span class="et">${x.t}</span></div>`).join('') || '<div class="dim">킥오프!</div>'}` : S.mtab === 'ana' && MV.over ? anaView(M) : S.mtab === 'stat' ? statView(M) : S.mtab === 'tac' ? tacView(M) : matchMeView(M)}`;
-  $('#mf').innerHTML = MV.over ? '' : `<div class="spd">${S.mfOpen ? [['full', '풀'], ['hl', '하이라이트'], ['mine', '내 장면만']].map(([k, n]) => `<button class="chip ${(S.vm || 'full') === k ? 'on' : ''}" data-act="mvm" data-id="${k}">${n}</button>`).join('') + ['hy', 'lp'].map(k => `<button class="chip ${viewNow() === k ? 'on' : ''}" data-act="mview" data-id="${k}">${VIEW_S[k]}</button>`).join('') + SPD.map(v => `<button class="chip ${(S.spd||1)===v?'on':''}" data-act="mspd" data-id="${v}">${v}배속</button>`).join('') + '<button class="chip on" data-act="mfold">닫기 ✕</button>' : `<button class="chip vset" data-act="mset">⚙ 설정 · ${VM_N[S.vm || 'full']} · ${S.spd || 1}배속</button>`}${MV.momentOpen || MV.mgrPanel ? '' : (M.role==='mgr' ? `<div class="seg qm">${['수비적', '균형', '공격적'].map((n, v) => `<button class="${((M.mine.tactic || {}).ment == null ? 1 : M.mine.tactic.ment) === v ? 'on' : ''}" data-act="mment" data-id="${v}">${n}</button>`).join('')}</div>` + '<button class="btn sec" data-act="mpopen">전술·교체</button>' : '<button class="btn sec" data-act="mpopen">전술·교체 보기</button>') + '<button class="btn sec" data-act="mskip">끝까지 자동 진행</button>'}<button class="btn sec" data-act="mexit">나가기</button></div>`;
+  $('#mf').innerHTML = MV.over ? '' : `<div class="spd">${S.mfOpen ? [['full', '풀'], ['hl', '하이라이트'], ['mine', '내 장면만']].map(([k, n]) => `<button class="chip ${(S.vm || 'full') === k ? 'on' : ''}" data-act="mvm" data-id="${k}">${n}</button>`).join('') + ['hy', 'lp'].map(k => `<button class="chip ${viewNow() === k ? 'on' : ''}" data-act="mview" data-id="${k}">${VIEW_S[k]}</button>`).join('') + SPD.map(v => `<button class="chip ${(S.spd||1)===v?'on':''}" data-act="mspd" data-id="${v}">${v}배속</button>`).join('') + '<button class="chip on" data-act="mfold">닫기 ✕</button>' : `<button class="chip vset" data-act="mset">⚙ 설정 · ${VM_N[S.vm || 'full']} · ${S.spd || 1}배속</button>`}${MV.momentOpen || MV.mgrPanel ? '' : (M.role==='mgr' ? `<div class="seg qm">${['수비적', '균형', '공격적'].map((n, v) => `<button class="${((M.mine.tactic || {}).ment == null ? 1 : M.mine.tactic.ment) === v ? 'on' : ''}" data-act="mment" data-id="${v}">${n}</button>`).join('')}</div>` + '<button class="btn sec" data-act="mpopen">전술·교체</button>' : '<button class="btn sec" data-act="mpopen">전술·교체 보기</button>') + '<button class="btn sec" data-act="mskip">자동 진행</button>'}<button class="btn sec" data-act="mexit">나가기</button></div>`;
   if (MV.mgrPanel) { $('#mb').className = 'mb'; $('#mb').innerHTML = M.role === 'mgr' ? mgrPanelHTML(M) : playerPanelHTML(M); $('#mf').innerHTML = '<div class="spd"><button class="btn wide" data-act="mpclose" style="flex:2">경기 재개 ▶</button><button class="btn sec" data-act="mexit" style="flex:1">나가기</button></div>'; }
 }
 
@@ -2256,15 +2290,33 @@ function exitMatch() { try { vfullToggle(true); } catch (e) {}                  
   try { clearInterval(MV.timer); if (MV.raf) cancelAnimationFrame(MV.raf); clearTimeout(PX.fxT); } catch (e) {}
   try { const sn = MV.snap, M = G.mm; if (sn) { const m0 = Core.me(); m0.mor = sn.mor; m0.trust = sn.trust; if (M && M.mine && sn.tac) M.mine.tactic = JSON.parse(sn.tac); } } catch (e) {}
   const was = MV; MV.over = true; MV = null; G.mm = null; G.wcLast = null; S.matchOpen = false; S.mgrGo = false; S.mtab = 'flow'; S.mpout = null;
-  $('#match').classList.remove('on'); $('#match').innerHTML = ''; lockOrient('portrait');
+  $('#match').classList.remove('on'); $('#match').innerHTML = ''; lockOrient('landscape');
   save(); try { if (isM()) mgrPre(); else playPre(); } catch (e) {} render(); toast('경기를 중단했어요 · 처음부터 다시 진행합니다', 3500);
 }
+function todayOthers(res) {                                                               // 경기 후: 오늘 같은 리그 다른 경기 결과
+  try { const G = G0(), c = Core.clubOf(res.h), lg = c && Core.leagueOf(c.lg); if (!lg || !lg.clubs.includes(res.a)) return '';
+    const nm = (id) => { const x = Core.clubOf(id); return x ? x.name : '-'; }, rs = lgResults(lg).filter(x => x.day === G.day && x.h !== res.h);
+    return rs.length ? `<div class="sec">오늘의 다른 경기 · ${esc(lg.name)}</div><div class="card wcard">${rs.map(x => `<div class="wres"><span class="wt">${esc(nm(x.h))}</span><b>${x.gh} : ${x.ga}</b><span class="wt r">${esc(nm(x.a))}</span></div>`).join('')}</div>` : ''; } catch (e) { return ''; } }
+function postCard(r) {                                                                   // 경기 후: 결과·득점·내 기록
+  const res = r.res, h = Core.clubOf(res.h), a = Core.clubOf(res.a), evs = (res.evH || []).map(e => [e, h]).concat((res.evA || []).map(e => [e, a])).sort((x, y) => x[0].min - y[0].min);
+  const goals = evs.map(([e, c]) => `<div class="li"><span class="dim">${e.min}'</span> ⚽ ${esc(e.sc ? e.sc.name : '')}${e.pen ? ' (PK)' : ''} <span class="dim">${esc(c.name)}${e.as ? ' · 도움 ' + esc(e.as.name) : ''}</span></div>`).join('') || '<div class="dim">득점 없음</div>';
+  const me1 = !isM() && r.role !== 'bench' && r.role !== 'inj' && r.role !== 'sus' && r.role !== 'away' ? `<div class="tiles">${tile('평점', r.rating ? f1(r.rating) : '-', '')}${tile('골', r.myGoals || 0, '')}${tile('도움', r.myAssists || 0, '')}</div>` : '';
+  const k = r.mineGoals > r.oppGoals ? '승리' : r.mineGoals < r.oppGoals ? '패배' : '무승부';
+  const next = S.postIv ? `<button class="btn wide" data-act="postiv">인터뷰 🎙️</button>` : `<button class="btn wide" data-act="close">확인</button>`;
+  return `<div class="dim">${esc(r.title || '')} · 경기 종료</div><div class="ttl">${k} ${r.mineGoals} : ${r.oppGoals}</div><div class="vs"><div>${crest(h, 34)}<div>${esc(h.name)}</div></div><b>${res.gh} : ${res.ga}</b><div>${crest(a, 34)}<div>${esc(a.name)}</div></div></div>
+  ${cols(`${r.mvp ? `<div class="card gl"><div>⭐ 경기 MVP · <b>${esc(r.mvp.name)}</b>${r.mvp.me ? ' <span class="tag">나</span>' : ''}</div></div>` : ''}${me1}<div class="dim">자세한 기록은 순위 탭과 내 선수 화면에서 볼 수 있습니다.</div>${next}`, `<div class="sec">득점</div><div class="card">${goals}</div>${todayOthers(res)}`)}`;
+}
+function plPressModal() { const pr = G0().plPress; if (!pr) return '';
+  if (pr.done) { const d = pr.done, chip = (l, v) => v ? `<span class="tag ${v < 0 ? 'warn' : ''}">${l} ${v > 0 ? '+' : ''}${v}</span>` : ''; return `<div class="ttl">🎤 경기 후 인터뷰</div><div class="card"><div>${esc(d.text)}</div><div class="row g8" style="margin-top:8px;flex-wrap:wrap">${chip('사기', d.mo)}${chip('신뢰', d.tr)}${chip('인지도', d.fa)}</div></div><button class="btn wide" data-act="close">확인</button>`; }
+  return `<div class="ttl">🎤 경기 후 인터뷰</div><div class="card"><b>${esc(pr.q)}</b></div>${pr.opts.map(o => `<button class="btn sec wide" data-act="plpress" data-id="${o.id}">${esc(o.t)}</button>`).join('')}<button class="btn sec wide" data-act="close" style="opacity:.7">인터뷰 사양</button>`; }
 function endMatchUI() {
   if (MV && MV.raf) cancelAnimationFrame(MV.raf);
   const ctx0 = G0().mm && G0().mm.ctx; G0().wcLast = null;
   const mm0 = G0().mm, snap = (MV && mm0 && !mm0.xt && MV.mst && MV.ost) ? { mineId: mm0.mineHome ? mm0.h.id : mm0.a.id, my: mm0.mine.name, op: mm0.opp.name, mst: MV.mst.map(p => ({ n: p.name, sub: p.sub, fin: PA(p, 'FIN') })), ost: MV.ost.map(p => ({ n: p.name, sub: p.sub, fin: PA(p, 'FIN') })) } : null;
   try { anaSave(G0().mm); } catch (e) {}
-  const r = Core.finishMine(); $('#match').classList.remove('on'); lockOrient('portrait'); S.matchOpen = false; MV = null; save(); try { if (G0().mode === 'mgr' && !G0().wc && !G0().mgr.sacked) { const pr = Core.mgrPressGen(); if (pr && (pr.derby || Math.random() < 0.5)) { S.modalKind = 'press'; S.modal = pressModal(); } } } catch (e) {}
+  const r = Core.finishMine(); $('#match').classList.remove('on'); lockOrient('landscape'); S.matchOpen = false; MV = null; save();
+  try { S.postIv = null; if (G0().mode === 'mgr' && !G0().wc && !G0().mgr.sacked) { if (Core.mgrPressGen()) S.postIv = 'mgr'; } else if (G0().mode !== 'mgr' && Core.plPressGen(r)) S.postIv = 'pl'; } catch (e) {}
+  try { S.modalKind = 'post'; S.modal = postCard(r); } catch (e) {}   // 경기 결과 카드 → (인터뷰)
   const rt = r.rating ? ` · 평점 ${f1(r.rating)}` : ''; { const wl = G0().wcLast; if (wl && snap) { render(); etShow(etBuild(snap, wl, r.res)); return; } toast(wl ? `종료 ${r.res.gh}-${r.res.ga} · ${wl.pen ? '연장 ' + wl.et.join(':') + ' 후 승부차기 ' : '연장전 ' + wl.et.join(':') + ' · '}${Core.clubOf(wl.w).name} 승` : `종료 ${r.res.gh}-${r.res.ga}${rt}`); } render();
 }
 // ---------- 렌더 ----------
@@ -2277,11 +2329,11 @@ function ddakLogo(sz) {                                                         
   return `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-label="딱알 솔루션" style="flex:none;display:block"><rect width="100" height="100" rx="24" fill="#E23B2A"/><path d="M47 31H25V69H47M79 31H57V69H79" fill="none" stroke="#FFF8EE" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 function modeView() {
-  return `<div class="top"><div>${pixLogo(92)}</div><div class="dim">블록 풋볼매니저</div></div><div class="body"><div class="dim">어떤 길로 시작할까요? 나라·리그(월드) 선택은 다음 단계입니다.</div>
+  return `<div class="top"><div>${pixLogo(92)}</div><div class="dim">블록 풋볼매니저</div></div><div class="body"><div class="dim">어떤 길로 시작할까요? 나라·리그(월드) 선택은 다음 단계입니다.</div><div class="g3">
   <div class="card lnk modec" data-act="mode" data-id="player"><div><div class="mi">⚽</div><b>선수 육성 모드</b><div class="dim">유스·신인에서 출발해 훈련과 경기 속 선택으로 한 명의 선수를 월드클래스로 키웁니다.</div></div></div>
   <div class="card lnk modec" data-act="mode" data-id="mgr"><div><div class="mi">📋</div><b>감독 모드</b><div class="dim">구단을 맡아 선발·포메이션·역할·팀 지시를 직접 정하고, 이적 시장과 이사회 신임을 관리하며 시즌 목표에 도전합니다. 경기는 직접 관전하거나 요약으로 빠르게 진행할 수 있습니다.</div></div></div>
-  <div class="card lnk modec" data-act="mode" data-id="wc"><div><div class="mi">🌍</div><b>월드컵 모드</b><div class="dim">48개국 중 한 나라의 감독이 되어 조별리그부터 결승까지 한 대회를 치릅니다. 선발·전술·교체를 직접 정하고, 우승에 도전하세요. 월드 생성 없이 바로 시작합니다.</div></div></div>
-  ${Object.keys(S.slots || {}).length ? `<div class="sec">저장된 게임 불러오기</div>${slotRows(false)}` : ''}<div class="ddak">${ddakLogo(22)}<span>딱알 솔루션</span></div></div>`;
+  <div class="card lnk modec" data-act="mode" data-id="wc"><div><div class="mi">🌍</div><b>월드컵 모드</b><div class="dim">48개국 중 한 나라의 감독이 되어 조별리그부터 결승까지 한 대회를 치릅니다. 선발·전술·교체를 직접 정하고, 우승에 도전하세요. 월드 생성 없이 바로 시작합니다.</div></div></div></div>
+  ${Object.keys(S.slots || {}).length ? `<div class="sec">저장된 게임 불러오기</div><div class="g2">${slotRows(false)}</div>` : ''}<div class="ddak">${ddakLogo(22)}<span>딱알 솔루션</span></div></div>`;
 }
 function mcreateView() {
   const c = S.cr, G = G0(); if (!S.sel.includes(c.cc)) c.cc = S.sel[0];
@@ -2290,12 +2342,12 @@ function mcreateView() {
   const sw = (key, map) => `<div class="chips">${Object.keys(map).map(v => `<button class="sw ${c[key] === v ? 'on' : ''}" data-act="cr" data-k="${key}" data-id="${v}" style="background:#${map[v]}" aria-label="${v}"></button>`).join('')}</div>`;
   const natOpts = ['KOR'].concat(Core.NAT_CODES.filter(x => x !== 'KOR')).map(n => `<option value="${n}" ${c.nat === n ? 'selected' : ''}>${Core.NATK(n)}</option>`).join('');
   const cards = offers.map(o => { const cl = Core.clubOf(o.id); return `<div class="card mclub ${c.mclub === o.id ? 'on' : ''}" data-act="mclub" data-id="${o.id}"><div class="row g8">${crest(cl, 30)}<div class="grow"><b>${esc(o.name)}</b><div class="dim">${esc(o.tag)}</div></div><span class="tag">전력 ${o.strength}</span></div><div class="dim">목표: ${esc(o.goal)} · 예산 ${o.cash}억 원 · 현재 전력 ${o.rank}/${o.n}위</div></div>`; }).join('');
-  return `<div class="top"><div class="ttl">감독 만들기</div><div class="dim">${Core.fmtDate(G.day)} 부임</div></div><div class="body"><div class="card row g8"><span class="spr" style="width:96px;height:204px;background-image:url(${sprite({ skin: c.skin, hair: c.hair, style: c.style }, ['#2B3A55', '#F3F3F3'])})"></span><div class="grow"><div class="dim">이름</div><input id="nm" value="${esc(c.name)}" maxlength="8"><div class="dim" style="margin-top:8px">감독으로 부임합니다. 선수단은 구단이 가진 선수들입니다.</div></div></div>
+  return `<div class="top"><div class="ttl">감독 만들기</div><div class="dim">${Core.fmtDate(G.day)} 부임</div></div><div class="body"><div class="hcols"><div class="hcol"><div class="card row g8"><span class="spr" style="width:96px;height:204px;background-image:url(${sprite({ skin: c.skin, hair: c.hair, style: c.style }, ['#2B3A55', '#F3F3F3'])})"></span><div class="grow"><div class="dim">이름</div><input id="nm" value="${esc(c.name)}" maxlength="8"><div class="dim" style="margin-top:8px">감독으로 부임합니다. 선수단은 구단이 가진 선수들입니다.</div></div></div>
   <div class="sec">국적</div><select id="natsel">${natOpts}</select>
-  <div class="sec">피부색</div>${sw('skin', SKIN_C)}<div class="sec">머리 모양</div>${ch('style', Object.keys(STYLE_N), STYLE_N)}<div class="sec">머리 색</div>${sw('hair', HAIR_C)}
+  <div class="sec">피부색</div>${sw('skin', SKIN_C)}<div class="sec">머리 모양</div>${ch('style', Object.keys(STYLE_N), STYLE_N)}<div class="sec">머리 색</div>${sw('hair', HAIR_C)}</div><div class="hcol">
   <div class="sec">리그 국가</div><div class="chips w">${S.sel.map(x => `<button class="chip ${c.cc === x ? 'on' : ''}" data-act="cr" data-k="cc" data-id="${x}">${Core.FLAG[x] || ''} ${CO[x].name}</button>`).join('')}</div>
   <div class="sec">부임 구단 <span class="dim">제안 3곳 중 선택</span></div>${cards || '<div class="dim">이 나라에는 1부 구단이 없습니다.</div>'}
-  <button class="btn wide" data-act="mstart" ${c.mclub == null ? 'disabled' : ''}>이 구단 감독으로 시작하기</button></div>`;
+  <button class="btn wide" data-act="mstart" ${c.mclub == null ? 'disabled' : ''}>감독 시작</button></div></div></div>`;
 }
 function wcselView() {
   const c = S.cr, W = Core.WCN;
@@ -2303,10 +2355,10 @@ function wcselView() {
   const ch = (key, arr, map) => `<div class="chips w">${arr.map(v => `<button class="chip ${c[key] === v ? 'on' : ''}" data-act="cr" data-k="${key}" data-id="${v}">${map ? map[v] : v}</button>`).join('')}</div>`;
   const sw = (key, map) => `<div class="chips">${Object.keys(map).map(v => `<button class="sw ${c[key] === v ? 'on' : ''}" data-act="cr" data-k="${key}" data-id="${v}" style="background:#${map[v]}" aria-label="${v}"></button>`).join('')}</div>`;
   const cards = codes.map((k, i) => `<div class="wcn ${c.wcn === k ? 'on' : ''}" data-act="wcpick" data-id="${k}"><div class="wcf">${(Core.FLAG[k] || W[k][1] || '')}</div><div class="wcnm">${esc(Core.NATK(k).replace(/^\S+\s/, ''))}</div><div class="wcs"><i style="width:${Math.round((W[k][2] - 58) / 28 * 100)}%"></i></div><div class="dim s11">${i < 8 ? '우승 후보' : i < 20 ? '강팀' : i < 34 ? '중위권' : '도전자'} · ${W[k][2]}</div></div>`).join('');
-  return `<div class="top"><div class="ttl">월드컵 모드 <span class="dim">· 2026</span></div></div><div class="body"><div class="card row g8"><span class="spr" style="width:96px;height:204px;background-image:url(${sprite({ skin: c.skin, hair: c.hair, style: c.style }, ['#2B3A55', '#F3F3F3'])})"></span><div class="grow"><div class="dim">감독 이름</div><input id="nm" value="${esc(c.name)}" maxlength="8"><div class="dim" style="margin-top:8px">시작하면 먼저 26명 최종 명단을 직접 뽑습니다. 약한 나라일수록 목표가 낮고 이변의 재미가 큽니다.</div></div></div>
+  return `<div class="top"><div class="ttl">월드컵 모드 <span class="dim">· 2026</span></div></div><div class="body"><div class="hcols"><div class="hcol"><div class="card row g8"><span class="spr" style="width:96px;height:204px;background-image:url(${sprite({ skin: c.skin, hair: c.hair, style: c.style }, ['#2B3A55', '#F3F3F3'])})"></span><div class="grow"><div class="dim">감독 이름</div><input id="nm" value="${esc(c.name)}" maxlength="8"><div class="dim" style="margin-top:8px">시작하면 먼저 26명 최종 명단을 직접 뽑습니다. 약한 나라일수록 목표가 낮고 이변의 재미가 큽니다.</div></div></div>
   <div class="sec">피부색</div>${sw('skin', SKIN_C)}<div class="sec">머리 모양</div>${ch('style', Object.keys(STYLE_N), STYLE_N)}<div class="sec">머리 색</div>${sw('hair', HAIR_C)}
-  <div class="sec">조 편성 방식</div><div class="row g8"><button class="chip ${(c.wcdraw || 'real') === 'real' ? 'on' : ''}" data-act="cr" data-k="wcdraw" data-id="real" style="flex:1">실제 2026 월드컵 조</button><button class="chip ${c.wcdraw === 'rand' ? 'on' : ''}" data-act="cr" data-k="wcdraw" data-id="rand" style="flex:1">랜덤 조 추첨</button></div><div class="dim">${(c.wcdraw || 'real') === 'real' ? '2025년 12월 실제 추첨 결과(A~L조) 그대로 진행합니다.' : '48개국을 전력순 4개 포트로 나눠 무작위로 조를 추첨합니다.'}</div><div class="sec">맡을 나라 <span class="dim">${esc(Core.NATK(c.wcn))}</span></div><div class="wcgrid">${cards}</div>
-  <div class="dim" style="text-align:center">시작을 누르면 <b>실제 조 / 랜덤 조</b>를 고릅니다</div><button class="btn wide" data-act="wcstart">이 나라 감독으로 월드컵 시작</button><button class="btn sec wide" data-act="modeback">← 모드 다시 고르기</button></div>`;
+  <div class="sec">조 편성 방식</div><div class="row g8"><button class="chip ${(c.wcdraw || 'real') === 'real' ? 'on' : ''}" data-act="cr" data-k="wcdraw" data-id="real" style="flex:1">실제 2026 월드컵 조</button><button class="chip ${c.wcdraw === 'rand' ? 'on' : ''}" data-act="cr" data-k="wcdraw" data-id="rand" style="flex:1">랜덤 조 추첨</button></div><div class="dim">${(c.wcdraw || 'real') === 'real' ? '2025년 12월 실제 추첨 결과(A~L조) 그대로 진행합니다.' : '48개국을 전력순 4개 포트로 나눠 무작위로 조를 추첨합니다.'}</div></div><div class="hcol"><div class="sec">맡을 나라 <span class="dim">${esc(Core.NATK(c.wcn))}</span></div><div class="wcgrid">${cards}</div>
+  <div class="dim" style="text-align:center">시작을 누르면 <b>실제 조 / 랜덤 조</b>를 고릅니다</div><button class="btn wide" data-act="wcstart">월드컵 시작</button><button class="btn sec wide" data-act="modeback">← 모드 선택</button></div></div></div>`;
 }
 function wcSquadView() {
   const G = Core.G, club = Core.clubOf(Core.me().club), pick = S.wcPick || (S.wcPick = new Set()), f = S.wcf || 'ALL';
@@ -2317,7 +2369,7 @@ function wcSquadView() {
   const list = all.filter(p => f === 'ALL' || p.sub === f);
   const chips = `<div class="chips">${POSL.map(k => `<button class="chip ${f === k ? 'on' : ''}" data-act="wcsqf" data-id="${k}">${k === 'ALL' ? '전체' : k}</button>`).join('')}</div>`;
   const rows = list.map(p => `<div class="card sqr ${pick.has(p.id) ? 'on' : ''}" data-act="wcsq" data-id="${p.id}" style="${pick.has(p.id) ? 'border-color:#C6F36B' : 'opacity:.72'}"><span class="tag pos">${p.sub}</span><div class="grow"><b>${esc(p.name)}</b>${p.star ? ' <span class="tag">★스타</span>' : ''}<div class="dim s11">${p.age}세 · 능력 ${p.ovr}</div></div><b style="font-size:18px">${pick.has(p.id) ? '✅' : '⬜'}</b></div>`).join('');
-  return `<div class="top"><div class="ttl">선수 선발 <span class="dim">· ${esc(club.name)}</span></div></div><div class="body"><div class="card"><div class="row"><b>${n} / 26명</b><span class="dim">후보 ${all.length}명</span></div><div class="dim">GK ${cnt('GK')} · DF ${cnt('CB', 'FB')} · MF ${cnt('DM', 'CM', 'AM')} · FW ${cnt('W', 'ST')} <span class="dim">(최소 3 / 8 / 5 / 5)</span></div>${gtxt ? `<div class="dim" style="margin-top:4px">내 조: ${esc(gtxt)}</div>` : ''}<div class="row g8" style="margin-top:8px"><button class="btn sec" data-act="wcsqauto" style="flex:1">추천 명단으로</button><button class="btn" data-act="wcsqok" style="flex:1">선발 확정</button></div></div>${chips}${rows}</div>`;
+  return `<div class="top"><div class="ttl">선수 선발 <span class="dim">· ${esc(club.name)}</span></div></div><div class="body"><div class="card"><div class="row"><b>${n} / 26명</b><span class="dim">후보 ${all.length}명</span></div><div class="dim">GK ${cnt('GK')} · DF ${cnt('CB', 'FB')} · MF ${cnt('DM', 'CM', 'AM')} · FW ${cnt('W', 'ST')} <span class="dim">(최소 3 / 8 / 5 / 5)</span></div>${gtxt ? `<div class="dim" style="margin-top:4px">내 조: ${esc(gtxt)}</div>` : ''}<div class="row g8" style="margin-top:8px"><button class="btn sec" data-act="wcsqauto" style="flex:1">추천 명단으로</button><button class="btn" data-act="wcsqok" style="flex:1">선발 확정</button></div></div>${chips}<div class="g2">${rows}</div></div>`;
 }
 const WNAV = [['home', '홈'], ['squad', '선수단'], ['mtac', '전술'], ['wcg', '대진·순위'], ['news', '뉴스']];
 const isW = () => { try { return !!(Core.G && Core.G.wc); } catch (e) { return false; } };
@@ -2372,22 +2424,24 @@ function mgrHomeView() {
   const G = G0(), g = G.mgr, m = Core.me(), c = Core.clubOf(m.club), st = Core.mgrStanding(), nf = nextFixture(m.club), L = Core.mgrLineup(), sq = Core.mgrSquad();
   const bd = Math.round(g.board), bc = bd >= 65 ? '#C6F36B' : bd >= 35 ? '#FFD46B' : '#FF7A6B', bt = bd < 25 ? '⚠ 경질 위험' : bd >= 75 ? '매우 신뢰' : bd >= 50 ? '안정' : '불안';
   const ontrack = st ? st.rank <= g.target : true;
-  const board = `<div class="card"><div class="row"><b>이사회 신임</b><span class="tag ${bd < 35 ? 'warn' : ''}">${bt}</span></div><div class="mbar"><i style="width:${bd}%;background:${bc}"></i></div><div class="row"><span class="dim">시즌 목표</span><b>${g.target}위 이내</b></div><div class="row"><span class="dim">현재 순위</span>${st && !st.p ? '<b class="dim">개막 전</b>' : `<b style="color:${ontrack ? '#C6F36B' : '#FFB27A'}">`}${st && !st.p ? '' : st ? st.rank + '위 / ' + st.n + '팀 · ' + st.pts + '점 (' + st.p + '경기)</b>' : '-</b>'}</div></div>`;
+  const board = `<div class="card"><div class="row"><b>이사회 신임</b><span class="tag ${bd < 35 ? 'warn' : ''}">${bt}</span></div><div class="mbar"><i style="width:${bd}%;background:${bc}"></i></div><div class="row"><span class="dim">목표</span><b>${g.target}위 이내</b></div><div class="row"><span class="dim">순위</span>${st && !st.p ? '<b class="dim">개막 전</b>' : `<b style="color:${ontrack ? '#C6F36B' : '#FFB27A'}">`}${st && !st.p ? '' : st ? st.rank + '위/' + st.n + ' · ' + st.pts + '점</b>' : '-</b>'}</div></div>`;
   let nx = '';
   if (G.pendingMine) nx = `<div class="card gl"><b>오늘은 경기일입니다</b><div class="dim">${esc(Core.clubOf(G.pendingMine.h).name)} vs ${esc(Core.clubOf(G.pendingMine.a).name)}</div><button class="btn wide" data-act="mpre">경기 준비 ⚽</button></div>`;
   else if (nf) { const h = Core.clubOf(nf.h), a = Core.clubOf(nf.a), d = nf.day - G.day, op = nf.h === m.club ? a : h; nx = `<div class="card"><div class="row"><span class="dim">다음 경기 · ${Core.fmtDate(nf.day)} ${d === 0 ? '· 오늘' : '· D-' + d}</span><span class="tag">${(Core.rivalOf(c) === op.id) ? '🔥 라이벌전 · ' : ''}${esc(nf.label)}</span></div><div class="vs"><div>${crest(h, 30)}<div>${esc(h.name)}</div></div><b>vs</b><div>${crest(a, 30)}<div>${esc(a.name)}</div></div></div><div class="dim">상대 전력 ${Math.round(op.strength)} · 우리 ${Math.round(c.strength)}</div></div>`; }
   const inj = L.injured.length ? `<div class="card warn"><b>부상자 ${L.injured.length}명</b><div class="dim">${L.injured.slice(0, 6).map(p => esc(p.name) + '(' + p.inj + '일)').join(' · ')}</div></div>` : '';
   const news = G.news.filter(n => n.me).slice(0, 5).map(n => `<div class="li"><span class="dim">${Core.fmtDate(n.d).slice(5, 10)}</span> ${esc(n.text)}</div>`).join('') || '<div class="dim">아직 소식이 없습니다.</div>';
   const hist = g.seasons.length ? `<div class="sec">지난 시즌</div><div class="card">${g.seasons.slice(-5).reverse().map(s => `<div class="li">${esc(s.season)} · ${esc(s.club)} ${s.rank}위 <span class="tag ${s.ok ? '' : 'warn'}">${s.ok ? '목표 달성' : '미달'}</span></div>`).join('')}</div>` : '';
-  return mgrTop() + `<div class="body">${board}${isW() ? '' : tourCard()}${nx}<div class="tiles">${tile('예산', g.cash + '억', '이적 자금')}${tile('전적', g.w + '-' + g.d + '-' + g.l, '승-무-패')}${tile('선수단', sq.length + '명', '16~30')}${tile('전력', Math.round(c.strength), '1부 평균 비교')}</div>${inj}
-  <div class="sec">구단 소식 <span class="dim" data-act="tab" data-id="news" style="float:right">전체 ›</span></div><div class="card">${news}</div>${hist}</div>`;
+  const L1 = `${board}${isW() ? '' : tourCard()}${nx}<div class="tiles">${tile('예산', g.cash + '억', '이적 자금')}${tile('전적', g.w + '-' + g.d + '-' + g.l, '승-무-패')}${tile('선수단', sq.length + '명', '16~30')}${tile('전력', Math.round(c.strength), '1부 평균 비교')}</div>
+`;
+  const M2 = `${inj}<div class="sec">구단 소식</div><div class="card">${news}</div>${isW() ? '' : worldCards(m.club, 'news')}${hist}`;
+  return mgrTop() + `<div class="body">${cols3(L1, M2, isW() ? '' : worldCards(m.club, 'rt'))}</div>`;
 }
 function mgrSquadView() {
   const sq = Core.mgrSquad(), L = Core.mgrLineup(), xi = new Set(L.slots.map(e => e.p.id)), f = S.sqf || 'ALL';
   const list = sq.filter(p => f === 'ALL' || p.sub === f).sort((a, b) => b.ovr - a.ovr);
   const chips = `<div class="chips">${POSL.map(k => `<button class="chip ${f === k ? 'on' : ''}" data-act="sqf" data-id="${k}">${k === 'ALL' ? '전체' : k}</button>`).join('')}</div>`;
   const rows = list.map(p => `<div class="card sqr" data-act="pl" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow"><b>${esc(p.name)}</b>${xi.has(p.id) ? ' <span class="tag">선발</span>' : ''}${p.inj > 0 ? ` <span class="tag warn">부상 ${p.inj}일</span>` : ''}${susTag(p)}<div class="dim">${p.age}세 · ${Core.NATK(p.nat)} · 계약 ${p.ct ? p.ct.until : '-'} · 가치 ${Core.mgrValue(p)}억</div></div><b class="ovr">${p.ovr}</b>${isW() ? '' : `<button class="btn sec sm" data-act="msell" data-id="${p.id}">${S.sellArm === p.id ? '확정?' : '매각'}</button>`}</div>`).join('');
-  return mgrTop() + `<div class="body"><div class="row"><b>선수단 ${sq.length}명</b><span class="dim">${isW() ? '탭하면 능력치' : '탭하면 능력치 · 매각은 이적 시장 기간에만'}</span></div>${chips}${rows || '<div class="dim">선수가 없습니다.</div>'}</div>`;
+  return mgrTop() + `<div class="body"><div class="row"><b>선수단 ${sq.length}명</b><span class="dim">${isW() ? '탭하면 능력치' : '탭하면 능력치 · 매각은 이적 시장 기간에만'}</span></div>${chips}<div class="g2">${rows || '<div class="dim">선수가 없습니다.</div>'}</div></div>`;
 }
 function mgrTacView() {
   const L = Core.mgrLineup(), t = L.tactic, E = Core.Eng, G = G0();
@@ -2399,14 +2453,14 @@ function mgrTacView() {
   if (S.msel != null && L.slots[S.msel]) { const sl = L.slots[S.msel], cand = L.bench.concat(L.slots.filter((e, i) => i !== S.msel).map(e => e.p)).sort((a, b) => ((b.sub === sl.slot) - (a.sub === sl.slot)) || (b.ovr - a.ovr));
     pick = `<div class="card gl"><b>${esc(sl.slot)} 자리에 넣을 선수</b><div class="dim">같은 포지션이 위에 나옵니다. 이미 선발인 선수를 고르면 서로 자리를 바꿉니다.</div>${cand.slice(0, 18).map(p => `<div class="sqr mini" data-act="mpick" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow">${esc(p.name)}${L.slots.some(e => e.p.id === p.id) ? ' <span class="dim">(선발)</span>' : ''}</div><b>${p.ovr}</b></div>`).join('')}</div>`; }
   const bench = L.bench.slice(0, 10).map(p => `<div class="sqr mini" data-act="pl" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow">${esc(p.name)}</div><b>${p.ovr}</b></div>`).join('');
-  return mgrTop() + `<div class="body"><div class="sec">포메이션</div>${forms}<div class="sec">팀 지시</div><div class="card">${ins}</div><div class="row"><div class="sec" style="margin:0">선발 11명</div>${L.custom ? '<span class="tag">직접 선택한 선발</span>' : '<span class="tag warn">아직 직접 고르지 않음 · 추천 11명</span>'}</div><div class="dim">출전시킬 선수는 직접 고르세요: 선수 이름을 탭 → 아래 목록에서 넣을 선수를 탭하면 교체됩니다. 오른쪽에서 역할도 고를 수 있습니다.${L.custom ? '' : ' 바꾸지 않으면 컴퓨터가 고른 추천 11명이 출전합니다.'}</div>${L.custom ? '<button class="btn sec sm" data-act="mauto" style="margin-top:6px">추천 선발로 되돌리기</button>' : ''}${slots}${pick}<div class="sec">벤치 후보 <span class="dim">상위 ${Math.min(10, L.bench.length)}명</span></div><div class="card">${bench || '<div class="dim">후보가 없습니다.</div>'}</div></div>`;
+  return mgrTop() + `<div class="body">${cols3(`<div class="sec">포메이션</div>${forms}<div class="sec">팀 지시</div><div class="card tins">${ins}</div>`, `<div class="row"><div class="sec" style="margin:0">선발 11명</div>${L.custom ? '<span class="tag">직접 선택</span>' : '<span class="tag warn">추천 11명</span>'}</div><div class="dim">출전시킬 선수는 직접 고르세요: 선수 이름을 탭 → 아래 목록에서 넣을 선수를 탭하면 교체됩니다. 오른쪽에서 역할도 고를 수 있습니다.${L.custom ? '' : ' 바꾸지 않으면 컴퓨터가 고른 추천 11명이 출전합니다.'}</div>${L.custom ? '<button class="btn sec sm" data-act="mauto" style="margin-top:6px">추천 선발로</button>' : ''}${slots}`, `${pick}<div class="sec">벤치 후보 <span class="dim">상위 ${Math.min(10, L.bench.length)}명</span></div><div class="card xi1">${bench || '<div class="dim">후보가 없습니다.</div>'}</div>`)}</div>`;
 }
 function mgrMktView() {
   const g = G0().mgr, w = Core.mgrWin(), f = S.mkf || 'ALL';
   const list = Core.mgrMarket(f).slice(0, 40);
   const chips = `<div class="chips">${POSL.map(k => `<button class="chip ${f === k ? 'on' : ''}" data-act="mkf" data-id="${k}">${k === 'ALL' ? '전체' : k}</button>`).join('')}</div>`;
   const rows = list.map(o => `<div class="card sqr" data-act="pl" data-id="${o.p.id}"><span class="tag pos">${o.p.sub}</span><div class="grow"><b>${esc(o.p.name)}</b><div class="dim">${o.p.age}세 · ${esc(o.club)} · 계약 ${o.p.ct ? o.p.ct.until : '-'}</div></div><b class="ovr">${o.p.ovr}</b><button class="btn sm ${o.price > g.cash ? 'sec' : ''}" data-act="mbuy" data-id="${o.p.id}">${o.price}억</button></div>`).join('');
-  return mgrTop() + `<div class="body"><div class="card"><div class="row"><b>이적 자금 ${g.cash}억 원</b><span class="tag ${w.open ? '' : 'warn'}">${w.open ? '시장 열림' : w.days + '일 뒤 개장'}</span></div><div class="dim">같은 리그 1부 구단 선수를 영입합니다. 선수단은 16~30명을 유지해야 합니다. 가치는 종합·나이로 정해집니다.</div></div>${chips}${rows || '<div class="dim">해당 포지션 선수가 없습니다.</div>'}</div>`;
+  return mgrTop() + `<div class="body"><div class="card"><div class="row"><b>이적 자금 ${g.cash}억 원</b><span class="tag ${w.open ? '' : 'warn'}">${w.open ? '시장 열림' : w.days + '일 뒤 개장'}</span></div><div class="dim">같은 리그 1부 구단 선수를 영입합니다. 선수단은 16~30명을 유지해야 합니다. 가치는 종합·나이로 정해집니다.</div></div>${chips}<div class="g2">${rows || '<div class="dim">해당 포지션 선수가 없습니다.</div>'}</div></div>`;
 }
 function sackView() {
   const G = G0(), g = G.mgr, c = Core.clubOf(Core.me().club), jobs = Core.mgrJobs();
@@ -2430,36 +2484,41 @@ function mgrClubView() {
   const rivalCard = rc ? `<div class="card" data-act="club" data-id="${rc.id}"><div class="row"><b>🔥 영원한 라이벌</b><span class="dim">더비 ${g.derby.w}승 ${g.derby.d}무 ${g.derby.l}패</span></div><div class="row g8">${crest(rc, 28)}<div class="grow"><b>${esc(rc.name)}</b><div class="dim">전력 ${Math.round(rc.strength)} · 우리 ${Math.round(c.strength)}</div></div><span class="dim">›</span></div><div class="dim">라이벌전은 승패의 파장이 두 배! 이사회·팬 반응이 크게 달라집니다.</div></div>` : '';
   const wage = Core.mgrWage(), f = g.fin, inn = Math.max(0, f.tr);
   const row = (k, v) => `<div class="row"><span class="dim">${k}</span><b>${v >= 0 ? '+' : ''}${(Math.round(v * 10) / 10)}억</b></div>`;
-  const fin = `<div class="sec">재정</div><div class="card"><div class="tiles">${tile('보유 예산', g.cash + '억', '이적·투자 자금')}${tile('주급 총액', won(wage).replace(' 원',''), '선수단 합계(참고)')}</div>${row('입장 수입', f.tk)}${row('선수 주급 지출', f.wg || 0)}${row('스폰서·상품', f.sp + f.mc)}${row('분배금·성적 보너스', f.pz)}${row('선수 판매', inn)}${row('선수 영입', Math.min(0, f.tr))}${row('스태프 투자', f.st)}<div style="margin-top:8px">${finSpark(f.log)}</div></div>`;
+  const fin = `<div class="sec">재정</div><div class="card"><div class="tiles">${tile('보유 예산', g.cash + '억', '이적·투자 자금')}${tile('주급 총액', won(wage).replace(' 원',''), '선수단 합계(참고)')}</div><div class="fing">${row('입장', f.tk)}${row('주급', f.wg || 0)}${row('스폰서', f.sp + f.mc)}${row('상금', f.pz)}${row('판매', inn)}${row('영입', Math.min(0, f.tr))}${row('스태프', f.st)}</div><div style="margin-top:8px">${finSpark(f.log)}</div></div>`;
   Core.mgrSponsorGen();
   const spRows = Object.keys(Core.SP_SLOT).map(sl => { const c = g.spons[sl], nm = Core.SP_SLOT[sl][0];
     if (c) return `<div class="spc"><div class="row"><b>${nm}</b><span class="tag">${c.left}년 남음</span></div><div class="row"><span>💼 ${esc(c.brand)}</span><b>연 ${c.yearly}억</b></div><div class="dim">${c.rank}위 이내 달성 시 보너스 ${c.bonus}억</div></div>`;
     const offs = (g.spOff && g.spOff[sl]) || [];
     return `<div class="spc"><div class="row"><b>${nm}</b><span class="tag warn">공석</span></div>${offs.map((o, i) => `<div class="row g8" style="padding:4px 0"><div class="grow"><b>${esc(o.brand)}</b><div class="dim">연 ${o.yearly}억 · ${o.years}년 · ${o.rank}위 이내 +${o.bonus}억</div></div><button class="btn sm" data-act="msponsor" data-id="${sl}:${i}">계약</button></div>`).join('')}</div>`; }).join('');
-  const spons = `<div class="sec">💼 스폰서 계약</div><div class="card">${spRows}<div class="dim">스폰서 수입은 매월 정산되고, 주급 지출은 매월 빠져나갑니다. 예산이 0 미만이면 이사회 신임이 떨어집니다.</div></div>`;
+  const spons = `<div class="sec">💼 스폰서 계약</div><div class="card"><div class="g3">${spRows}</div><div class="dim">스폰서 수입은 매월 정산되고, 주급 지출은 매월 빠져나갑니다. 예산이 0 미만이면 이사회 신임이 떨어집니다.</div></div>`;
   const stf = `<div class="sec">스태프 투자</div><div class="card">${Object.keys(Core.STAFF).map(k => { const S0 = Core.STAFF[k], lv = g.staff[k] || 0, cost = Core.mgrStaffCost(lv); return `<div class="stf"><span class="ic">${S0.ic}</span><div class="grow"><b>${S0.n}</b> <span class="dots">${'●'.repeat(lv)}${'○'.repeat(5 - lv)}</span><div class="dim">${S0.d}</div></div>${lv >= 5 ? '<span class="tag">MAX</span>' : `<button class="btn sm ${g.cash >= cost ? '' : 'sec'}" data-act="mstaff" data-id="${k}">${cost}억</button>`}</div>`; }).join('')}</div>`;
   const tr = g.trophies || [];
   const shelf = tr.length ? `<div class="shelf">${tr.slice().reverse().map(t => `<div class="trp">${trophySvg('#FFD54A', 38)}<b>${esc(t.name)}</b><span class="dim">${esc(t.season)}</span></div>`).join('')}</div>` : `<div class="dim" style="padding:8px 0">아직 트로피가 없습니다. 첫 우승을 노려 보세요!</div>`;
   const hall = `<div class="sec">🏆 트로피장 <span class="dim">${tr.length}개</span></div><div class="card">${shelf}</div>`;
   const fac = `<div class="sec">🏗️ 시설 투자</div><div class="card">${Object.keys(Core.FAC).map(k => { const F = Core.FAC[k], lv = Core.facLv(k), cost = Core.facCost(lv); return `<div class="stf"><span class="ic">${F.ic}</span><div class="grow"><b>${F.n}</b> <span class="tag">Lv.${lv}/5</span><div class="dim">${esc(F.d)}</div></div>${lv >= 5 ? '<span class="tag">최고</span>' : `<button class="btn sm ${g.cash >= cost ? '' : 'sec'}" data-act="facup" data-id="${k}">${cost}억</button>`}</div>`; }).join('')}<div class="dim">시설은 한 번 지으면 계속 효과가 납니다. 남는 예산을 쓰기 좋은 곳입니다.</div></div>`;
-  return mgrTop() + `<div class="body">${fans}${rivalCard}${hall}${fac}${spons}${fin}${stf}</div>`;
+  return mgrTop() + `<div class="body">${cols3(`${fans}${rivalCard}${hall}`, `${fin}${stf}`, fac)}${spons}</div>`;
 }
 function pressModal() {
   const g = Core.mgrX(), pr = g.press; if (!pr) return '';
   if (pr.done) { const d = pr.done, chip = (l, v) => v ? `<span class="tag ${v < 0 ? 'warn' : ''}">${l} ${v > 0 ? '+' : ''}${Math.round(v * 10) / 10}</span>` : ''; return `<div class="ttl">🎙️ 기자회견</div><div class="card"><div>${esc(d.text)}</div><div class="row g8" style="margin-top:8px;flex-wrap:wrap">${chip('이사회', d.b)}${chip('팬', d.f)}${chip('분위기', d.mo)}</div></div><button class="btn wide" data-act="${pr.pre ? 'mpre' : 'close'}">${pr.pre ? '경기 준비로' : '확인'}</button>`; }
-  return `<div class="ttl">🎙️ 기자회견</div><div class="card"><b>${esc(pr.q)}</b></div>${pr.opts.map(o => `<button class="btn sec wide" data-act="mpress" data-id="${o.id}">${esc(o.t)}</button>`).join('')}<button class="btn sec wide" data-act="close" style="opacity:.7">답변하지 않는다</button>`;
+  return `<div class="ttl">🎙️ 기자회견</div><div class="card"><b>${esc(pr.q)}</b></div>${pr.opts.map(o => `<button class="btn sec wide" data-act="mpress" data-id="${o.id}">${esc(o.t)}</button>`).join('')}<button class="btn sec wide" data-act="close" style="opacity:.7">답변 안 함</button>`;
 }
-function mgrPre() {                                                         // 경기 전 모달
-  const G = G0(), pm = G.pendingMine; if (!pm) return; if (pm.ctx.t === 'wc' && pm.ctx.g === undefined && !S.koWarn) { } const m = Core.me(), h = Core.clubOf(pm.h), a = Core.clubOf(pm.a), mine = Core.clubOf(m.club), L = Core.mgrLineup();
+function mgrPre() {                                                         // 경기 전: ① 기자회견 → ② 선발 명단 제출 → ③ 킥오프(관전·요약)
+  const G = G0(), pm = G.pendingMine; if (!pm) return;
+  if (!G.wc && Core.mgrX().preDay !== G.day) { Core.mgrPreGen(); Core.mgrX().preDay = G.day; if (Core.mgrX().press) { S.modalKind = 'press'; S.modal = '<div class="dim">경기 당일 · 1/3 기자회견</div>' + pressModal().replace(/data-act="close"/g, 'data-act="mpre"').replace('>답변 안 함<', '>넘어가기<'); return; } } if (pm.ctx.t === 'wc' && pm.ctx.g === undefined && !S.koWarn) { } const m = Core.me(), h = Core.clubOf(pm.h), a = Core.clubOf(pm.a), mine = Core.clubOf(m.club), L = Core.mgrLineup();
   const t = mine.tactic, op = pm.h === m.club ? a : h;
   const rows = L.slots.map(e => `<div class="sqr mini"><span class="tag pos">${e.slot}</span><div class="grow">${esc(e.p.name)} <span class="dim">${esc(roleNm(e.role))}</span></div><b>${e.p.ovr}</b></div>`).join('');
-  S.modalKind = 'pre'; S.modal = `<div class="ttl">경기 준비</div><div class="dim">${esc(matchTitleUI(pm.ctx))}</div><div class="vs"><div>${crest(h, 34)}<div>${esc(h.name)}</div></div><b>vs</b><div>${crest(a, 34)}<div>${esc(a.name)}</div></div></div>${(!G.wc && (Core.rivalOf(mine) === op.id || Core.rivalOf(op) === mine.id)) ? '<div class="tag warn" style="align-self:center">🔥 라이벌전 — 승패의 파장이 두 배!</div>' : ''}<div class="dim" style="text-align:center">상대 전력 ${Math.round(op.strength)} · 우리 ${Math.round(mine.strength)} · ${esc(t.formation)}</div>
-  ${L.injured.length ? `<div class="dim">부상: ${L.injured.slice(0, 5).map(p => esc(p.name)).join(', ')}</div>` : ''}<div class="sec">선발 라인업</div><div class="card">${rows}</div>
-  <div class="row g8" style="flex-wrap:wrap"><button class="btn grow" data-act="mwatch">관전 모드 ⚽</button><button class="btn sec grow" data-act="msum">요약 모드 ⏩</button></div><button class="btn sec wide" data-act="mtacgo">전술 수정하러 가기</button>${(!G.wc && Core.mgrX().preDay !== G.day) ? '<button class="btn sec wide" data-act="mprepress">🎙️ 경기 전 기자회견</button>' : ''}`;
+  const xiOk = S.xiDay === G.day + ':' + pm.h + ':' + pm.a;
+  S.modalKind = 'pre'; S.modal = `<div class="dim">경기 당일 · ${xiOk ? '3/3 킥오프' : (G.wc ? '1/2' : '2/3') + ' 선발 명단 제출'}</div><div class="ttl">${xiOk ? '킥오프 준비 완료' : '선발 명단 제출'}</div><div class="dim">${esc(matchTitleUI(pm.ctx))}</div><div class="vs"><div>${crest(h, 34)}<div>${esc(h.name)}</div></div><b>vs</b><div>${crest(a, 34)}<div>${esc(a.name)}</div></div></div>${(!G.wc && (Core.rivalOf(mine) === op.id || Core.rivalOf(op) === mine.id)) ? '<div class="tag warn" style="align-self:center">🔥 라이벌전 — 승패의 파장이 두 배!</div>' : ''}<div class="dim" style="text-align:center">상대 전력 ${Math.round(op.strength)} · 우리 ${Math.round(mine.strength)} · ${esc(t.formation)}</div>
+  ${cols(`${L.injured.length ? `<div class="card warn">부상: ${L.injured.slice(0, 5).map(p => esc(p.name)).join(', ')}</div>` : ''}<div class="card"><div class="row"><span class="dim">포메이션</span><b>${esc(t.formation)}</b></div><div class="row"><span class="dim">선발 평균</span><b>${L.slots.length ? Math.round(L.slots.reduce((s, e) => s + e.p.ovr, 0) / L.slots.length) : '-'}</b></div></div>
+  ${xiOk ? `<div class="row g8" style="flex-wrap:wrap"><button class="btn grow" data-act="mwatch">관전 ⚽</button><button class="btn sec grow" data-act="msum">요약 ⏩</button></div>` : `<button class="btn wide" data-act="mxi">명단 제출 ✓</button><button class="btn sec wide" data-act="mtacgo">전술 변경</button>`}`, `<div class="sec">선발 라인업 ${xiOk ? '<span class="tag">제출 완료</span>' : ''}</div><div class="card xi2">${rows}</div>`)}`;
 }
-function playPre() {                                                        // 육성 모드 경기 준비 화면(감독 모드의 경기 준비와 같은 구성)
+function playPre() {                                                        // 육성 모드 경기 날: 명단 발표(선발·교체·제외) → 킥오프
   const G = G0(), pm = G.pendingMine; if (!pm) return; const m = Core.me(), h = Core.clubOf(pm.h), a = Core.clubOf(pm.a), mine = Core.clubOf(m.club), op = pm.h === m.club ? a : h;
-  S.modalKind = 'pre'; S.modal = `<div class="ttl">경기 준비</div><div class="dim">${esc(matchTitleUI(pm.ctx))}</div><div class="vs"><div>${crest(h, 34)}<div>${esc(h.name)}</div></div><b>vs</b><div>${crest(a, 34)}<div>${esc(a.name)}</div></div></div>${(Core.rivalOf(mine) === op.id || Core.rivalOf(op) === mine.id) ? '<div class="tag warn" style="align-self:center">🔥 라이벌전</div>' : ''}<div class="dim" style="text-align:center">상대 전력 ${Math.round(op.strength)} · 우리 ${Math.round(mine.strength)} · 내 포지션 ${esc(m.sub)} · OVR ${m.ovr}</div><div class="dim" style="text-align:center">출전 여부와 투입 시간은 경기 시작 때 정해집니다.</div><div class="row g8" style="flex-wrap:wrap"><button class="btn grow" data-act="pwatch">관전 모드 ⚽</button><button class="btn sec grow" data-act="psum">요약 모드 ⏩</button></div>`;
+  let ann = '', xi = ''; try { const M = (G.mm && G.mm.pm === pm) ? G.mm : Core.prepareMine(); if (M) { const RK = { start: ['✅ 선발 출전', '감독이 당신을 선발 명단에 올렸습니다.'], sub: ['🔁 교체 명단', `후반 ${M.from}분 전후 투입 예정입니다.`], bench: ['🪑 벤치 대기', '이번 경기는 출전하지 못할 수 있습니다.'], inj: ['🩹 부상', '부상으로 명단에서 빠졌습니다.'], sus: ['🟥 출전 정지', '징계로 이번 경기에 나서지 못합니다.'], away: ['✈️ 명단 제외', '이번 경기는 명단에서 빠졌습니다.'] }[M.role] || ['명단 발표', ''];
+    const order = M.order && Core.ORDERS ? '' : '';
+    ann = `<div class="sec">명단 발표</div><div class="card gl"><b>${RK[0]}</b><div class="dim">${esc(RK[1])}</div></div>`; xi = `<div class="sec">우리 팀 선발</div><div class="card xi2">${(M.stMine || []).map(p => `<div class="sqr mini ${p.me ? 'on' : ''}"><span class="tag pos">${p.sub}</span><div class="grow">${esc(p.name)}${p.me ? ' <span class="tag">나</span>' : ''}</div><b>${p.ovr}</b></div>`).join('')}</div>${order}`; } } catch (e) {}
+  S.modalKind = 'pre'; S.modal = `<div class="ttl">경기 준비</div><div class="dim">${esc(matchTitleUI(pm.ctx))}</div><div class="vs"><div>${crest(h, 34)}<div>${esc(h.name)}</div></div><b>vs</b><div>${crest(a, 34)}<div>${esc(a.name)}</div></div></div>${(Core.rivalOf(mine) === op.id || Core.rivalOf(op) === mine.id) ? '<div class="tag warn" style="align-self:center">🔥 라이벌전</div>' : ''}<div class="dim" style="text-align:center">상대 전력 ${Math.round(op.strength)} · 우리 ${Math.round(mine.strength)} · 내 포지션 ${esc(m.sub)} · OVR ${m.ovr}</div>${cols(`${ann}<div class="row g8" style="flex-wrap:wrap"><button class="btn grow" data-act="pwatch">관전 ⚽</button><button class="btn sec grow" data-act="psum">요약 ⏩</button></div>`, xi)}`;
 }
 function playerPanelHTML(M) {                                               // 선수(육성) 모드의 전술·교체 창 — 보기 전용
   const t = M.mine.tactic || {}, sq = (M.mineHome ? M.sqH : M.sqA) || [], on = new Set(MV.mst.map(p => p.id));
@@ -2545,8 +2604,9 @@ function cerModal() {
   const btns = cr.mgr ? `<button class="btn wide" data-act="cerpress">🎙️ 우승 기자회견</button><button class="btn sec wide" data-act="close">닫기</button>` : `<button class="btn wide" data-act="close">확인</button>`;
   return `<div class="cerbox"><div class="confetti">${conf}</div><div>${trophySvg('#FFD54A', 96)}</div><div class="dim">우승 세리머니</div><div class="ttl" style="margin-top:2px">${esc(cr.club)}</div><div class="cername">${esc(cr.name)}</div><div class="dim">${esc(cr.season)}</div><div class="cerrow">${sp}</div>${btns}</div>`;
 }
+const NV_IC = { home: '🏠', me: '👤', ctr: '🔁', mkt: '🔁', league: '📊', wcg: '📊', news: '📰', squad: '👥', mtac: '📋', mclub: '🏟️' };   // 가로 화면 왼쪽 메뉴 아이콘
 function render() {
-  const app = $('#app');
+  const app = $('#app'); app.classList.remove('gm');
   try { const g = G0(); if (g && S.step === 'game') Core.normStats(Core.me()); } catch (e) {}
   try { if (S.welcome && S.step === 'game' && !S.busy && !S.matchOpen) { const w = S.welcome; S.welcome = null; setTimeout(() => popup('게임 시작!', w==='start' ? '선수 육성 모드가 시작되었습니다.\n아래 ‘진행’ 버튼으로 하루씩 보내며 훈련하고, 경기 일정에 맞춰 컨디션을 관리하세요.' : w==='mstart' ? '감독 모드가 시작되었습니다.\n구단 탭에서 스폰서·스태프를, 전술 탭에서 포메이션을 먼저 살펴보세요.' : '월드컵 모드가 시작되었습니다.\n조별리그를 통과해 결승 트로피를 노려보세요!', '🎉'), 250); } } catch (e) {}
   try { const g0 = G0(); if (g0 && g0.cer && !S.modal && !S.matchOpen && !S.busy && S.step === 'game') { S.modalKind = 'cer'; S.modal = cerModal(); PX.ui.sfx('trophy'); } } catch (e) {}
@@ -2563,7 +2623,7 @@ function render() {
   if (MG && !isW() && G0().mgr.sacked && !G0().pendingMine) { app.innerHTML = `<div class="scr">${sackView()}</div>`; $('#modal').style.display = S.modal ? 'block' : 'none'; return; }
   let v; try { v = MG ? (S.tab==='home' ? (isW() ? wcHomeView() : mgrHomeView()) : S.tab==='wcg' ? wcView() : S.tab==='squad' ? mgrSquadView() : S.tab==='mtac' ? mgrTacView() : S.tab==='mkt' ? mgrMktView() : S.tab==='mclub' ? mgrClubView() : S.tab==='news' ? newsView() : leagueView()) : S.tab==='home' ? homeView() : S.tab==='news' ? newsView() : S.tab==='league' ? leagueView() : S.tab==='me' ? meView() : contractView(); }
   catch (err) { v = `<div class="card"><b>화면 오류</b><div class="dim">${esc(String(err && err.message || err))}</div><div class="dim">이 글자를 화면 캡처해서 알려주세요.</div><button class="btn sec" data-act="tab" data-id="home">홈으로</button></div>`; try { console.error(err); } catch (e2) {} }
-  app.innerHTML = `<div class="scr">${v}</div>${actBar()}<nav>${(MG ? (isW() ? WNAV : MNAV) : NAV).map(([id,n])=>`<button class="nv ${S.tab===id?'on':''}" data-act="tab" data-id="${id}">${n}${(!MG && navBadge(id))?'<i class="bdg"></i>':''}</button>`).join('')}</nav>`;
+  app.classList.add('gm'); app.innerHTML = `<div class="scr">${v}</div>${actBar()}<nav>${(MG ? (isW() ? WNAV : MNAV) : NAV).map(([id,n])=>`<button class="nv ${S.tab===id?'on':''}" data-act="tab" data-id="${id}"><i class="nvi">${NV_IC[id] || '•'}</i><span>${n}</span>${(!MG && navBadge(id))?'<i class="bdg"></i>':''}</button>`).join('')}</nav>`;
   { const ns = document.querySelector('.scr'); if (ns && keepTop) ns.scrollTop = keepTop; S._sk = keyNow; }
   if (S.tab!=='home') S.trfx = null; else animBars();
   if (S.modalKind==='settings') S.modal = settingsModal();
@@ -2598,14 +2658,89 @@ function actBar() {
   const open = S.skipOpen ? `<div class="skiprow"><button class="chip" data-act="skip" data-id="7">일주일</button><button class="chip" data-act="skip" data-id="30">한 달</button><button class="chip" data-act="skip" data-id="200">다음 경기까지</button></div>` : '';
   return `<div class="act"><div class="actinfo">${info}${sub}</div>${open}<div class="actrow"><button class="btn big" data-act="go">${go}</button><button class="btn sec skp ${S.skipOpen?'on':''}" data-act="skipm" aria-label="건너뛰기 메뉴">⏩</button></div></div>`;
 }
-function advance(days) {
+// ---- 새 경기 엔진: 내 리그·내 팀이 나가는 컵의 다른 경기를 화면 뒤(웹 워커)에서 동시에 계산(FM의 세부 진행 리그 방식) ----
+const NEW = { pool: null, ok: true, q: [], busy: new Map(), pre: {}, fly: {} };   // 워커 묶음 · 대기열 · 미리 계산한 결과(key → {sig, res}) · 계산 중인 작업
+function neWorkers() {
+  if (NEW.pool || !NEW.ok) return NEW.pool;
+  try { const el = document.getElementById('ne-src'), src = el && el.textContent; if (!src || typeof Worker === 'undefined' || typeof Blob === 'undefined') { NEW.ok = false; return null; }
+    const body = src + '\n;self.onmessage=function(e){var j=e.data;try{var m=NE.create(j.home,j.away,{seed:j.seed,neutral:j.neutral});m.runToEnd();self.postMessage({id:j.id,gA:m.score[0],gB:m.score[1]});}catch(err){self.postMessage({id:j.id,err:String(err&&err.message||err)});}};';
+    const url = URL.createObjectURL(new Blob([body], { type: 'text/javascript' })), n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    NEW.pool = []; for (let i = 0; i < n; i++) { const w = new Worker(url); w.onmessage = (e) => neDone(w, e.data); w.onerror = (e) => { try { e.preventDefault(); } catch (er) {} neDone(w, { err: 'worker' }); }; NEW.pool.push(w); }
+  } catch (e) { NEW.ok = false; NEW.pool = null; }
+  return NEW.pool;
+}
+function nePump() { const pool = neWorkers(); if (!pool) return; for (const w of pool) { if (NEW.busy.has(w)) continue; const t = NEW.q.shift(); if (!t) return; NEW.busy.set(w, t); const j = t.job; w.postMessage({ id: t.key, home: j.home, away: j.away, seed: j.seed, neutral: j.neutral }); } }
+function neDone(w, r) { const t = NEW.busy.get(w); NEW.busy.delete(w);
+  if (t) { const res = r && !r.err ? { gA: r.gA, gB: r.gB } : null; if (NEW.fly[t.key] === t) { delete NEW.fly[t.key]; if (res) NEW.pre[t.key] = { sig: t.sig, res }; } t.cbs.forEach(f => { try { f(res); } catch (e) {} }); }
+  nePump(); }
+function neSubmit(job, front) {                                                       // 같은 대진·같은 선수·같은 전술이면 미리 계산한 결과를 그대로 씀
+  const c = NEW.pre[job.key]; if (c && c.sig === job.sig) return Promise.resolve(c.res);
+  const fl = NEW.fly[job.key]; if (fl && fl.sig === job.sig) { if (front) { const i = NEW.q.indexOf(fl); if (i > 0) { NEW.q.splice(i, 1); NEW.q.unshift(fl); } } return fl.p; }
+  if (fl) { const i = NEW.q.indexOf(fl); if (i >= 0) NEW.q.splice(i, 1); }
+  const t = { key: job.key, sig: job.sig, job, cbs: [] }; t.p = new Promise(r => t.cbs.push(r)); NEW.fly[job.key] = t; if (front) NEW.q.unshift(t); else NEW.q.push(t); nePump(); return t.p;
+}
+function neReset() { (NEW.pool || []).forEach(w => { try { w.terminate(); } catch (e) {} }); const all = NEW.q.concat([...NEW.busy.values()]); NEW.pool = null; NEW.q = []; NEW.busy = new Map(); NEW.fly = {}; all.forEach(t => t.cbs.forEach(f => { try { f(null); } catch (e) {} })); }
+function nePrefetch() {                                                               // 쉬는 날·내 경기 중에 앞으로 3일 안의 경기를 화면 뒤에서 미리 계산
+  try { if (!neWorkers() || !G0() || S.step !== 'game') return; const g = G0(); for (const k in NEW.pre) { if (+k.split('|')[0] <= g.day) delete NEW.pre[k]; }
+    Core.nePreview(3).forEach(j => neSubmit(j, false)); } catch (e) {}
+}
+function neRun(jobs, onOne) {                                                         // 오늘 경기: 미리 계산한 건 바로, 나머지는 대기열 맨 앞으로. 끝나지 않은 경기는 예전 엔진
+  return new Promise(res => { if (!neWorkers() || !jobs.length) { res(false); return; }
+    let done = 0, fin = false; const end = () => { if (fin) return; fin = true; clearTimeout(tmo); res(true); };
+    const tmo = setTimeout(() => { neReset(); end(); }, 240000);
+    jobs.forEach(j => neSubmit(j, true).then(r => { if (r && j.f.ne) j.f.ne.res = r; done++; try { if (onOne) onOne(j, r || { err: 1 }); } catch (e) {} if (done >= jobs.length) end(); }));
+  });
+}
+function neOverlay(jobs) {                                                            // 진행 화면: 오늘 경기 스코어가 하나씩 뜨고, 아래에 뉴스가 돌아감
+  const news = ((G0() && G0().news) || []).slice(0, 14).map(n => n.text).filter(Boolean); let ni = 0;
+  const comps = []; jobs.forEach(j => { if (!comps.includes(j.comp)) comps.push(j.comp); });
+  const el = document.createElement('div'); el.className = 'nep';
+  el.innerHTML = `<div class="nep-box"><div class="nep-h"><span>⚽ 경기 진행 중</span><span id="nep-c">0 / ${jobs.length}</span></div><div class="nep-bar"><i id="nep-b"></i></div><div class="nep-list">${comps.map(c => `<div class="nep-comp">${esc(c || '경기')}</div>` + jobs.filter(j => j.comp === c).map(j => `<div class="nep-r" id="nep-${j.id}"><span class="nep-t">${esc(j.hn)}</span><b class="nep-s">vs</b><span class="nep-t nep-ra">${esc(j.an)}</span></div>`).join('')).join('')}</div>${news.length ? `<div class="nep-news"><span class="nep-tag">뉴스</span><span id="nep-n">${esc(news[0])}</span></div>` : ''}</div>`;
+  ($('#wrap') || document.body).appendChild(el); let done = 0;
+  const tk = setInterval(() => { const e = document.getElementById('nep-n'); if (!e || news.length < 2) return; ni = (ni + 1) % news.length; e.textContent = news[ni]; }, 2600);
+  return { one(j, r) { done++; const c = document.getElementById('nep-c'), b = document.getElementById('nep-b'); if (c) c.textContent = `${done} / ${jobs.length}`; if (b) b.style.width = Math.round(done / jobs.length * 100) + '%';
+      const row = j && document.getElementById('nep-' + j.id); if (row && r && !r.err) { row.querySelector('.nep-s').textContent = `${r.gA} : ${r.gB}`; row.classList.add('on'); } },
+    close() { clearInterval(tk); el.remove(); } };
+}
+async function stepDay() {                                                            // 하루 진행: 대진 → (세부 진행 경기는 새 엔진으로 미리 계산) → 나머지 진행
+  const st = Core.stepBegin(false); let jobs = [];
+  try { jobs = Core.neJobs(st); } catch (e) { jobs = []; }
+  if (jobs.length && neWorkers()) { const ready = jobs.every(j => { const c = NEW.pre[j.key]; return c && c.sig === j.sig; });
+    if (ready) await neRun(jobs); else { const ov = neOverlay(jobs); try { await neRun(jobs, ov.one); } catch (e) {} finally { ov.close(); } } }
+  const pm = Core.stepEnd(st); nePrefetch(); return pm;
+}
+function dayOverlay() {
+  const el = document.createElement('div'); el.className = 'dayp';
+  el.innerHTML = `<div class="dayp-box"><div class="dayp-top"><div class="dim">진행 중</div><div class="dayp-date" id="dayp-d"></div></div><div class="dayp-mid"><div class="dayp-feed" id="dayp-f"><div class="dayp-day">최근</div></div><div class="dayp-nx" id="dayp-n"></div></div><button class="btn sec wide" id="dayp-x">멈추기</button></div>`;
+  ($('#wrap') || document.body).appendChild(el); const ov = { stopped: false };
+  el.querySelector('#dayp-x').onclick = (e) => { e.stopPropagation(); ov.stopped = true; el.querySelector('#dayp-x').textContent = '멈추는 중…'; };
+  ov.day = () => { const G = G0(), m = Core.me(); let n = 0; const d = document.getElementById('dayp-d'); if (d) d.textContent = Core.fmtDate(G.day);
+    try { const ev = Core.nextEvent(), mt = ev && ev.match, nn = document.getElementById('dayp-n'); if (nn) { const my = m && Core.clubOf(m.club), oc = mt && mt.oppId != null ? Core.clubOf(mt.oppId) : null;   // 오른쪽: 다음 경기 카드
+        nn.innerHTML = mt && my && oc ? `<div class="dim">다음 경기</div><div class="dayp-dd">${mt.days <= 0 ? '오늘' : 'D-' + mt.days}</div><div class="dim">${esc(Core.fmtDate(mt.day))}</div><div class="vs">${(() => { const h = mt.home ? my : oc, a = mt.home ? oc : my; return `<div>${crest(h, 30)}<div>${esc(h.name)}</div></div><b>vs</b><div>${crest(a, 30)}<div>${esc(a.name)}</div></div>`; })()}</div><div class="tag">${esc(mt.title || '')}</div>` : '<div class="dim">예정된 경기가 없습니다</div>'; } } catch (e) {}
+    const items = [], c = m && Core.clubOf(m.club), lg = c && Core.leagueOf(c.lg), nm = (id) => { const x = Core.clubOf(id); return x ? x.name : '-'; };
+    if (lg) { const rs = lgResults(lg).filter(r => r.day === G.day); if (rs.length) items.push(`<div class="dayp-it"><div class="dim">⚽ ${esc(lg.name)} 결과</div>${rs.map(r => `<div class="wres ${r.h === m.club || r.a === m.club ? 'me' : ''}"><span class="wt">${esc(nm(r.h))}</span><b>${r.gh} : ${r.ga}</b><span class="wt r">${esc(nm(r.a))}</span></div>`).join('')}</div>`); }
+    G.news.filter(x => x.d === G.day).slice(0, 6).forEach(x => items.push(`<div class="dayp-it ${x.me ? 'me' : ''}">${NEWS_IC[x.type] || '📰'} ${esc(x.text)}</div>`));
+    const f = document.getElementById('dayp-f'); if (f && items.length) { f.insertAdjacentHTML('afterbegin', `<div class="dayp-day">${Core.fmtDate(G.day).slice(5)}</div>` + items.join('')); while (f.children.length > 40) f.lastChild.remove(); n = items.length; }
+    return n; };
+  ov.close = () => el.remove(); return ov;
+}
+const nap = (ms) => new Promise(r => setTimeout(r, ms));
+async function advance(days) {
+  if (S.adv) return; S.adv = true; S.busy = true;
+  try { await advance0(days); } finally { S.adv = false; S.busy = false; setTimeout(nePrefetch, 300); }
+}
+async function advance0(days) {
+  let stopped = null; const ov = dayOverlay(), pace = days > 7 ? 160 : 520;   // 하루씩: 소식이 있으면 조금 더 오래 보여 줌
+  try { return await advance1(days, ov, pace); } finally { ov.close(); }
+}
+async function advance1(days, ov, pace) {
   let stopped = null;
-  try { if (!isM() && G0().pendingMine && !G0().mm && !S.matchOpen) { startMatch(); return; } } catch (e) {}     // 경기 도중 나갔던 경기: 하루를 넘기지 않고 그 경기를 처음부터 다시 시작
-  if (isM()) { let st = null; for (let i = 0; i < days; i++) { const pm = Core.step(); if (pm) { st = 'match'; break; } if (G0().mgr.sacked) break; } save(); render(); if (st === 'match') setTimeout(startMatch, 50); return; }
+  try { if (!isM() && G0().pendingMine && !G0().mm && !S.matchOpen) { S.busy = false; startMatch(); return; } } catch (e) {}     // 경기 도중 나갔던 경기: 하루를 넘기지 않고 그 경기를 처음부터 다시 시작
+  if (isM()) { let st = null; for (let i = 0; i < days; i++) { const pm = await stepDay(); if (pm) { st = 'match'; break; } if (G0().mgr.sacked) break; const n = ov.day(); await nap(pace + (n ? Math.min(900, n * 260) : 0)); if (ov.stopped) break; } save(); S.busy = false; render(); if (st === 'match') setTimeout(startMatch, 50); return; }
   { const m = Core.me(); S.trfx = { acc0: Object.assign({}, m.acc||{}), a0: Object.assign({}, m.a), fat0: m.fat }; }
   for (let i=0;i<days;i++) {
     const m0 = Core.me(), before = m0.offers.length, cu0 = !!m0.callup;
-    const pm = Core.step();
+    const pm = await stepDay();
     if (pm) { stopped = 'match'; break; }
     const m1 = Core.me();
     if (m1.offers.length > before) { stopped = 'offer'; break; }
@@ -2613,8 +2748,9 @@ function advance(days) {
     if (m0.club !== m1.club) { stopped = 'move'; break; }
     if (!cu0 && m1.callup && days>1) { stopped = 'call'; break; }
     if (m1.renewal && days>1) { stopped = 'ren'; break; }
+    if (days > 1) { const n = ov.day(); await nap(pace + (n ? Math.min(900, n * 260) : 0)); if (ov.stopped) break; }
   }
-  save(); render();
+  save(); S.busy = false; render();
   if (stopped==='match') { setTimeout(startMatch, 50); }
   else if (stopped==='offer') toast('제안이 도착했습니다');
   else if (stopped==='meet') toast('감독이 면담을 요청했습니다');
@@ -2667,6 +2803,7 @@ document.addEventListener('click', (e) => {
   if (a==='mslot') { S.msel = (S.msel === +id) ? null : +id; render(); return; }
   if (a==='mpick') { if (S.msel != null) Core.mgrSetXi(S.msel, +id); S.msel = null; save(); render(); return; }
   if (a==='mpre') { mgrPre(); render(); return; }
+  if (a==='mxi') { const g0 = G0(), pm = g0.pendingMine; if (pm) S.xiDay = g0.day + ':' + pm.h + ':' + pm.a; mgrPre(); render(); toast('선발 명단을 제출했습니다'); return; }
   if (a==='mtacgo') { S.modal = null; S.modalKind = null; S.tab = 'mtac'; render(); return; }
   if (a==='mwatch' || a==='msum') { S.modal = null; S.modalKind = null; S.mgrGo = true; render(); startMatch(); if (a==='msum' && MV && !MV.over) { S.mtab = 'flow'; skipMatch(); } return; }
   if (a==='mjob') { Core.mgrTakeJob(+id); S.tab = 'home'; save(); render(); return; }
@@ -2718,7 +2855,9 @@ document.addEventListener('click', (e) => {
   else if (a==='rncancel') { const r = S.rn; S.modal = r ? r.back : null; S.modalKind = r ? r.bk : null; S.rn = null; }
   else if (a==='mstaff') { const r = Core.mgrStaffUp(id); toast(r.msg); if (r.ok) PX.ui.sfx('coin'); save(); }
   else if (a==='snd') { sndSet(id, !SND[id]); render(); popup('소리 설정', (id==='sfx' ? '효과음 ' : '배경음악 ') + (SND[id] ? 'ON' : 'OFF') + ' 으로 바꿨습니다.', SND[id] ? '🔊' : '🔇', 1800); return; }
-  else if (a==='mpress') { Core.mgrPressPick(id); S.modalKind = 'press'; S.modal = pressModal(); save(); }
+  else if (a==='postiv') { if (S.postIv === 'mgr') { S.modalKind = 'press'; S.modal = pressModal(); } else { S.modalKind = 'press'; S.modal = plPressModal(); } S.postIv = null; }
+  else if (a==='plpress') { Core.plPressPick(id); S.modalKind = 'press'; S.modal = plPressModal(); save(); }
+  else if (a==='mpress') { const pre0 = !!(Core.mgrX().press && Core.mgrX().press.pre); Core.mgrPressPick(id); S.modalKind = 'press'; S.modal = pressModal(); if (pre0 && G0().pendingMine) S.modal = '<div class="dim">경기 당일 · 1/3 기자회견</div>' + S.modal.replace(/data-act="close"/g, 'data-act="mpre"').replace('>경기 준비로<', '>명단 제출 ›<'); save(); }
   else if (a==='news') { const n = G0().news[+id]; if (n) S.modal = articleOf(n); }
   else if (a==='acc') { S.modal = null; const k = (Core.me().offers[+id]||{}).kind; const r = Core.acceptOffer(+id); save(); toast(k ? (r||'합의') : '계약이 완료되었습니다'); }
   else if (a==='ngk' || a==='ngp') { const r = Core.negotiate(+id, a==='ngk'?'ask':'promise'); toast(r); S.modal = Core.me().offers[+id] ? offerModal(+id) : null; }
@@ -2740,7 +2879,7 @@ document.addEventListener('click', (e) => {
   else if (a==='dec') { S.modal = null; Core.declineOffer(+id); }
   else if (a==='ren') { Core.acceptRenewal(); save(); }
   else if (a==='reset') { ask('새 게임 시작', '현재 진행(자동 저장)이 삭제됩니다.\n저장 칸 1~3에 넣어 둔 데이터는 그대로 남습니다.\n계속할까요?', '지우고 새로 시작', () => { S.resetArm = false; S.modal = null; S.modalKind = null; idbDel('save'); S.step = 'mode'; S.tab = 'home'; refreshSlots0().then(render); }, '⚠️'); return; }
-  else if (a==='go') { S.skipOpen = false; if (isM() && G0().pendingMine) { mgrPre(); render(); return; } advance(1); return; }
+  else if (a==='go') { S.skipOpen = false; if (isM() && G0().pendingMine) { mgrPre(); render(); return; } advance(isM() ? 60 : 14); return; }
   else if (a==='skipm') { S.skipOpen = !S.skipOpen; render(); return; }
   else if (a==='skip') { S.skipOpen = false; if (isM() && G0().pendingMine) { mgrPre(); render(); return; } advance(+id); return; }
   else if (a==='day') { if (isM() && G0().pendingMine) return; advance(1); return; }
@@ -2753,7 +2892,7 @@ document.addEventListener('click', (e) => {
   else if (a==='mview') { S.mfOpen = false; viewSet(id); if (MV) { PX.ui.render(); msetSync(); } else render(); if (!MV) popup('경기 화면', `‘${VIEW_N[viewNow()]}’ 화면으로 바꿨습니다. 경기 결과에는 영향이 없습니다.`, '🏟', 1800); return; }
   else if (a==='mvm') { S.mfOpen = false; S.vm = id; try { localStorage.setItem('bfm_vm', id); } catch (e) {} if (MV) { MV.hl = id === 'hl' || id === 'mine'; if (!MV.hl) MV.hlFast = false; MV.speed = -1; hlSync(); PX.ui.render(); msetSync(); } return; }
   else if (a==='mspd') { S.mfOpen = false; S.spd = +id; try { localStorage.setItem('bfm_spd', String(S.spd)); } catch (e) {} if (MV) { MV.speed = spdMs(); if (MV.timer && !MV.skipping && !MV.over) { clearInterval(MV.timer); MV.timer = setInterval(tick, MV.speed); } hlSync(); PX.ui.render(); msetSync(); } return; }
-  else if (a==='pwatch' || a==='psum') { S.modal = null; S.modalKind = null; render(); startMatch(); if (a==='psum' && MV && !MV.over) { S.mtab = 'flow'; skipMatch(); } return; }
+  else if (a==='pwatch' || a==='psum') { S.modal = null; S.modalKind = null; S.plGo = true; render(); startMatch(); if (a==='psum' && MV && !MV.over) { S.mtab = 'flow'; skipMatch(); } return; }
   else if (a==='mexit') { exitAskOpen(); return; }
   else if (a==='mexitno') { exitAskClose(); return; }
   else if (a==='mexityes') { exitMatch(); return; }
@@ -2800,6 +2939,7 @@ function noGlView() {                                                           
   return `<div class="ldg spl"><div class="spl-top">${pixLogo(220)}</div><div class="spl-sub">이 폰에서는 실행할 수 없습니다</div><div class="dim" style="max-width:320px;text-align:center;line-height:1.7;margin-top:8px">블록 풋볼매니저는 3D 그래픽(WebGL)이 필요합니다.<br>안드로이드 7.0 이상, 2017년 이후 출시된 폰에서 이용해 주세요.<br><br>이미 하던 게임이 있다면 설정의 백업 코드로<br>다른 폰에서 이어서 할 수 있습니다.</div></div>`;
 }
 async function boot() {
+  lockOrient('landscape');                                                                  // FM 모바일처럼 가로 화면 고정
   if (!V3D.glOK()) { $('#app').innerHTML = noGlView(); return; }
   $('#app').innerHTML = splashView(); const t0 = Date.now();
   let sp = null; try { sp = V3D.splash($('#spl3d'), SPL_TEAM); } catch (e) {}                    // 3D 로딩 화면(블록 선수들이 공을 주고받음)
