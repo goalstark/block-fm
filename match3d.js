@@ -347,8 +347,9 @@ const V3D = (() => {
     if (a.kick > 0 && a.kind === 'chip') { const p = 1 - a.kick / .35; r.legR.rotation.x = p < .5 ? .5 * p / .5 : .5 - 1.6 * (p - .5) / .5; r.upper.rotation.x = -.2; }
     if (a.kick > 0 && a.kind === 'curve') { r.upper.rotation.y = .35; r.legR.rotation.z = -.25; }
     if (a.kick > 0 && a.foot === 'L') { const t1 = r.legR.rotation.x; r.legR.rotation.x = r.legL.rotation.x; r.legL.rotation.x = t1; r.legL.rotation.z = -r.legR.rotation.z; r.legR.rotation.z = 0; r.upper.rotation.y = -r.upper.rotation.y; }   // 왼발잡이는 왼발로
-    if (a.duel > 0) { const k = Math.sin(clamp(a.duel / .7, 0, 1) * Math.PI); r.upper.rotation.z = (a.duelS || 1) * .32 * k; r.armL.rotation.z = .45 * k; r.armR.rotation.z = -.45 * k; }
+    if (a.duel > 0) { const k = Math.sin(clamp(a.duel / .7, 0, 1) * Math.PI); r.upper.rotation.z = (a.duelS || 1) * .5 * k; r.upper.rotation.x = .18 * k; r.armL.rotation.z = .45 * k; r.armR.rotation.z = -.45 * k; }
     if (a.hand > 0) { r.armR.rotation.x = -2.4; r.armR.rotation.z = -.2; }
+    if (a.hold) { r.armL.rotation.x = r.armR.rotation.x = -1.2; r.armL.rotation.z = .28; r.armR.rotation.z = -.28; }   // 골키퍼: 두 손으로 공을 안음
     if (a.punch > 0) { const k = Math.sin(clamp((.5 - a.punch) / .5, 0, 1) * Math.PI); r.armL.rotation.x = r.armR.rotation.x = -2.0 * k; r.body.position.y = .45 * k; r.upper.rotation.x = -.15 * k; }
     if (a.tip > 0) { const k = Math.sin(clamp((.6 - a.tip) / .6, 0, 1) * Math.PI); r.armR.rotation.x = -2.9 * k; r.armR.rotation.z = -.3; r.body.position.y = .8 * k; r.body.rotation.z = -.5 * k; }
     if (a.catchHi > 0) { const k = Math.sin(clamp((.6 - a.catchHi) / .6, 0, 1) * Math.PI); r.armL.rotation.x = r.armR.rotation.x = -2.7 * k; r.body.position.y = .5 * k; }
@@ -489,6 +490,7 @@ const V3D = (() => {
         else if (r.st.keepT > 0 && k === 'wout') want = goalYaw;
         else { const u = d > 0 ? c.x : 100 - c.x, gYaw = angTo(x, z, d > 0 ? L : -L, 0); want = u > 72 ? (sp > 1.2 ? angMix(moveYaw, gYaw, .6) : gYaw) : sp > 1.2 ? moveYaw : goalYaw; }   // 슈팅 거리에선 골문 쪽을 봄
       } else if (gk) { want = toBall; const own = d > 0 ? bx < 34 : bx > 66; extra.ready = own && !r.st.dive && !r.st.catch; }
+      if (gk && isHold && MV.gkHold) { extra.hold = 1; extra.ready = false; want = angTo(x, z, 0, 0); }   // 공을 두 손에 들고 앞을 봄
       else if (sp > .6) {                                                  // 공 없는 선수: 수비 중 천천히 물러설 땐 공을 보며 뒷걸음, 옆으로 맞출 땐 옆걸음
         const defending = MV.poss && MV.poss !== pre; let dd = moveYaw - toBall; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2;
         want = (defending && sp < 6 && Math.abs(dd) > 1.2) || (sp < 3.5 && Math.abs(dd) > .9) ? toBall : moveYaw;
@@ -508,12 +510,12 @@ const V3D = (() => {
     const hr = hold && R.pl[hold.s] && R.pl[hold.s][hold.i];
     const tr = thr && R.pl[thr.s] && R.pl[thr.s][thr.tk];
     if (tr && tr.root.visible && (thr.t || 0) < (thr.dur || 1.5) * .8) { const p = tr.root.position; bp = new THREE.Vector3(p.x, 2.55, p.z); }
-    else if (hr && hr.root.visible && (() => { const hc = MV.pos[hold.s] && MV.pos[hold.s][hold.i]; return !hc || rpA || Math.hypot(hc.x - bx, hc.y - by) < 2.2; })()) { const y = hr.st.yaw, p = hr.root.position; bp = new THREE.Vector3(p.x + Math.sin(y) * .5, BR, p.z + Math.cos(y) * .5);
+    else if (hr && hr.root.visible && (() => { const hc = MV.pos[hold.s] && MV.pos[hold.s][hold.i]; return !hc || rpA || Math.hypot(hc.x - bx, hc.y - by) < 1.3 || (hold.i === 0 && MV.gkHold); })()) { const y = hr.st.yaw, p = hr.root.position, inH = hold.i === 0 && MV.gkHold; bp = new THREE.Vector3(p.x + Math.sin(y) * (inH ? .34 : .5), inH ? 1.05 : BR, p.z + Math.cos(y) * (inH ? .34 : .5));
       const ft = MV.ft; if (ft && ft.s === hold.s && ft.i === hold.i && ft.until > MV.t) { const k = (ft.until - MV.t) / PX_CFG.touch.dur, vx2 = ft.dx * WS, vz2 = ft.dy * WZ, L2 = Math.hypot(vx2, vz2) || 1; bp.x += vx2 / L2 * ft.len * WS * k; bp.z += vz2 / L2 * ft.len * WZ * k; } }
     else {
       bp = new THREE.Vector3(wx(bx), BR + bz * .85, wz(by));
       const rr = recv && R.pl[recv.s] && R.pl[recv.s][recv.i];
-      if (rr && act && act.d0) { const p = rr.root.position, fx = p.x + Math.sin(rr.st.yaw) * .5, fz = p.z + Math.cos(rr.st.yaw) * .5, dist = Math.hypot(bp.x - fx, bp.z - fz); if (dist < 3) { const k = 1 - dist / 3; bp.x += (fx - bp.x) * k; bp.z += (fz - bp.z) * k; } }
+      if (rr && act && act.d0) { const p = rr.root.position, fx = p.x + Math.sin(rr.st.yaw) * .5, fz = p.z + Math.cos(rr.st.yaw) * .5, dist = Math.hypot(bp.x - fx, bp.z - fz); if (dist < 1.3) { const k = 1 - dist / 1.3; bp.x += (fx - bp.x) * k; bp.z += (fz - bp.z) * k; } }
     }
     if (R.bPrev && !rpA && !MV.so) { const dx = bp.x - R.bPrev.x, dz = bp.z - R.bPrev.z, d = Math.hypot(dx, dz), cap = (act ? 95 : 38) * Math.min(dt, .1) + .05;   // 안전장치: 공이 한 프레임에 크게 건너뛰면(주인 바뀜 등) 순간이동 대신 빠르게 굴러가게
       if (d > cap) { const k = cap / d; bp.x = R.bPrev.x + dx * k; bp.z = R.bPrev.z + dz * k; bp.y = Math.max(BR, R.bPrev.y + (bp.y - R.bPrev.y) * k); (R.bJump = (R.bJump || 0) + 1); } }
