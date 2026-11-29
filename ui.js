@@ -868,8 +868,8 @@ function defShape(M, pre) {
   const foes = sideOf(op).map((p, j) => { const q0 = MV.pos[op][j]; return { j, p, q: q0 && { x: c01(q0.x + (q0.vx || 0) * 0.35, 1, 99), y: c01(q0.y + (q0.vy || 0) * 0.35, 1, 63) } }; }).filter(o => o.j && o.q && !MV.red[op + o.j]).map(o => Object.assign(o, { au: uOf(o.q.x, d) }));   // 0.35초 뒤 예상 위치로 판단
   const fw = foes.filter(o => o.p.sub === 'ST' || o.p.sub === 'W' || o.p.sub === 'AM');
   // 라인 높이: 공 위치·라인 지시로 기본 → 가장 앞선 상대 공격수 바로 골문 쪽까지(범위 안) → 우리 진영에선 공보다 골문 쪽
-  const base = c01(bu * 0.62 - 6 + Lh * 6, 7, 58); let mn = 99; fw.forEach(o => { mn = Math.min(mn, o.au); });
-  let L = mn < 90 ? c01(mn - 2.0, base - 8, base + 10) : base; if (bu < 40) L = Math.min(L, bu - 3); L = c01(L, 5, 60);
+  const lm = T.line == null ? 1 : T.line, base = lm === 0 ? c01(bu * 0.5 - 7, 6, 44) : lm === 2 ? c01(bu * 0.78, 14, 64) : c01(bu * 0.62 - 6, 7, 58); let mn = 99; fw.forEach(o => { mn = Math.min(mn, o.au); });
+  let L = lm === 2 ? base : mn < 90 ? (lm === 0 ? Math.min(base, mn - 3.5) : c01(mn - 2.0, base - 8, base + 10)) : base; if (bu < 40) L = Math.min(L, bu - 3); L = c01(L, 5, 64);   // 라인 지시: 낮음 깊게·높음 트랩
   const sy = (b.y - 32) * C.shiftY, slotY = (i) => fxy(pre, i)[1] * 0.64;
   const mark = (y0, R, kinds, uMax) => { let best = null, bd = R; foes.forEach(o => { if (taken.has(o.j) || !kinds.includes(o.p.sub) || o.au > uMax) return; const dy = Math.abs(o.q.y - y0); if (dy < bd) { bd = dy; best = o; } }); if (best) taken.add(best.j); return best; };
   st.forEach((p, i) => { if (i === 0 || MV.red[pre + i]) return; const sub = p.sub || 'CM', A = (k) => PA(p, k), y0 = slotY(i); let u, y, spr = false;
@@ -878,15 +878,17 @@ function defShape(M, pre) {
     else if (sub === 'DM' || sub === 'CM' || sub === 'AM') { y = 32 + (y0 - 32) * C.widthM + sy * 1.1; u = L + (sub === 'DM' ? C.gapM - 3 : sub === 'CM' ? C.gapM : C.gapM + 5);
       const mk = mark(y, 12, ['CM', 'AM', 'DM', 'ST'], u + 8); if (mk && Math.abs(mk.au - u) < 10) { const k = clampN(0.5 + (A('MAR') - 60) / 200, 0.35, 0.75); y += (mk.q.y - y) * k; u = Math.min(u + (mk.au - 1.5 - u) * k, mk.au - 1.2); spr = Math.hypot(mk.q.x - b.x, mk.q.y - b.y) < 18; } }
     else { const back = A('WOR') > 60 ? 4 : 0; y = sub === 'W' ? 32 + (y0 - 32) * 0.85 + sy * 0.8 : 32 + sy * 0.5; u = L + C.gapF - back + (Tr < 0 ? -Tr * 4 : 0) + (sub === 'ST' ? 3 : 0); }
+    if (sub !== 'CB' && sub !== 'FB') { if (Pr > 0 && bu > L + 6) u = Math.max(u, bu - (sub === 'ST' || sub === 'W' ? 1 : sub === 'AM' ? 5 : 8)); else if (Pr < 0) u = Math.min(u, Math.max(L + 6, bu - (sub === 'ST' || sub === 'W' ? 6 : 13))); }   /* 압박 높음: 미드·공격 줄을 공 쪽으로 끌어올림 / 낮음: 물러서 블록 */
     out[i] = { x: X(c01(u, 3, 97)), y: c01(y, 3, 61), sprint: spr, back: sub === 'CB' || sub === 'FB' }; });
   out.forEach((o, i) => { const c = o && MV.pos[pre][i]; if (c && Math.hypot(o.x - c.x, o.y - c.y) > 5) o.sprint = true; });   // 자리에서 많이 벗어났으면 전력으로 복귀
   // 압박: 공 가진 상대에게 1명(포백은 공이 아주 가까울 때만), 커버 1명(공과 가장 위험한 패스길 사이)
-  if (hold && hold.s === op && !(MV.kick > 0)) { const pressOn = Pr >= 0 || bu < 60, cand = st.map((p, i) => ({ i, q: MV.pos[pre][i], back: out[i] && out[i].back })).filter(o => o.i && o.q && out[o.i]).map(o => Object.assign(o, { dd: Math.hypot(o.q.x - b.x, o.q.y - b.y) })).sort((a, c) => a.dd - c.dd);
+  if (hold && hold.s === op && !(MV.kick > 0)) { const pressOn = Pr > 0 ? true : Pr < 0 ? bu < 45 : bu < 72, cand = st.map((p, i) => ({ i, q: MV.pos[pre][i], back: out[i] && out[i].back })).filter(o => o.i && o.q && out[o.i]).map(o => Object.assign(o, { dd: Math.hypot(o.q.x - b.x, o.q.y - b.y) })).sort((a, c) => a.dd - c.dd);
     let p1 = cand.find(o => !o.back || o.dd < (bu < 34 ? 14 : C.pressBackDist)); { const pk = (MV.prs || (MV.prs = {}))[pre], keep = pk && pk.until > MV.t && cand.find(o => o.i === pk.i); if (keep && p1 && keep.dd < p1.dd + 4) p1 = keep; }   // 압박하던 선수가 계속(조금 더 멀어도) { const tk = cand.find(o => prefOf(st[o.i], 'tkl') && p1 && o.dd < p1.dd * 1.5 + 2); if (tk) p1 = tk; }   // 태클 선호: 조금 멀어도 먼저 달려듦
     if (p1 && (!MV.prs[pre] || MV.prs[pre].i !== p1.i || MV.prs[pre].until < MV.t)) MV.prs[pre] = { i: p1.i, until: MV.t + 1.4 };
     const p2 = cand.find(o => o !== p1 && !o.back);
-    if (p1 && pressOn) { const o = out[p1.i], J = PX_CFG.jockey; if (soft) { o.x = b.x - d * 4.2; o.y = b.y + (32 - b.y) * 0.15; o.sprint = true; } else if (p1.dd <= J.dist) { o.x = b.x - d * J.gap; o.y = b.y + (32 - b.y > 0 ? 1 : -1) * J.inside; (MV.jk || (MV.jk = {}))[pre + p1.i] = MV.t + 0.3; } else { o.x = b.x - d * 1.2; o.y = b.y; o.sprint = true; } o.press = 1; }
-    if (p2 && (pressOn || bu < 45)) { const o = out[p2.i]; let tg = null, td = 1e9; foes.forEach(f => { if (f.j === hold.i) return; const dd = Math.hypot(f.q.x - b.x, f.q.y - b.y); if (dd < 24 && f.au < bu + 6 && dd < td) { td = dd; tg = f; } });   // 커버: 공 가진 선수와 가장 가까운 앞쪽 동료 사이 패스길 차단
+    if (p1 && pressOn) { const o = out[p1.i], J = PX_CFG.jockey; if (soft) { o.x = b.x - d * 4.2; o.y = b.y + (32 - b.y) * 0.15; o.sprint = true; } else if (Pr < 0) { o.x = b.x - d * 4.5; o.y = b.y + (32 - b.y) * 0.25; o.sprint = p1.dd > 8; } else if (p1.dd <= J.dist) { o.x = b.x - d * (Pr > 0 ? 1.4 : J.gap); o.y = b.y + (32 - b.y > 0 ? 1 : -1) * J.inside; (MV.jk || (MV.jk = {}))[pre + p1.i] = MV.t + 0.3; } else { o.x = b.x - d * 1.2; o.y = b.y; o.sprint = true; } o.press = 1; }   // 압박 낮음: 간격 두고 지연만
+    if (p2 && Pr > 0 && !soft && pressOn) { const o = out[p2.i]; o.x = b.x - d * 2.6; o.y = b.y + (b.y < 32 ? 3 : -3); o.sprint = true; }   // 압박 높음: 두 번째 선수도 달려듦
+    else if (p2 && (pressOn || bu < 45)) { const o = out[p2.i]; let tg = null, td = 1e9; foes.forEach(f => { if (f.j === hold.i) return; const dd = Math.hypot(f.q.x - b.x, f.q.y - b.y); if (dd < 24 && f.au < bu + 6 && dd < td) { td = dd; tg = f; } });   // 커버: 공 가진 선수와 가장 가까운 앞쪽 동료 사이 패스길 차단
       if (tg) { const k = soft ? 0.3 : clampN(0.5 + (PA(st[p2.i], 'AGG') + PA(st[p2.i], 'WOR') - 110) / 200, 0.35, 0.7); o.x = o.x + ((b.x + tg.q.x) / 2 - o.x) * k; o.y = o.y + ((b.y + tg.q.y) / 2 - o.y) * k; o.sprint = !soft; } } }
   return out; }
 // ===== 공격 지원(공 가진 팀): 폭 유지 → 막힌 패스길 비켜서기 → 가까운 받침(삼각형) =====
@@ -926,7 +928,7 @@ function retarget(M) {
       if (!kick) {
         const lineK = gk ? 0.1 : 0.2 + (70 - A('POS')) / 260 + (sub === 'CB' ? -0.06 : sub === 'ST' ? 0.05 : 0);
         u += (ball - 50) * (0.18 + lineK); y += (b.y - y) * (gk ? 0.3 : 0.18);
-        if (!gk) { const dw = DEPTHW[sub] || 0.5; u += atk ? Mn * 2.5 * dw + Lh * 2 * (sub === 'CB' || sub === 'FB' ? 1 : 0.3) : Lh * 7 * dw + Mn * 2.2 * dw; y = 32 + (y - 32) * (1 + Wd * (atk ? 0.14 : 0.07)); }   // 라인 높이·멘탈리티·폭
+        if (!gk) { const dw = DEPTHW[sub] || 0.5; u += atk ? Mn * ({ CB: 3, FB: 8, DM: 4, CM: 7, AM: 5, W: 4, ST: 3 }[sub] || 4) + Lh * 2 * (sub === 'CB' || sub === 'FB' ? 1 : 0.3) : Lh * 7 * dw + Mn * 2.2 * dw; /* 멘탈리티: 공격적이면 풀백·미드가 크게 올라감 */ y = 32 + (y - 32) * (1 + Wd * (atk ? 0.14 : 0.07)); }   // 라인 높이·멘탈리티·폭
         if (!gk) {
           const r = runOf(pre + i, p, d, atk, sub); u += r.dx * d; y += r.dy;
           if (atk) {
@@ -1089,7 +1091,7 @@ const PX_CFG = {
   V: { side: [0, .01, .01, .02, .03, .04, .06, .09, .13, .16], half: [0, .01, .02, .03, .04, .06, .09, .15, .26, .38], mid: [0, .01, .02, .03, .05, .07, .11, .19, .36, .60] },   // 1장 구역 가치표(u 10칸 × 측면·하프스페이스·중앙)
   press: [[3, 1], [6, .6], [10, .25]],                                                     // 0-2 압박 정도: 가장 가까운 상대 거리 → pr
   tau: { base: .35, DEC: .12, VIS: .08, pr: .15, COM: .08, min: .08, max: .6, scale: .2 },   // scale: 사양 점수 폭(약 0.1)에 맞춘 온도 배율 — pitch-sim으로 조정            // 0-3 판단 온도(softmax)
-  pass: { gainW: 2.4, riskBase: .25, lossW: .8, recvW: .12, recvR: 6, offside: .4, cutback: .15, midBackPen: .3, f3BackMaxDist: 14, openBackPr: 1, longBuild: .08, oneTwo: .3, backLongMax: 28 },   // 2-1·2-2
+  pass: { gainW: 2.4, riskBase: .25, lossW: .8, recvW: .12, recvR: 6, offside: .4, cutback: .15, midBackPen: .3, f3BackMaxDist: 14, openBackPr: 1, longBuild: .55, oneTwo: .3, backLongMax: 28 },   // 2-1·2-2
   cut: { react0: .35, POS: .10, DEC: .05, margin: .05, slope: .08, scale: .6, ballSp: 36 },  // 2-3 가로채기(시간 비교, 예측용)
   carry: { gainW: 2.4, step: 6, Lw: .05, Lcap: 15, prW: .5, DRI: .10, Lmin: 6, prMax: .25, cone: 25, tempo: .04, push: 6, inward: .15, dur: 1.2 },   // 2-4 운반
   aim: { iters: 3, runFrac: .9, leadMin: .6, leadMax: 1.2, meet: .12, wait: 1.6, waitR: 2.2, reach: .85, slack: .15, slow: .55 },   // 3-1 도착 지점
@@ -1508,7 +1510,7 @@ function frame(ts) {
     const hp = MV.pos[MV.holder.s][MV.holder.i], dd = MV.holder.s === 'm' ? dM_(M) : -dM_(M), k = Math.min(1, dt * 16);
     { const gx = c01(hp.x + dd * 1.7, 1.5, 98.5) - b.x, gy = hp.y - b.y, gl = Math.hypot(gx, gy), mv = Math.min(gl * k, Math.max(0.6, 22 * dt)); if (gl > 1e-6) { b.x += gx / gl * mv; b.y += gy / gl * mv; } }   // 공이 선수에게 끌려가듯 붙지 않게 속도 상한(굴러서 발 앞으로)
     if (MV.aim) { const A = MV.aim; if (!MV.holder || MV.holder.s !== A.s || MV.holder.i !== A.i || MV.act || MV.sp || MV.pen || MV.so || MV.over) MV.aim = null; else if (MV.t >= A.at && (!MV.paused || MV.pg)) { MV.aim = null; try { A.fn(); } catch (e) {} } }   // B3 차기 전 몸 정렬 → 그 뒤 패스
-    if ((!MV.paused || MV.pg) && !MV.over && !MV.momentOpen && !MV.aim && !MV.intro) { MV.dec -= dt * (1 + 0.14 * (TK((MV.holder && MV.holder.s) || MV.poss).tempo - 1)); if (MV.dec <= 0) decide(M); }
+    if ((!MV.paused || MV.pg) && !MV.over && !MV.momentOpen && !MV.aim && !MV.intro) { MV.dec -= dt * (1 + 0.4 * (TK((MV.holder && MV.holder.s) || MV.poss).tempo - 1)); /* 템포: 빠름이면 판단·패스가 빨라짐 */ if (MV.dec <= 0) decide(M); }
   }
   if ((MV.goalRes || MV.regWalk || MV.htWait) && !MV.act && !MV.sp && !MV.pen && !MV.so && !MV.pg) { if (MV.goalRes && !MV.momentOpen) { MV.holder = null; MV.rs = null; } const gx = 50 - b.x, gy = 32 - b.y, gd = Math.hypot(gx, gy); if (gd > 0.05) { const st = Math.min(gd, Math.max(20, gd * 1.6) * realDt); b.x += gx / gd * st; b.y += gy / gd * st; } }   // 킥오프 대기: 공이 가운데로 돌아감
   if (MV.goalRes && !MV.paused && !MV.act && !MV.momentOpen && (() => { const ki = Math.min(6, sideOf(MV.goalRes).length - 1), kq = MV.pos[MV.goalRes][ki], qk = MV.fast || MV.skipping || MV.hlFast; if (!qk && (MV.cele || MV.regroup > 0)) return false; MV.koW = (MV.koW || 0) + realDt;   // 세레머니 끝난 뒤부터 잼
