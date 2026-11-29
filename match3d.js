@@ -367,11 +367,27 @@ const V3D = (() => {
     return { id, main, second: sec, trim: dark ? '#1c1c22' : (lum(sec) > .45 ? sec : '#f2f2f2'), shorts: gk ? '#1c1c22' : sec, socks: main, numCol: dark ? '#1c1c22' : '#ffffff', pattern: gk ? 'gk' : 'plain' };
   }
   function kitOf(pre, gk) { const KT = MV.kit, main = gk ? KT.gk[pre] : KT[pre][0], sec = gk ? '#1c1c22' : (KT[pre][1] || '#ffffff'); return kitObj(pre + main + sec + (gk ? 'g' : ''), main, sec, gk); }
+  function aidOf(c) {                                                       // FM식 보조 표시: 발밑 팀 색 원 + 바라보는 방향 화살표
+    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: col(c || '#ffffff'), transparent: true, opacity: .8, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.46, .58, 24), m); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; g.add(ring);
+    const sh = new THREE.Shape(); sh.moveTo(0, 1.12); sh.lineTo(-.3, .66); sh.lineTo(.3, .66); sh.closePath();
+    const tri = new THREE.Mesh(new THREE.ShapeGeometry(sh), m); tri.rotation.x = Math.PI / 2; tri.position.y = .035; g.add(tri); g.renderOrder = 2; return g; }
+  function aidsUpdate(bp, dt) {                                             // 공 가진 선수 흰 원, 패스(흰색)·슛(노란색) 경로선
+    if (!R.hRing) { R.hRing = new THREE.Mesh(new THREE.RingGeometry(.66, .8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthWrite: false, toneMapped: false })); R.hRing.rotation.x = -Math.PI / 2; R.sc.add(R.hRing);
+      R.path = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5, depthWrite: false, toneMapped: false })); R.path.rotation.x = -Math.PI / 2; R.sc.add(R.path); R.path.visible = false; }
+    const off = !!(MV.intro || MV.cele || MV.over || MV.rp);
+    const h = MV.holder, hr = !off && h && R.pl[h.s] && R.pl[h.s][h.i]; R.hRing.visible = !!(hr && hr.root.visible);
+    if (R.hRing.visible) { const p = hr.root.position, k = 1 + Math.sin(R.t * 6) * .06; R.hRing.position.set(p.x, .032, p.z); R.hRing.scale.set(k, k, k); }
+    const a = MV.act; if (a !== R.pAct) { R.pAct = a; R.pFrom = a ? { x: bp.x, z: bp.z } : null; R.pFade = 1; }
+    let to = null; if (!off && a && R.pFrom) { if (a.k === 'shot') to = { x: wx(a.tx), z: wz(a.ty) }; else if (a.k === 'pass') { const q = a.to && MV.pos[a.to.s] && MV.pos[a.to.s][a.to.i], px = a.px != null ? a.px : q && q.x, py = a.py != null ? a.py : q && q.y; if (px != null) to = { x: wx(px), z: wz(py) }; } }
+    if (to) { const dx = to.x - R.pFrom.x, dz = to.z - R.pFrom.z, L2 = Math.hypot(dx, dz); if (L2 > 1.5) { R.path.visible = true; R.path.position.set(R.pFrom.x + dx / 2, .028, R.pFrom.z + dz / 2); R.path.scale.set(L2, a.k === 'shot' ? .22 : .14, 1); R.path.rotation.z = -Math.atan2(dz, dx); R.path.material.color.set(a.k === 'shot' ? 0xFFD23F : 0xffffff); R.pFade = Math.max(0, R.pFade - dt * .9); R.path.material.opacity = (a.k === 'shot' ? .75 : .45) * (.35 + .65 * R.pFade); } else R.path.visible = false; }
+    else R.path.visible = false; }
   function rebuildPlayers() {
     for (const pre of ['m', 'o']) { R.pl[pre].forEach(f => f && R.sc.remove(f.root)); R.pl[pre] = []; }
     for (const pre of ['m', 'o']) (pre === 'm' ? MV.mst : MV.ost).forEach((p, i) => {
       const r = buildRig(kitOf(pre, p.sub === 'GK'), String(i === 0 ? 1 : i + 1), lookFor(p)); r.me = !!p.me;
       r.st = { ph: Math.random() * 6, yaw: pre === 'm' ? Math.PI / 2 : -Math.PI / 2, seed: Math.random() * 6, kick: 0, dive: 0, foot: (typeof footOf === 'function' ? footOf(p) : 'R') }; R.sc.add(r.root); R.pl[pre][i] = r;
+      try { r.aid = aidOf(p.sub === 'GK' ? MV.kit.gk[pre] : MV.kit[pre][0]); r.root.add(r.aid); } catch (e) {}
     });
   }
 
@@ -506,6 +522,7 @@ const V3D = (() => {
     R.bPrev = bp.clone(); R.ball.position.copy(bp);
     { const hgt = Math.max(0, bp.y - BR), s = 1.5 * (1 + Math.min(hgt, 8) * .09); R.ball.scale.setScalar(s); if (R.ballSh) { R.ballSh.position.set(bp.x, .03, bp.z); const k = 1 / (1 + hgt * .35); R.ballSh.scale.setScalar(1.2 * (.5 + .5 * k)); R.ballSh.material.opacity = .45 * k + .08; } }
     R.ring.visible = false; R.arrow.visible = !!(meR && meR.root.visible);
+    try { aidsUpdate(bp, dt); } catch (e) {}
     if (meR) { const p = meR.root.position, s = 1 + Math.sin(R.t * 5) * .08; R.ring.position.set(p.x, .03, p.z); R.ring.scale.set(s, s, s); R.arrow.position.set(p.x, 2.75 + Math.sin(R.t * 4) * .12, p.z); R.arrow.rotation.y += dt * 2; }
     const rf = MV.ref || { x: 44, y: 40, a1: 50, a2: 50 };
     { const ph = MV.intro && MV.intro.ph, fc = ph === 'line' || ph === 'shake' ? 0 : null, P = R.refPv || (R.refPv = {}), sp3 = [[0, rf.x, rf.y], [1, rf.a1, rf.a1y != null ? rf.a1y : 64.2], [2, rf.a2, rf.a2y != null ? rf.a2y : -.2]];   // 심판 3명(입장 땐 줄에 섬)
