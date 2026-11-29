@@ -195,7 +195,7 @@ const V3D = (() => {
 
   // ---------- 경기장 ----------
   function build() {
-    const sc = new THREE.Scene(); R.sc = sc; const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    const sc = new THREE.Scene(); R.sc = sc; R.ofl = null; const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const cam = new THREE.PerspectiveCamera(34, 1.56, .5, 1400); R.cam = cam; R.camPos = new THREE.Vector3(0, 40, 60); R.camLook = new THREE.Vector3(); R.fov = 34;
     sc.add(new THREE.Mesh(new THREE.SphereGeometry(620, 32, 16), new THREE.MeshBasicMaterial({ map: skyTex(R.lp ? 'lp' : 'pbr'), side: THREE.BackSide, fog: false, depthWrite: false })));
     sc.fog = new THREE.Fog(col(R.lp ? '#1a2846' : '#121d31'), 160, 520);
@@ -423,6 +423,7 @@ const V3D = (() => {
     const b = MV.ball || { x: 50, y: 32 }; let bx = b.x, by = b.y, bz = MV.act ? (MV.bz || 0) : 0;
     const rp = MV.rp && MV.rp.f, rpI = rp ? Math.floor(MV.rp.t) : 0, rpA = rp && rp[rpI], rpB = rp && (rp[rpI + 1] || rpA), rk = rp ? MV.rp.t - rpI : 0, Lp = (p, q) => p + (q - p) * rk;
     if (rpA) { bx = Lp(rpA.b[0], rpB.b[0]); by = Lp(rpA.b[1], rpB.b[1]); bz = Lp(rpA.b[2], rpB.b[2]); }
+    { const ofx = MV.rp && MV.rp.ofx; if (ofx != null) { if (!R.ofl) { R.ofl = new THREE.Mesh(new THREE.PlaneGeometry(.22, W * 2), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: .9, depthWrite: false })); R.ofl.rotation.x = -Math.PI / 2; R.ofl.position.y = .05; R.sc.add(R.ofl); } R.ofl.visible = true; R.ofl.position.x = wx(ofx); } else if (R.ofl) R.ofl.visible = false; }   // VAR 리플레이: 오프사이드 라인
     // 킥·헤딩·걷어내기·키퍼 동작: 새 패스/슛이 시작되는 순간을 감지(읽기만)
     const act = MV.act;
     if (act && act !== R.lastAct) {

@@ -537,3 +537,6 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
   .fing .row{font-size:12px}
   #app.gm .c3 .fing+div{margin-top:4px!important}
 }
+/* 리플레이·VAR 글자(2D·3D 공통) */
+.rpl3{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:6;pointer-events:none;background:rgba(0,0,0,.62);color:#FFE45C;font-weight:900;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,228,92,.5);white-space:nowrap;animation:rplP 1.2s ease-in-out infinite}
+@keyframes rplP{50%{opacity:.7}}
