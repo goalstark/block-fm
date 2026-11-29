@@ -137,7 +137,7 @@ const V3D = (() => {
         x.strokeRect(Math.min(X(bx), X(bx - sx * bd)), Z(-bw / 2), bd * s, bw * s);
         x.strokeRect(Math.min(X(bx), X(bx - sx * sd)), Z(-sww / 2), sd * s, sww * s);
         dot(bx - sx * ps, 0);
-        x.beginPath(); x.arc(X(bx - sx * ps), Z(0), 6 * WS * s, sx > 0 ? Math.PI * 0.62 : -Math.PI * 0.38, sx > 0 ? Math.PI * 1.38 : Math.PI * 0.38); x.stroke();
+        { const ar = 7.5 * WS, ha = Math.acos((bd - ps) / ar), c0 = sx > 0 ? Math.PI : 0; x.beginPath(); x.arc(X(bx - sx * ps), Z(0), ar * s, c0 - ha, c0 + ha); x.stroke(); }   // 페널티 아크: 박스 선에서 시작·끝(박스 안으로 들어오지 않게), 실제 비율에 가까운 반지름
         for (const sz of [-1, 1]) { x.beginPath(); x.arc(X(bx), Z(sz * W), 1 * s, 0, Math.PI * 2); x.stroke(); }
       }
       return toTex(c);
@@ -440,7 +440,7 @@ const V3D = (() => {
     const b = MV.ball || { x: 50, y: 32 }; let bx = b.x, by = b.y, bz = MV.act ? (MV.bz || 0) : 0;
     const rp = MV.rp && MV.rp.f, rpI = rp ? Math.floor(MV.rp.t) : 0, rpA = rp && rp[rpI], rpB = rp && (rp[rpI + 1] || rpA), rk = rp ? MV.rp.t - rpI : 0, Lp = (p, q) => p + (q - p) * rk;
     if (rpA) { bx = Lp(rpA.b[0], rpB.b[0]); by = Lp(rpA.b[1], rpB.b[1]); bz = Lp(rpA.b[2], rpB.b[2]); }
-    { const ofx = MV.rp && MV.rp.ofx; if (ofx != null) { if (!R.ofl) { R.ofl = new THREE.Mesh(new THREE.PlaneGeometry(.22, W * 2), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: .9, depthWrite: false })); R.ofl.rotation.x = -Math.PI / 2; R.ofl.position.y = .05; R.sc.add(R.ofl); } R.ofl.visible = true; R.ofl.position.x = wx(ofx); } else if (R.ofl) R.ofl.visible = false; }   // VAR 리플레이: 오프사이드 라인
+    { const ofx = MV.rp && MV.rp.ofx != null ? MV.rp.ofx : (MV.ofShow && MV.ofShow.until > MV.t ? MV.ofShow.x : null); if (ofx != null) { if (!R.ofl) { R.ofl = new THREE.Mesh(new THREE.PlaneGeometry(.22, W * 2), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: .9, depthWrite: false })); R.ofl.rotation.x = -Math.PI / 2; R.ofl.position.y = .05; R.sc.add(R.ofl); } R.ofl.visible = true; R.ofl.position.x = wx(ofx); } else if (R.ofl) R.ofl.visible = false; }   // VAR 리플레이: 오프사이드 라인
     // 킥·헤딩·걷어내기·키퍼 동작: 새 패스/슛이 시작되는 순간을 감지(읽기만)
     const act = MV.act;
     if (act && act !== R.lastAct) {
