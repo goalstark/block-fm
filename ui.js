@@ -924,7 +924,7 @@ function retarget(M) {
     const DS = !atk && !kick ? defShape(M, pre) : null;   // 공 없는 팀: 수비 블록(새로 짠 한 곳에서 계산)
     st.forEach((p, i) => { const f = fxy(pre, i);
       const A = (k) => PA(p, k), sub = p.sub || 'CM', gk = sub === 'GK', isH = hold && hold.s === pre && hold.i === i, wideY = (f[1] * 0.64 < 32) ? 1 : -1;
-      let u = f[0] + (SUBX[sub] || 0), y = f[1] * 0.64, sprint = false, chase = null, mkO = false;
+      let u = f[0] + (SUBX[sub] || 0), y = f[1] * 0.64, sprint = false, chase = null, mkO = false, dsO = false;
       const T = TK(pre), Lh = T.line - 1, Pr = T.press - 1, Wd = T.width - 1, Mn = T.ment - 1, Tr = T.trans - 1;
       if (sub === 'W' || sub === 'FB') y = wideY > 0 ? 8 + (sub === 'FB' ? 3 : 0) - Wd * 2.5 : 56 - (sub === 'FB' ? 3 : 0) + Wd * 2.5;
       if (!kick) {
@@ -957,10 +957,10 @@ function retarget(M) {
         const tired = clampN((60 - A('STA')) / 120 * (MV.min / 90), 0, 0.35); u = f[0] + (u - f[0]) * (1 - tired);
       } else sprint = true;
       let x = d > 0 ? u : 100 - u;
-      if (DS && !gk && DS[i] && !(act && act.k === 'pass' && act.to.s === pre && act.to.i === i)) { x = DS[i].x; y = DS[i].y; sprint = DS[i].sprint; mkO = !!DS[i].mk; }   // 패스를 받으러 가는 선수는 블록 위치 대신 공으로
+      if (DS && !gk && DS[i] && !(act && act.k === 'pass' && act.to.s === pre && act.to.i === i)) { x = DS[i].x; y = DS[i].y; sprint = DS[i].sprint; mkO = !!DS[i].mk; dsO = true; }   // 패스를 받으러 가는 선수는 블록 위치 대신 공으로
       if (!gk && MV.chase && MV.chase[pre + i] && hold && hold.s !== pre && !MV.pg && !MV.sp && !act) { const me1 = pos[pre][i]; if (me1 && Math.hypot(me1.x - b.x, me1.y - b.y) < 30) { x = b.x - d * 1.0; y = b.y; sprint = true; } }   // 카드가 예정된 선수: 공 가진 상대에게 달려들어 실제 반칙 장면이 나오게
       if (gk && act && act.k === 'shot' && act.s !== pre) { y = act.out === 'goal' ? act.ty + (act.ty > 32 ? -3 : 3) : act.ty; sprint = true; }   // 슛 막으러 몸을 던짐
-      const rcv = act && act.k === 'pass' && act.to.s === pre && act.to.i === i, rg = rcv ? [2, 98] : (ROLE_U[sub] || [3, 97]); let uu = uOf(x, d); uu = c01(uu, rg[0], rg[1]); x = d > 0 ? uu : 100 - uu;   // 받으러 가는 선수는 범위 제한 없음
+      const rcv = act && act.k === 'pass' && act.to.s === pre && act.to.i === i, rg = rcv || dsO ? [2, 98] : (ROLE_U[sub] || [3, 97]); let uu = uOf(x, d); uu = c01(uu, rg[0], rg[1]); x = d > 0 ? uu : 100 - uu;   // 받으러 가는 선수는 범위 제한 없음
       { let nx = c01(x, 2.5, 97.5), ny = c01(y, 3, 61);
         if (!gk && !sprint && !kick && !isH) {                                                                                  // 개인 능력치: 포지셔닝(POS)·판단(DEC)이 낮으면 위치가 흔들리고 반응이 늦음
           const tacR = MV.tacR ? MV.tacR[pre] : 60, amp = clampN((68 - A('POS')) / 10, 0, 3) * clampN(1.3 - (tacR - 40) / 100, 0.5, 1.2) * (mkO ? 0.15 : 1), ph = (MV.t || 0);
