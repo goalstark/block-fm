@@ -1905,7 +1905,6 @@ function wcThirdSlots(q3, gi) {                          // 3위 8팀을 규정�
 }
 function wcStart(opts) {
   const seed = opts.seed || (Date.now() % 1000000);
-  rs = seed | 0;
   G = { v: 2, rs: seed | 0, day: dayOf(2026, 6, 10), nextPid: 1, clubs: [], players: {}, leagues: [], comps: [], news: [], inbox: [], me: null, hall: [], flags: {}, fx: {}, nt: {}, sel: [], compHist: [], ntLog: [], lastRes: {}, fa: [], wc: true };
   const codes = Object.keys(WCN).sort((a, b) => WCN[b][2] - WCN[a][2] || (a < b ? -1 : 1));
   for (const code of codes) { const col = WCCOL[code] || pick(DD.COLS); addClub({ name: (DD.NAT_KO[code] || WCN[code][0]), lg: 'WC', col: col[0], col2: col[1], strength: WCN[code][2] + (rnd() * 2 - 1), nat: code, cc: 'WORLD', kind: 'nat', tier: 1 }); }

@@ -358,6 +358,7 @@ function ntQView(nat) {                                                         
   return `${now}<div class="sec">${esc(title)} ${T ? '' : '예선'} <span class="dim">(${nx.y}년 6월 본선 · A매치 기간 같은 대륙끼리 예선)</span></div>${rows ? `<table class="tb"><tr><th>#</th><th>나라</th><th>경기</th><th>승무패</th><th>승점</th></tr>${rows}</table>` : '<div class="dim">아직 예선 경기가 없습니다.</div>'}${hist ? `<div class="sec">내 국가대항전 기록</div><div class="card">${hist}</div>` : ''}`;
 }
 function leagueView() {
+  if (G0().wc) return wcView();   /* 월드컵 모드엔 리그가 없음: 대진 화면으로 */
   const G = G0(), me = Core.me(), mc = Core.clubOf(me.club);
   if (!S.lc) S.lc = mc.cc || G.sel[0];
   const ctop = G.sel.map(c=>`<button class="chip ${S.lc===c?'on':''}" data-act="lc" data-id="${c}">${Core.FLAG[c]||''} ${CO[c].name}</button>`).join('') + `<button class="chip ${S.lc==='_C'?'on':''}" data-act="lc" data-id="_C">대회</button><button class="chip ${S.lc==='_N'?'on':''}" data-act="lc" data-id="_N">대표팀</button><button class="chip ${S.lc==='_H'?'on':''}" data-act="lc" data-id="_H">🏛 명예의 전당</button>`;
