@@ -201,7 +201,7 @@ const V3D = (() => {
     sc.fog = new THREE.Fog(col(R.lp ? '#1a2846' : '#121d31'), 160, 520);
     lights(sc, K);
     const pt = MV.pitch || { base: '#2E8B4A', a: '#319550', b: '#2A8445', pat: 'v' };
-    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(2 * L + 8, 2 * W + 8), new THREE.MeshStandardMaterial({ map: grassTex(pt), roughness: .93, metalness: 0 })); pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = !R.lp; sc.add(pitch);
+    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(2 * L + 8, 2 * W + 8), new THREE.MeshStandardMaterial({ map: grassTex(pt), roughness: .93, metalness: 0 })); pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = !R.lp; sc.add(pitch); R.pitchM = pitch.material; R.pitchMesh = pitch;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), mat('flat', R.lp ? '#22302a' : '#1b1e23', { r: .95 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.03; ground.receiveShadow = !R.lp; sc.add(ground);
     // 골대 + 그물
     for (const s of [1, -1]) {
@@ -438,9 +438,9 @@ const V3D = (() => {
     const sig = MV.mst.map(p => p.id).join(',') + '|' + MV.ost.map(p => p.id).join(',');
     if (sig !== R.sig) { R.sig = sig; rebuildPlayers(); }
     const b = MV.ball || { x: 50, y: 32 }; let bx = b.x, by = b.y, bz = MV.act ? (MV.bz || 0) : 0;
-    const rp = MV.rp && MV.rp.f, rpI = rp ? Math.floor(MV.rp.t) : 0, rpA = rp && rp[rpI], rpB = rp && (rp[rpI + 1] || rpA), rk = rp ? MV.rp.t - rpI : 0, Lp = (p, q) => p + (q - p) * rk;
+    const rp = MV.rp && MV.rp.f, rpI = rp ? Math.floor(MV.rp.t) : 0, rpA = rp && rp[rpI], rpB = rp && (MV.rp.ph && MV.rp.ph !== 'play' ? rpA : (rp[rpI + 1] || rpA)),   /* VAR 정지 중엔 선수도 멈춤(달리기 동작 없이) */ rk = rp ? MV.rp.t - rpI : 0, Lp = (p, q) => p + (q - p) * rk;
     if (rpA) { bx = Lp(rpA.b[0], rpB.b[0]); by = Lp(rpA.b[1], rpB.b[1]); bz = Lp(rpA.b[2], rpB.b[2]); }
-    { const ofx = MV.rp && MV.rp.ofx != null ? MV.rp.ofx : (MV.ofShow && MV.ofShow.until > MV.t ? MV.ofShow.x : null); if (ofx != null) { if (!R.ofl) { R.ofl = new THREE.Mesh(new THREE.PlaneGeometry(.22, W * 2), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: .9, depthWrite: false })); R.ofl.rotation.x = -Math.PI / 2; R.ofl.position.y = .05; R.sc.add(R.ofl); } R.ofl.visible = true; R.ofl.position.x = wx(ofx); } else if (R.ofl) R.ofl.visible = false; }   // VAR 리플레이: 오프사이드 라인
+    { const ofx = MV.rp && MV.rp.ofx != null ? MV.rp.ofx : (MV.ofShow && MV.ofShow.until > MV.t ? MV.ofShow.x : null); if (ofx != null) { if (!R.ofl) { R.ofl = new THREE.Mesh(new THREE.PlaneGeometry(.22, W * 2), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: .9, depthWrite: false })); R.ofl.rotation.x = -Math.PI / 2; R.ofl.position.y = .05; R.sc.add(R.ofl); } R.ofl.visible = true; R.ofl.position.x = wx(ofx); R.ofl.material.color.setHex(MV.rp && MV.rp.vx ? 0x3fd0ff : 0xff3355); R.ofl.scale.x = MV.rp && MV.rp.vx ? 2.2 : 1; } else if (R.ofl) R.ofl.visible = false; } varDraw();   // VAR 리플레이: 오프사이드 라인
     // 킥·헤딩·걷어내기·키퍼 동작: 새 패스/슛이 시작되는 순간을 감지(읽기만)
     const act = MV.act;
     if (act && act !== R.lastAct) {
@@ -542,6 +542,21 @@ const V3D = (() => {
     camUpdate(bx, by, dt); hudUpdate(dt);
   }
   // ---------- 카메라 5종: 원거리 / 근거리 / 중계 / 홈 골대 뒤 / 원정 골대 뒤 (+ 골 장면 클로즈업) ----------
+  function varDraw() {                                                                       // VAR 판독(시안 승인): 공격수 선·몸 표시·공 표시, 3D 판독 단계엔 파란 경기장 + 수비 반투명
+    const R0 = MV.rp, V = R0 && R0.vx, ph = V ? R0.ph : null, on = !!V && ph !== 'play', p3 = ph === '3d';
+    if (on && !R.ofl2) { R.ofl2 = new THREE.Mesh(new THREE.PlaneGeometry(.48, W * 2), new THREE.MeshBasicMaterial({ color: 0xff3b4e, transparent: true, opacity: .9, depthWrite: false })); R.ofl2.rotation.x = -Math.PI / 2; R.ofl2.position.y = .055; R.sc.add(R.ofl2);
+      const rg = (c) => { const m = new THREE.Mesh(new THREE.TorusGeometry(.42, .07, 6, 24), new THREE.MeshBasicMaterial({ color: c, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .08; R.sc.add(m); return m; };
+      R.vMk = rg(0xffe14d); R.vBk = rg(0xffe14d);
+      const wall = (c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, 2.6), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide })); m.rotation.y = Math.PI / 2; m.position.y = 1.3; R.sc.add(m); return m; };
+      R.vW1 = wall(0x3fd0ff); R.vW2 = wall(0xff3b4e);
+      R.vGap = new THREE.Mesh(new THREE.PlaneGeometry(1, .14), new THREE.MeshBasicMaterial({ color: 0xffffff, depthWrite: false })); R.vGap.rotation.x = -Math.PI / 2; R.vGap.position.y = .07; R.sc.add(R.vGap); }   // 판정 장면: 두 선 사이 간격 표시   // 실제 판독 화면처럼 선 위에 반투명 세로 벽
+    if (R.ofl2) { R.ofl2.visible = on; R.vMk.visible = on; R.vBk.visible = on && ph === 'freeze' && V.pass; R.vW1.visible = R.vW2.visible = on && ph !== 'verdict'; R.vGap.visible = on && ph === 'verdict'; if (on) { R.vGap.position.set((wx(V.ofx) + wx(V.atx)) / 2, .07, wz(V.aty) + (wz(V.aty) > 0 ? -.9 : .9)); R.vGap.scale.x = Math.max(.05, Math.abs(wx(V.atx) - wx(V.ofx))); R.vW1.position.x = wx(V.ofx); R.vW2.position.x = wx(V.atx); R.ofl2.position.x = wx(V.atx); R.vMk.position.set(wx(V.atx), .08, wz(V.aty)); R.vBk.position.set(wx(V.bx), .08, wz(V.by)); } }
+    if (R.pitchMesh && R.vTint !== p3) { R.vTint = p3; if (p3 && !R.vBlue) R.vBlue = new THREE.MeshStandardMaterial({ color: col('#2c63cf'), roughness: .9, metalness: 0 }); R.pitchMesh.material = p3 ? R.vBlue : R.pitchM;   // 3D 판독: 경기장을 파란 판독 화면으로, 관중석은 파란 안개로 흐리게
+      if (R.sc.fog) { if (p3) { R.fog0 = R.fog0 || { c: R.sc.fog.color.getHex(), n: R.sc.fog.near, f: R.sc.fog.far }; R.sc.fog.color.set('#1b3f95'); R.sc.fog.near = 18; R.sc.fog.far = 70; } else if (R.fog0) { R.sc.fog.color.setHex(R.fog0.c); R.sc.fog.near = R.fog0.n; R.sc.fog.far = R.fog0.f; } } }
+    const dr = (p3 || ph === 'verdict') && R.pl[V.os] && R.pl[V.os][V.dj];
+    if (R.vGhost && R.vGhost !== dr) { R.vGhost.root.traverse(o => { if (o.userData.m0) { [].concat(o.material).forEach(m => m && m.dispose && m.dispose()); o.material = o.userData.m0; delete o.userData.m0; } }); R.vGhost = null; }
+    if (dr && !R.vGhost) { const gh = (m) => { if (!m || !m.clone) return m; const c = m.clone(); c.transparent = true; c.opacity = .42; c.depthWrite = false; return c; }; dr.root.traverse(o => { if (o.isMesh && o.material && !o.userData.m0) { o.userData.m0 = o.material; o.material = Array.isArray(o.material) ? o.material.map(gh) : gh(o.material); } }); R.vGhost = dr; }   // 재질이 여러 개인 몸(배열)도 처리   // 수비수 반투명
+  }
   const CAMS = [['far', '원거리'], ['near', '근거리'], ['bc', '중계'], ['gh', '홈 골대 뒤'], ['ga', '원정 골대 뒤']];
   function camMode() { try { const v = localStorage.getItem('bfm_cam3d'); if (CAMS.some(c => c[0] === v)) return v; } catch (e) {} return 'bc'; }
   function homeDir() { const M = G0() && G0().mm; let d = 1; try { d = dM_(M); } catch (e) {} return (M && M.mineHome ? d : -d); }   // 홈팀 공격 방향(+1: 오른쪽)
@@ -549,7 +564,12 @@ const V3D = (() => {
     const m = R.cm || (R.cm = camMode()), asp = R.cam.aspect, b = { x: wx(gbx), z: wz(gby) }, pos = new THREE.Vector3(), look = new THREE.Vector3(); let fov = 34, rate = 3;
     const cele = MV.cele, cr = cele && R.pl[cele.s] && R.pl[cele.s][cele.si], narrow = asp < 1.4;
     const IN = MV.intro && (MV.intro.ph === 'walk' || MV.intro.ph === 'line' || MV.intro.ph === 'shake');
-    if (IN) {                                                                                  // 입장: 선수들을 따라가며 비추고, 일렬로 서면 정면에서 전체를 담음
+    const VR = MV.rp && MV.rp.vx && MV.rp.ph === '3d' ? MV.rp.vx : null;
+    const VF = MV.rp && MV.rp.vx && MV.rp.ph === 'freeze' ? MV.rp.vx : null, VD = MV.rp && MV.rp.vx && MV.rp.ph === 'verdict' ? MV.rp.vx : null;
+    if (VD) { const mx = (wx(VD.ofx) + wx(VD.atx)) / 2, az = wz(VD.aty); const sd = az > 0 ? -1 : 1; pos.set(mx, 2.6, az + sd * 7.5); look.set(mx, .7, az); fov = narrow ? 40 : 30; rate = 2.4; }   // VAR 판정: 실제 선수 발밑과 두 선을 가까이 위에서
+    else if (VF) { const x1 = wx(VF.ofx), x0 = VF.pass ? wx(VF.bx) : x1 - 14 * Math.sign(x1 || 1), mx = (x0 + x1) / 2, mz = wz(((VF.pass ? VF.by : VF.aty) + VF.aty) / 2), sp = Math.max(14, Math.abs(x1 - x0)) * (narrow ? 1.3 : 1); pos.set(mx, 10 + sp * .6, mz + 12 + sp * .55); look.set(mx, 0, mz); fov = 40; rate = 3; }   // VAR 정지: 패스한 공과 판독 선이 한 화면에
+    else if (VR) { const mx = wx((VR.ofx + VR.atx) / 2), az = wz(VR.aty), sd = az > 0 ? -1 : 1; pos.set(mx + (VR.atx > VR.ofx ? -1 : 1) * 1.2, 2.6, az + sd * 14); look.set(mx, 1.0, az); fov = narrow ? 44 : 32; rate = 2.6; }   // VAR 3D 판독: 선을 따라 옆에서 비춤
+    else if (IN) {                                                                                  // 입장: 선수들을 따라가며 비추고, 일렬로 서면 정면에서 전체를 담음
       let cx = 0, cz = 0, nn = 0; for (const pre of ['m', 'o']) (R.pl[pre] || []).forEach(r => { if (r && r.root.visible) { cx += r.root.position.x; cz += r.root.position.z; nn++; } }); if (nn) { cx /= nn; cz /= nn; }
       const ln = MV.intro.ph === 'line' || MV.intro.ph === 'shake';   // 카메라는 관중석(W+6) 안·밖으로 나가지 않음
       let fz = 99; for (const pre of ['m', 'o']) (R.pl[pre] || []).forEach(r => { if (r && r.root.visible) fz = Math.min(fz, r.root.position.z); });
@@ -678,5 +698,5 @@ const V3D = (() => {
   }
   function setCam(v) { if (!CAMS.some(c => c[0] === v)) return; try { localStorage.setItem('bfm_cam3d', v); } catch (e) {} if (R) { R.cm = v; R.hudK = ''; } }
   function camNow() { return (R && R.cm) || camMode(); }
-  return { sync, stop, active: () => !!R, glOK, splash, CAMS, setCam, camNow, portrait, BALLS, ballSkin, setBall };
+  return { _r: () => R, sync, stop, active: () => !!R, glOK, splash, CAMS, setCam, camNow, portrait, BALLS, ballSkin, setBall };
 })();
