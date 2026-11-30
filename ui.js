@@ -1062,7 +1062,8 @@ function laneCheck(M, A2, tx, ty) {                                             
   if (best && rnd2() < 0.05 && canStage()) { const q = MV.pos[os][best.j], dA = A2.from === 'm' ? dM_(M) : -dM_(M); if (q && uOf(q.x, dA) < 78) { MV.handReq = { s: os, i: best.j, t: MV.t }; MV.act = null; lbl('핸드볼!'); MV.ball.x = q.x; MV.ball.y = q.y; foulScene(M, { s: A2.from, p: sideOf(os)[best.j], at: { x: q.x, y: q.y } }); return; } }
   if (best) { const t0 = MV.st && MV.st[A2.from]; if (t0) t0.pm++; A2.to = { s: os, i: best.j }; A2.lane = 1; { const iq = MV.pos[os][best.j]; if (iq) { A2.px = iq.x; A2.py = iq.y; } } (MV.cnt || (MV.cnt = {})).lane = ((MV.cnt || {}).lane || 0) + 1; lbl('인터셉트!'); }
 }
-function shoot(M, out, sty) {
+function shoot(M, out, sty, fix) {                                                    // fix: 결과 문구가 이미 정해진 슛(내 선택 장면) → 화면 결과를 바꾸지 않음
+  const fix0 = out;
   const h = MV.holder, s = h.s, d = s === 'm' ? dM_(M) : -dM_(M), os = s === 'm' ? 'o' : 'm', cur = MV.pos[s][h.i], gx = d > 0 ? 99 : 1;
   let t = { x: gx, y: 32 }, to = null;
   if (out === 'goal') { const kq = MV.pos[os][0], sg = kq && Math.abs(kq.y - 32) > 0.4 ? (kq.y > 32 ? -1 : 1) : (rnd2() < 0.5 ? -1 : 1); t = { x: gx, y: 32 + sg * (1.3 + rnd2() * 1.6) }; }   // 골문 안쪽(기둥 ±3.34칸 안), 골키퍼 반대쪽
@@ -1071,9 +1072,11 @@ function shoot(M, out, sty) {
   else if (out === 'save') t = { x: MV.pos[os][0].x, y: MV.pos[os][0].y, dv: 32 + (rnd2() < 0.5 ? -1 : 1) * (0.9 + rnd2() * 2.1) };   // 선방할 공도 구석 쪽으로(키퍼가 몸을 날림)
   else { let bi = -1, bd = 1e9; const u0 = uOf(cur.x, d), vx = gx - cur.x, vy = 32 - cur.y, L2 = vx * vx + vy * vy || 1;
     MV.pos[os].forEach((q, i) => { if (i === 0 || !q || MV.red[os + i]) return; const tt = ((q.x - cur.x) * vx + (q.y - cur.y) * vy) / L2; if (tt < 0.02 || tt > 0.8 || uOf(q.x, d) < u0) return; const lat = Math.hypot(cur.x + vx * tt - q.x, cur.y + vy * tt - q.y), dd = Math.hypot(q.x - cur.x, q.y - cur.y); if (lat < 3.2 && dd < 14 && dd < bd) { bd = dd; bi = i; } });   // 슛 길목의 수비
-    if (bi < 0) { out = rnd2() < 0.5 ? 'save' : 'wide'; if (out === 'save') t = { x: MV.pos[os][0].x, y: MV.pos[os][0].y, dv: 32 + (rnd2() < 0.5 ? -1 : 1) * (0.9 + rnd2() * 2.1) }; else { const g0 = Math.hypot(100 - u0, cur.y - 32); t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * (4 + rnd2() * clampN(g0 * 0.22, 1.5, 7)) }; } } else to = { s: os, i: bi }; }
+    if (bi < 0 && fix) MV.pos[os].forEach((q, i) => { if (i === 0 || !q || MV.red[os + i] || uOf(q.x, d) < u0 - 2) return; const dd = Math.hypot(q.x - cur.x, q.y - cur.y); if (dd < 18 && dd < bd) { bd = dd; bi = i; } });   // 문구가 '수비에 막힘'이면 조금 떨어진 수비라도 막게
+    if (bi < 0) { out = !fix && rnd2() < 0.5 ? 'wide' : 'save'; if (out === 'save') t = { x: MV.pos[os][0].x, y: MV.pos[os][0].y, dv: 32 + (rnd2() < 0.5 ? -1 : 1) * (0.9 + rnd2() * 2.1) }; else { const g0 = Math.hypot(100 - u0, cur.y - 32); t = { x: gx, y: 32 + (rnd2() < 0.5 ? -1 : 1) * (4 + rnd2() * clampN(g0 * 0.22, 1.5, 7)) }; } } else to = { s: os, i: bi }; }
   { const u3 = uOf(cur.x, d), g3 = Math.hypot(100 - u3, cur.y - 32); let nd3 = 1e9; MV.pos[os].forEach((q, i) => { if (i && q && !MV.red[os + i]) nd3 = Math.min(nd3, Math.hypot(q.x - cur.x, q.y - cur.y)); });   /* 골문 앞 노마크에서 골대 옆으로 빗나가는 장면은 일부러 안 넣는 것처럼 보임: 골키퍼 정면(선방)으로 */
-    if (out === 'wide' && g3 < 13 && nd3 > 3.5 && Math.abs(cur.y - 32) < 14) { out = 'save'; t = { x: MV.pos[os][0].x, y: MV.pos[os][0].y, dv: 32 + (rnd2() < 0.5 ? -1 : 1) * (0.9 + rnd2() * 2.1) }; } }
+    if (!fix && out === 'wide' && g3 < 13 && nd3 > 3.5 && Math.abs(cur.y - 32) < 14) { out = 'save'; t = { x: MV.pos[os][0].x, y: MV.pos[os][0].y, dv: 32 + (rnd2() < 0.5 ? -1 : 1) * (0.9 + rnd2() * 2.1) }; } }
+  if (fix) cntRaw('fix_' + (out === fix0 ? 'ok' : 'bad'));                             // 측정용: 정해진 결과대로 연출됐는지
   let eh = 0.4 + rnd2() * 1.4;                                                   // 슛이 골문에 도착하는 높이(화면용)
   if (!sty && !MV.pg) { const u1 = uOf(cur.x, d), g1 = Math.hypot(100 - u1, cur.y - 32), hiB = MV.rcvHi > 0 && MV.t - MV.rcvHi < 0.5; const r = rnd2();
     sty = hiB ? (r < 0.6 ? 'header' : 'volley') : g1 > 22 ? (r < 0.4 ? 'knuckle' : r < 0.75 ? 'curve' : 'drive') : g1 < 9 ? (r < 0.5 ? 'tap' : 'first') : (r < 0.25 ? 'chip' : r < 0.5 ? 'curve' : r < 0.75 ? 'low' : null); }
@@ -1643,10 +1646,11 @@ function playOutcome(M, mo, r) {                                                
     const oi = MV.stageOpp != null ? MV.stageOpp : nearestOf('o', me.x, me.y, true);
     if (r.conc) { if (oi != null && oi >= 0) give('o', oi); MV.dec = 0.35; return; }  // 실점 → 상대 골 연출
     if (r.ok) { if (info.gk && oi >= 0) { give('o', oi); shoot(M, 'save'); } else { give('m', mi); MV.dec = 0.5; } return; }
-    if (oi >= 0) { give('o', oi); shoot(M, ru(['wide', 'wide', 'save', 'save', 'block'])); }
+    if (oi >= 0) { give('o', oi); shoot(M, info.gk ? ru(['wide', 'wide', 'post']) : ru(['wide', 'wide', 'save', 'save', 'block']), null, info.gk); }   // 골키퍼 선택 실패("손이 닿지 않습니다")에 키퍼 선방 장면이 나오지 않게
     return;
   }
-  if (info.t === 'shoot') { give('m', mi); shoot(M, ru(['save', 'save', 'block', 'wide', 'wide', 'block'])); return; }   // 슛은 막히거나 빗나감
+  if (info.t === 'shoot') { const tx = r.text || '', o2 = /키퍼/.test(tx) ? 'save' : /막힙|수비수|벽에|차단/.test(tx) ? 'block' : /빗나|벗어|위로|넘어|뜹니다/.test(tx) ? 'wide' : ru(['save', 'block', 'wide']);   // 결과 문구와 같은 장면(문구가 '빗나감'인데 선방이 나오던 문제)
+    give('m', mi); shoot(M, o2, null, true); return; }
   if (r.ok) {
     if (info.t === 'drib') { give('m', mi); MV.dec = 0.4; return; }
     let bi = -1, bu = -1; MV.pos.m.forEach((c, i) => { if (!c || i === mi || i === 0 || MV.red['m' + i]) return; const u = d > 0 ? c.x : 100 - c.x; if (u > bu) { bu = u; bi = i; } });
@@ -2875,7 +2879,7 @@ function makeWorld() {
   setTimeout(stepW, 60);
 }
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-act]'); if (!t || S.busy) return; const a = t.dataset.act, id = t.dataset.id; if (SND.bgm && !SND.tm) bgmApply(); if (SND.sfx || SND.bgm) { try { const c0 = sndCtx(); if (c0 && c0.state === 'suspended') c0.resume(); } catch (e) {} }   // 화면을 누를 때 소리 잠금 해제(폰은 터치 후에만 소리가 남) if (a !== 'snd') PX.ui.sfx('click');
+  const t = e.target.closest('[data-act]'); if (!t || S.busy) return; const a = t.dataset.act, id = t.dataset.id; if (SND.bgm && !SND.tm) bgmApply(); if (SND.sfx || SND.bgm) { try { const c0 = sndCtx(); if (c0 && c0.state === 'suspended') c0.resume(); } catch (e) {} } if (a !== 'snd') PX.ui.sfx('click');   // 화면을 누를 때 소리 잠금 해제(폰은 터치 후에만 소리가 남) + 누름 효과음
   if ((a==='start' || a==='mstart' || a==='wcstart')) {
     if (a==='mstart' && S.cr.mclub == null) { popup('구단 선택', '먼저 맡을 구단을 골라 주세요.', '⚽'); return; }
     if (!S.okGo && a==='wcstart') { const nm0 = $('#nm'); const nm1 = (nm0 && nm0.value.trim()) || '양메시', go = (d) => () => { S.cr.wcdraw = d; S.okGo = true; t.click(); };
