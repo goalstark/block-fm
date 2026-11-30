@@ -221,14 +221,15 @@ function slotScore(p, slot, need) {
   let best = 0; for (const id of SLOT_ROLES[slot]) best = Math.max(best, roleScore(p, ROLES[id], need));
   return best * (0.75 + 0.25 * FAM[p.sub][slot]);
 }
-function assignSlots(squad, formation) {
+function assignSlots(squad, formation, need) {                              // 감독 전술 철학: 전술이 원하는 능력(need)이 좋은 선수를 선발로
+  need = need || NEUTRAL; const key = need === NEUTRAL ? formation : formation + '|' + Array.prototype.map.call(need, (x) => x.toFixed(2)).join(',');
   squad._asg = squad._asg || {};
-  if (squad._asg[formation]) return squad._asg[formation];
+  if (squad._asg[key]) return squad._asg[key];
   const slots = FORMATIONS[formation], n = slots.length, m = squad.length;
-  const cost = [null]; for (let i = 1; i <= n; i++) { const row = [0]; for (let j = 1; j <= m; j++) row.push(-slotScore(squad[j - 1], slots[i - 1], NEUTRAL)); cost.push(row); }
+  const cost = [null]; for (let i = 1; i <= n; i++) { const row = [0]; for (let j = 1; j <= m; j++) row.push(-slotScore(squad[j - 1], slots[i - 1], need)); cost.push(row); }
   const a = hungarian(cost, n, m);
   const res = slots.map((s, i) => ({ slot: s, player: squad[a[i + 1] - 1] }));
-  squad._asg[formation] = res; return res;
+  squad._asg[key] = res; return res;
 }
 let TYP = null;
 function typicalAbilities() {
@@ -257,8 +258,9 @@ function buildLineup(squad, tactic, userRoles) {
     const by = new Map(squad.map((p) => [p.id, p])), ps = tactic.xi.map((id) => by.get(id));
     if (ps.every(Boolean) && new Set(ps).size === ps.length) asg = FORMATIONS[tactic.formation].map((s, i) => ({ slot: s, player: ps[i] }));
   }
-  if (!asg) asg = assignSlots(squad, tactic.formation);
-  const need = needVec(tactic); userRoles = userRoles || tactic.roles;
+  const need = needVec(tactic);
+  if (!asg) asg = assignSlots(squad, tactic.formation, need.map((x) => x * x * x));   // 선발은 전술이 원하는 능력을 더 뚜렷하게(3제곱) 봄: 같은 실력이면 전술에 맞는 선수가 나감
+  userRoles = userRoles || tactic.roles;
   const lu = asg.map((x, i) => {
     const role = (userRoles && userRoles[i]) || pickRole(x.player, x.slot, need);
     return { p: x.player, slot: x.slot, role, fam: 0.75 + 0.25 * FAM[x.player.sub][x.slot], stam: x.player.cond };
@@ -327,7 +329,7 @@ function teamStam(lineup) { let s = 0; for (const e of lineup) s += e.stam; retu
 const sig = (x) => 1 / (1 + Math.exp(-x));
 function pressEff(Pp, Po, tp, to) {
   if (!tp.press) return 0;
-  return 0.10 * tp.press * clamp(Math.pow(Pp.prs / Math.max(40, Po.bld), 1.6), 0.5, 1.8) * (1 - 0.3 * to.build);
+  return 0.10 * tp.press * clamp(Math.pow(Pp.prs / Math.max(40, Po.bld), 1.6), 0.35, 1.8) * (1 - 0.3 * to.build);   // 압박 수행력: 활동량·체력·적극성이 낮은 팀은 압박 효과가 작음
 }
 function possShare(PA, PB, tA, tB, homeA) {
   const cA = PA.bld * MENT_CTL[tA.ment] * (homeA ? C.HOME_CTL : 1) * (1 - pressEff(PB, PA, tB, tA)) * (1 - 0.05 * tA.build);
@@ -360,7 +362,7 @@ function sideEvents(PX, PY, tx, ty, pPoss, homeX, side, out) {
   // 세트피스
   out.push({ side, prob: C.SET_RATE * (0.6 + 0.8 * pPoss), p: pg(C.B_SP, q(PX.dA, PY.dA * md)), ch: 'sp' });
   // 상대 역습 (Y가 X의 공세 뒤 공간을 노림)
-  const exposure = 0.5 * tx.ment + 0.30 * tx.press + 0.3 * tx.line;
+  const exposure = 0.5 * tx.ment + 0.30 * tx.press * clamp(Math.pow(Math.max(40, PY.bld) / Math.max(40, PX.prs), 0.8), 0.8, 1.35) + 0.3 * tx.line;   // 압박을 못 해내는 팀(상대 빌드업 > 내 압박력)은 압박이 뚫려 역습을 더 맞음
   const protect = clamp(68 / PX.rst, 0.7, 1.3);
   const pc = C.COUNTER * (0.35 + exposure) * protect * TRANS_M[ty.trans] * pPoss;
   const rx = PX.rst * (1 - 0.09 * (tx.line - 1)) * MENT_DEF[tx.ment] * (FORM_S[tx.formation] || 1);

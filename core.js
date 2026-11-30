@@ -254,12 +254,12 @@ function availableSquad(c, excludeMe) {
   return arr.length >= 14 ? arr : c.pl.map(id => G.players[id]).filter(p => p && !(excludeMe && p.me));
 }
 const STARTERS = { GK:1, CB:2, FB:2, CM:2, W:2, ST:2 };
-function startersOf(squad) {
+function startersOf(squad, style) {                                         // style이 있으면 그 감독의 전술 철학으로 평가해 선발
   const by = {}; for (const p of squad) (by[p.sub] = by[p.sub]||[]).push(p);
-  const out = [];
-  for (const sub of Object.keys(by)) by[sub].sort((a,b)=>b.ovr-a.ovr);
+  const out = [], sc = style ? new Map(squad.map(p => [p, styleFit(p, style)])) : null, val = (p) => sc ? sc.get(p) : p.ovr;
+  for (const sub of Object.keys(by)) by[sub].sort((a,b)=>val(b)-val(a));
   for (const sub of Object.keys(STARTERS)) {
-    let pool = (by[sub]||[]).slice(); if (sub==='CM') pool = pool.concat(by.DM||[], by.AM||[]).sort((a,b)=>b.ovr-a.ovr);
+    let pool = (by[sub]||[]).slice(); if (sub==='CM') pool = pool.concat(by.DM||[], by.AM||[]).sort((a,b)=>val(b)-val(a));
     for (let i=0;i<STARTERS[sub] && i<pool.length;i++) out.push(pool[i]);
   }
   return out;
@@ -567,8 +567,9 @@ function pickSquad(list) {
 // ===== 동기 라이벌 =====
 function trustDrift() {                                                                      // 신뢰도는 가만히 두면 조금씩 평균으로 돌아가고, 실력이 팀 주전보다 떨어지면 상한이 생김
   const m = me(); if (!m || m.retired) return; const c = G.clubs[m.club]; if (!c) return;
-  const mates = c.pl.map(id => G.players[id]).filter(p => p && !p.me && p.sub === m.sub).sort((a, b) => b.ovr - a.ovr), ref = mates.length ? mates[0].ovr : m.ovr;
-  const cap = clamp(78 + (m.ovr - ref) * 3, 35, 100); if (m.trust > 55) m.trust -= (m.trust - 55) * 0.06; if (m.age >= 34) m.trust -= (m.age - 33) * 0.6; m.trust = clamp(Math.min(m.trust, cap), 0, 100);
+  const st = c.kind === 'pro' ? (c.style || 'balanced') : null, fv = (p) => st ? styleFit(p, st) : p.ovr;   // 감독은 자기 전술에 맞는 선수를 더 믿음
+  const mates = c.pl.map(id => G.players[id]).filter(p => p && !p.me && p.sub === m.sub).sort((a, b) => fv(b) - fv(a)), ref = mates.length ? fv(mates[0]) : fv(m);
+  const cap = clamp(78 + (fv(m) - ref) * 3, 35, 100); if (m.trust > 55) m.trust -= (m.trust - 55) * 0.06; if (m.age >= 34) m.trust -= (m.age - 33) * 0.6; m.trust = clamp(Math.min(m.trust, cap), 0, 100);
 }
 function rivalP() {
   const m = me(); if (!m || G.mode === 'mgr' || m.retired) return null; let r = m.rivalId != null ? G.players[m.rivalId] : null; if (r && !r.retired) return r;
@@ -1041,13 +1042,14 @@ function market(t) {
   for (let k=0;k<tries;k++) {
     if (rnd() > 0.6) continue;
     const buyer = pick(pros); const sub = pick(SUBS_ALL);
-    const mine = buyer.pl.map(id=>G.players[id]).filter(p=>p.sub===sub).sort((a,b)=>b.ovr-a.ovr);
-    const need = mine.length ? mine[Math.min(1, mine.length-1)].ovr : buyer.strength;
+    const bst = buyer.style || 'balanced', bf = (p) => styleFit(p, bst);                       // 사는 팀 감독은 자기 전술 철학으로 평가
+    const mine = buyer.pl.map(id=>G.players[id]).filter(p=>p.sub===sub).sort((a,b)=>bf(b)-bf(a));
+    const need = mine.length ? bf(mine[Math.min(1, mine.length-1)]) : buyer.strength;
     const sellers = pros.filter(c => c!==buyer && c.strength <= buyer.strength+4 && c.pl.length>21 && (c.cc===buyer.cc || rnd()<0.3));
     const s = pick(sellers); if (!s) continue;
-    const cand = s.pl.map(id=>G.players[id]).filter(p=>p.sub===sub && !p.me && p.ovr >= need-1 && p.ovr <= need+6 && p.age<=33);
+    const cand = s.pl.map(id=>G.players[id]).filter(p=>p.sub===sub && !p.me && bf(p) >= need-1 && p.ovr <= need+6 && p.age<=33);
     if (!cand.length) continue;
-    const p = pick(cand), pr = price(p);
+    const p = wpickF(cand, x => Math.exp((bf(x) - x.ovr) / 2.5)), pr = price(p);           // 같은 값이면 전술에 맞는 선수를 먼저
     if (buyer.budget < pr) continue;
     transfer(p, buyer, pr, true);
   }
@@ -1090,6 +1092,12 @@ function roleOf(m) {
   const vals = r.k.map(k => m.a[k] || 0), avg = vals.reduce((x,y)=>x+y,0)/vals.length;
   return Object.assign({ style: st, fit: avg - m.ovr, avg }, r);
 }
+function styleFit(p, style) {                                                               // 감독 전술 철학으로 본 선수 평가: 기본 실력 65% + 그 전술 역할의 핵심 능력치 35%
+  if (!p) return 0; if (!p.a) return p.ovr || 0;
+  const list = ROLES[p.sub] || ROLES.ST, r = list.find(x => x.st.includes(style || 'balanced')) || list[0];
+  let s = 0; for (const k of r.k) s += (p.a[k] != null ? p.a[k] : p.ovr); return p.ovr * 0.65 + (s / r.k.length) * 0.35;
+}
+function wpickF(list, f) { let tot = 0; const ws = list.map(x => { const w = Math.max(0, f(x)); tot += w; return w; }); if (!(tot > 0)) return pick(list); let r = rnd() * tot; for (let i = 0; i < list.length; i++) { r -= ws[i]; if (r <= 0) return list[i]; } return list[list.length - 1]; }
 const GROUP = { GK:'g', CB:'d', FB:'d', DM:'m', CM:'m', AM:'m', W:'f', ST:'f' };
 function pickMentor(m) {
   const c = G.clubs[m.club]; m.mentor = null; if (!c || c.kind==='nt') return;
@@ -1146,9 +1154,11 @@ function adGen(m, f, c) {
 function pitchOf(o) {
   const m = me(), c = G.clubs[o.club]; if (!c) return null;
   const g = GROUP[m.sub]; const same = c.pl.map(id=>G.players[id]).filter(p=>p && !p.me && !p.retired && GROUP[p.sub]===g && p.sub===m.sub).sort((a,b)=>b.ovr-a.ovr);
-  const need = STARTERS[m.sub] || 1; const rank = same.filter(p => p.ovr > m.ovr).length + 1;
+  const fv = (p) => c.kind === 'pro' ? styleFit(p, c.style || 'balanced') : p.ovr, myF = fv(m);      // 그 팀 감독의 전술 철학으로 본 팀 내 순위
+  const need = STARTERS[m.sub] || 1; const rank = same.filter(p => fv(p) > myF).length + 1;
   const best = same[0] ? same[0].ovr : 0, stOvr = same[Math.min(need, same.length)-1] ? same[Math.min(need, same.length)-1].ovr : 0;
-  const young = m.age <= 20, gap = m.ovr - stOvr;
+  const byF = same.slice().sort((a, b) => fv(b) - fv(a)), stF = byF[Math.min(need, byF.length)-1] ? fv(byF[Math.min(need, byF.length)-1]) : 0;
+  const young = m.age <= 20, gap = myF - stF;
   let tag, desc, pt;
   if (c.kind!=='pro') { tag = '육성 과정'; desc = '경기 감각과 성장에 집중하는 과정입니다. 프로 콜업 기회는 성장에 달려 있습니다.'; pt = 80; }
   else if (rank <= 1 && gap >= 3) { tag = '팀의 핵심'; desc = `이 포지션 최고 평가(팀 내 1위)로 영입합니다. 팀 공격의 중심으로 기용할 계획입니다.`; pt = 92; }
@@ -1324,10 +1334,11 @@ function meRole(team) {
   if (m.inj>0) return 'inj';
   if (susOf(m, team && team.kind === 'nt' ? 'n' : 'c') > 0) return 'sus';
   if (team && team.kind !== 'nt' && awayNT(m)) return 'away';
-  const mates = team.pl.map(id=>G.players[id]).filter(p=>p && !p.me && p.sub===m.sub && p.inj===0).sort((a,b)=>b.ovr-a.ovr);
+  const st = team.kind === 'pro' ? (team.style || 'balanced') : null, fv = (p) => st ? styleFit(p, st) : p.ovr;   // 감독이 자기 전술 철학(역할 핵심 능력치)으로 나와 경쟁자를 비교
+  const mates = team.pl.map(id=>G.players[id]).filter(p=>p && !p.me && p.sub===m.sub && p.inj===0).sort((a,b)=>fv(b)-fv(a));
   const slots = { GK:1, CB:2, FB:2, DM:1, CM:2, AM:1, W:2, ST:2 }[m.sub];
-  const refOvr = mates.length >= slots ? mates[slots-1].ovr : 40;
-  const p = clamp(0.5 + (m.ovr-refOvr)/9 + (m.trust-50)/250 + (m.push||0)/100 + (m.fat>85?-0.2:0), 0.04, 0.97);
+  const refOvr = mates.length >= slots ? fv(mates[slots-1]) : 40;
+  const p = clamp(0.5 + (fv(m)-refOvr)/9 + (m.trust-50)/250 + (m.push||0)/100 + (m.fat>85?-0.2:0), 0.04, 0.97);
   const r = rnd();
   if (r < p) return 'start'; if (r < p + (1-p)*0.55) return 'sub'; return 'bench';
 }
@@ -1344,7 +1355,7 @@ function genExtras(stMine, stOpp, evAll) {
   if (rnd() < 0.07) { const ms = rnd() < 0.5, min = ri(30,88); const l = (ms ? stMine : stOpp).filter(p => !p.me && p.sub !== 'GK' && !evAll.some(e => e.min >= min && (e.sc === p || e.as === p))); add(min, 'rc', ms, l.length ? pick(l) : null); }
   for (let i = ri(1,3); i > 0; i--) { const ms = rnd() < 0.5; const gk = (ms ? stMine : stOpp).find(p => p.sub === 'GK' && !p.me); add(ri(5,89), 'sv', ms, gk); }
   for (let i = ri(0,2); i > 0; i--) { const ms = rnd() < 0.5; add(ri(5,89), 'pt', ms, nm((ms ? stMine : stOpp).filter(p => ['ST','W','AM','CM'].includes(p.sub)))); }
-  for (let i = ri(3,6); i > 0; i--) { const ms = rnd() < 0.5; add(ri(4,89), 'ch', ms, nm((ms ? stMine : stOpp).filter(p => ['ST','W','AM','CM'].includes(p.sub)))); }
+  { let chN = 0; for (let i = ri(3,6); i > 0; i--) { const ms = rnd() < 0.5, mn = ri(4,89), pp = nm((ms ? stMine : stOpp).filter(p => ['ST','W','AM','CM'].includes(p.sub))); if (chN++ % 2 === 0) add(mn, 'ch', ms, pp); } }   /* 빗나가는 기회 장면은 예전의 절반만(2~3개): 놓치는 장면이 많으면 일부러 안 넣는 것처럼 보임. 난수 사용 횟수는 그대로 */
   for (let i = ri(2,5); i > 0; i--) { const ms = rnd() < 0.5; add(ri(4,89), 'cn', ms, nm((ms ? stMine : stOpp).filter(p => ['W','FB','CM','AM'].includes(p.sub)))); }
   for (let i = ri(1,3); i > 0; i--) { const ms = rnd() < 0.5; add(ri(6,89), 'fl', ms, nm((ms ? stMine : stOpp).filter(p => p.sub !== 'GK'))); }
   if (rnd() < 0.3) { const ms = rnd() < 0.5; add(ri(15,85), 'ij', ms, nm((ms ? stMine : stOpp).filter(p => p.sub !== 'GK'))); }
@@ -1731,14 +1742,14 @@ function meOffers(t, outside) {
   const good = clamp(m.form,4,9) >= 6.3 || m.fame > 30 || wo > 1;
   if (!good) return;
   const maxL = lvl(cur) + (m.ovr>=72 ? 2 : 1);
-  const cands = G.clubs.filter(c => c.kind==='pro' && c.id!==m.club && lvl(c) <= maxL && c.strength >= cur.strength-(star > 1 ? 6 : 2) && c.strength <= cur.strength + 8 + m.fame/12 && m.ovr >= c.strength-9);
-  if (!cands.length) return; let c = pick(cands);
+  const cands = G.clubs.filter(c => c.kind==='pro' && c.id!==m.club && lvl(c) <= maxL && c.strength >= cur.strength-(star > 1 ? 6 : 2) && c.strength <= cur.strength + 8 + m.fame/12 && styleFit(m, c.style) >= c.strength-9);   // 그 팀 감독 전술에 맞는 선수인지로 판단
+  if (!cands.length) return; let c = wpickF(cands, x => Math.exp((styleFit(m, x.style) - m.ovr) / 2.5));   // 내 강점이 전술과 맞는 팀일수록 먼저 관심
   if (m.rumor && m.rumor.until >= G.day && G.clubs[m.rumor.club] && m.rumor.club !== m.club && rnd() < 0.5) c = G.clubs[m.rumor.club];
   if (m.offers.some(o=>o.club===c.id)) return;
   const wage = Math.max(wageFor(m, c), Math.round(m.ct.wage*(1+ (c.strength-cur.strength)*0.03 + 0.08)));
   if (pre) m.offers.push({ club: c.id, kind:'pre', wage: Math.round(wage*1.1), years: ri(2,4), fee: 0, until: G.day+30, bonus: Math.round(wage*(6+rnd()*8)), clause: Math.round(price(m)*(1.6+rnd())) });
   else m.offers.push({ club: c.id, kind:'transfer', wage, years: ri(2,4), fee: price(m), until: G.day+14, bonus: Math.round(wage*(3+rnd()*5)), clause: Math.round(price(m)*(1.6+rnd())) });
-  G.inbox.unshift({ d: G.day, text: `${c.name}(${leagueOf(c.lg).name})이(가) ${m.name} ${pre?'자유계약 영입(사전 협상)':'영입'} 제안을 보냈습니다.${pre?'':' (구단 간 이적료 합의 완료)'}` });
+  G.inbox.unshift({ d: G.day, text: `${c.name}(${leagueOf(c.lg).name})이(가) ${m.name} ${pre?'자유계약 영입(사전 협상)':'영입'} 제안을 보냈습니다.${pre?'':' (구단 간 이적료 합의 완료)'} ${(() => { const rl = (ROLES[m.sub] || ROLES.ST).find(x => x.st.includes(c.style || 'balanced')) || (ROLES[m.sub] || ROLES.ST)[0]; return `감독은 ${STYLE_KO[c.style] || '균형형'} 전술의 ‘${rl.n}’ 역할로 보고 있습니다.`; })()}` });
   addNews('me', `${c.name}, ${m.name} 영입에 관심`, false, { me:true });
 }
 function gradOffers() {
@@ -1978,7 +1989,7 @@ const isMgr = () => !!G && G.mode === 'mgr';
 const POS_ORD = ['GK','CB','FB','DM','CM','AM','W','ST'];
 function startersFor(club, squad) {                                         // 감독 모드: 선발은 포메이션·감독 지정 선발대로
   if (G.mode === 'mgr' && squad.length >= 11) { try { return Eng.buildLineup(squad, club.tactic).map(e => e.p); } catch (e) {} }
-  return startersOf(squad);
+  return startersOf(squad, club && club.kind !== 'nt' ? (club.style || 'balanced') : null);
 }
 function mgrValue(p) { const x = Math.max(1, p.ovr - 40) / 10, af = p.age <= 21 ? 1.3 : p.age <= 26 ? 1.1 : p.age <= 29 ? 1 : p.age <= 32 ? 0.7 : 0.4; return Math.max(0.05, Math.round(Math.pow(x, 2.8) * 0.12 * af * 100) / 100); }
 const mgrCash0 = (c) => Math.max(8, Math.round((c.strength - 40) * 1.4));
