@@ -379,16 +379,20 @@ function drainRate(t, P) {
   return (0.15 + 0.05 * t.press + 0.05 * t.tempo + 0.02 * t.trans + 0.02 * t.ment) * clamp(1.4 - P.sta / 140, 0.8, 1.2);
 }
 
+// 개인 체력 소모 비율(팀 평균 1 유지): 포지션 활동량·스태미나에 따라 선수마다 다르게 깎임. 팀 전체 소모량은 그대로라 밸런스 영향 최소
+const DRAIN_POS = { CB: 0.78, FB: 1.1, DM: 1.0, CM: 1.15, AM: 1.0, W: 1.1, ST: 0.95 };
+function drainW(lineup) { const raw = lineup.map((e) => e.slot === 'GK' ? 0 : (DRAIN_POS[e.slot] || 1) * Math.min(1.35, Math.max(0.6, 1 - 0.32 * Math.max(-1, Math.min(1, (((e.p.a && e.p.a.STA) || 60) - 50) / 30)))));
+  const of = raw.filter((v, i) => lineup[i].slot !== 'GK'), m = of.reduce((a, b) => a + b, 0) / Math.max(1, of.length) || 1; return lineup.map((e, i) => e.slot === 'GK' ? 0.3 : raw[i] / m); }
 // 기대값 모드 (난수 없음): 체력 3구간
 function evalMatch(A, B, homeA, detail) {
   const lA = A.lineup || buildLineup(A.squad, A.tactic, A.roles), lB = B.lineup || buildLineup(B.squad, B.tactic, B.roles);
   let xa = 0, xb = 0, last = null;
   const base = { A: lA.map((e) => e.stam), B: lB.map((e) => e.stam) };
   const P0A = profile(lA), P0B = profile(lB);
-  const dA = drainRate(A.tactic, P0A), dB = drainRate(B.tactic, P0B);
+  const dA = drainRate(A.tactic, P0A), dB = drainRate(B.tactic, P0B), wA = drainW(lA), wB = drainW(lB);
   for (const mid of [15, 45, 75]) {
-    lA.forEach((e, i) => (e.stam = Math.max(30, base.A[i] - dA * mid * (e.slot === 'GK' ? 0.3 : 1))));
-    lB.forEach((e, i) => (e.stam = Math.max(30, base.B[i] - dB * mid * (e.slot === 'GK' ? 0.3 : 1))));
+    lA.forEach((e, i) => (e.stam = Math.max(30, base.A[i] - dA * mid * wA[i])));
+    lB.forEach((e, i) => (e.stam = Math.max(30, base.B[i] - dB * mid * wB[i])));
     const PA = profile(lA), PB = profile(lB);
     const ev = blockEvents(PA, PB, A.tactic, B.tactic, homeA);
     for (const e of ev) { const x = 30 * e.prob * e.p; if (e.side === 0) xa += x; else xb += x; }
@@ -455,8 +459,7 @@ function simulate(r, A, B, opts) {
       ev = blockEvents(PA, PB, tA, tB, !!opts.homeA);
       dr[0] = drainRate(tA, PA); dr[1] = drainRate(tB, PB);
     }
-    for (const e of sA.lineup) e.stam = Math.max(30, e.stam - dr[0] * (e.slot === 'GK' ? 0.3 : 1));
-    for (const e of sB.lineup) e.stam = Math.max(30, e.stam - dr[1] * (e.slot === 'GK' ? 0.3 : 1));
+    { const wA = drainW(sA.lineup), wB = drainW(sB.lineup); sA.lineup.forEach((e, i) => { e.stam = Math.max(30, e.stam - dr[0] * wA[i]); }); sB.lineup.forEach((e, i) => { e.stam = Math.max(30, e.stam - dr[1] * wB[i]); }); }   // 선수마다 다르게 지침
     for (const e of ev) {
       const S = e.side === 0 ? sA : sB;
       S.xg += e.prob * e.p;
