@@ -1053,6 +1053,7 @@ function passAim(A2, q) {                                                       
 function passWait(A2, tx, ty, dt) {                                                            // 공이 먼저 도착하면 받는 선수가 올 때까지 그 자리(최대 1.6초)
   if (A2.k !== 'pass' || A2.px == null) return false; const q = MV.pos[A2.to.s] && MV.pos[A2.to.s][A2.to.i]; if (!q || Math.hypot(q.x - tx, q.y - ty) <= PX_CFG.aim.waitR) return false;
   if (A2.re) return false; A2.re = 1; cntAdd('reaim'); const v = Math.hypot(q.vx || 0, q.vy || 0), lead = Math.min(1.2, v * 0.08); A2.px = c01(q.x + (v > 0.5 ? (q.vx / v) * lead : 0), 1.5, 98.5); A2.py = c01(q.y + (v > 0.5 ? (q.vy / v) * lead : 0), 1, 63); A2.sp *= PX_CFG.aim.slow; return true; }   // 멈추지 않고 받는 선수 쪽으로 감속하며 굴러감
+function airK(p) { return p ? clampN(((PA(p, 'HEA') + PA(p, 'STR') + PA(p, 'JUM')) / 3 - 60) / 15, 0, 1) : 0; }   // 공중볼에 강한 정도(0~1)
 const LOFT = { '로빙 스루패스': 2.6, '수비 뒷공간 롱볼': 3.4, '반대 전환 롱킥': 3.0, '대지를 가르는 대각선 롱패스': 3.2, '반대쪽으로 띄운 전환 패스': 2.2 };   // 띄워 차는 패스 종류와 높이
 function aerialDuel(M, A2, d) {                                                               // 띄운 패스: 떨어지는 지점에 상대가 먼저 닿으면 헤딩 걷어내기·골키퍼 처리(머리 위 패스가 늘 연결되지 않게)
   if (A2.px == null || MV.pg || MV.pen || MV.so || MV.sp || MV.lead || MV.momentOpen || MV.talk) return; const os = A2.from === 'm' ? 'o' : 'm', rq = MV.pos[A2.to.s][A2.to.i], rp = sideOf(A2.to.s)[A2.to.i]; if (!rq || !rp) return;
@@ -1118,6 +1119,7 @@ const PX_CFG = {
   aim: { iters: 3, runFrac: .9, leadMin: .6, leadMax: 1.2, meet: .12, wait: 1.6, waitR: 2.2, reach: .85, slack: .15, slow: .55 },   // 3-1 도착 지점
   run: { ST: [.30, .25], W: [.20, .20], AM: [.10, .15], FB: [.05, .10], CM: [.05, .10], every: .5, max: 2, angMin: 20, angMax: 35, len: 12, delay0: .4, delayOTB: .3, dur: 1.6, behindMax: 5, spaceMin: 10, faceMax: 60, seeDelay0: .6, seeVIS: .3, thr: .32, thrVIS: .10, thrPAS: .10, thrBase: .08, thrMax: .55, prMax: .25, transMul: 1.5, offBase: .07, offOTB: .05, offDEC: .02, offMin: .02, early: .2, earlyAhead: 2.5, offMargin: 1.0 },   // 오프사이드 실수: 일찍 출발(0.2초)하면 라인을 넘어가 있을 수 있음   // 3-3 미리 뛰는 침투
   thrOld: { base: .04, VIS: 150, PAS: 200, max: .25 },                                     // 침투가 없을 때 일반 스루패스(시야 좋은 선수)
+  longB: { tight: 18, open: 24, penTight: 2.2, penMid: 0.6 },   // 장거리 전진 패스: 상대 라인 뒤 공간(칸) 기준
   pm: { onetwo: [.30, .15], overlap: [.25, .15], underlap: [.22, .10], support: .15, home: .10, homeWOR: .15, durMin: 1.5, durMax: 3.0, defHalf: .5, free: .02, tau: .25 },   // 4장 패스 앤 무브
   scan: { base: .4, VIS: 2.0, DEC: .6, win: 2, dur: .25, reach: 30, mem: 2.2, every: .25, loseBase: .35, loseCOM: .2, loseScale: .3, backR: 4.5 },   // 5-2 스캔
   align: { base: .12, k: .10, max: .3, prHalf: .6, weakDeg: 45, weakTEC: .3, weakAdd: .08, weakDev: 1.35 },   // 5-3 차기 전 몸 정렬
@@ -1196,7 +1198,9 @@ function decide(M) {
       // 득점자가 아닌 선수가 골문 앞 1대1(중앙·노마크)이면 뒤로 돌리지 않고 직접 슛 → 선방 → 튀어나온 공을 득점자가 마무리
       if (sq && h.i !== sci && !(h.i === asi && (pg.pat === 'layoff' || pg.pat === 'cutback')) && !(P.dead && !pg.dd) && P.special !== 'onetwo' && P.special !== 'rebound' && !pg.rb1 && u > 80 && Math.abs(cur.y - 32) < 14 && nd > 5.5 && Math.hypot(sq.x - cur.x, sq.y - cur.y) < 30) { pg.rb1 = 1; pg.pp = PAT.rebound; shoot(M, 'save'); return; } }
     const okAs = P.as && asi > 0 && sci > 0 && asi !== sci;
-    const lnk = (j, sp) => { const q = j > 0 && MV.pos[s][j]; if (q && uOf(q.x, d) < u - 22) { if (pg.lw == null) pg.lw = pg.t; if (pg.t - pg.lw < 5) { MV.dec = 0.2; return; } } passTo(s, j, sp); };   // 받을 선수가 한참 뒤면 다가올 때까지 잠깐 기다림
+    const lnk = (j, sp) => { const q = j > 0 && MV.pos[s][j]; if (q && uOf(q.x, d) < u - 22) { if (pg.lw == null) pg.lw = pg.t; if (pg.t - pg.lw < 5) { MV.dec = 0.2; return; } }
+      if (q && pg.t < 8 && u < 60 && 100 - line < 24 && Math.hypot(q.x - cur.x, q.y - cur.y) > 30 && uOf(q.x, d) - u > 16) { const mid = pickBy(mates.filter(m => m.i && m.i !== j && m.pu > u + 4 && m.pu < uOf(q.x, d) - 4 && m.dist < 26), m => m.open * Math.exp(-m.dist / 16)); if (mid) { passTo(s, mid.i, 40); return; } }   // 골 장면도 상대가 내려앉아 있으면 바로 길게 주지 않고 중간 선수를 거침
+      passTo(s, j, sp); };   // 받을 선수가 한참 뒤면 다가올 때까지 잠깐 기다림
     if (P.dead && !pg.dd) {                                                                   // 세트피스 패턴: 구역까지 전개한 뒤 데드볼로 재개
       const wideNow = cur.y < 13 || cur.y > 51; let trig;
       if ((P.dead === 'cn' || P.dead === 'th') && asi > 0 && h.i !== asi) { lnk(asi, 46); return; }                 // 킥을 찰 어시스트 선수에게 먼저 연결
@@ -1246,12 +1250,13 @@ function decide(M) {
       if (rk.kind === 'fk' || rk.kind === 'ifk') {
         if (rk.kind === 'ifk') { const t = pickBy(mates.filter(m => m.i && m.dist < 14), m => m.open); if (t) { passTo(s, t.i, 36); lbl('간접 프리킥 — 터치 후 슛'); return; } }
         else if (gd <= 33 && u > 62 && Math.abs(cur.y - 32) < 26) { const fn = (PA(who, 'FIN') - 50) / 400, r = rnd2(), out = r < 0.32 ? 'block' : r < 0.55 - fn ? 'wide' : r < 0.96 ? 'save' : 'post'; shoot(M, out, gd > 26 ? 'drive' : 'curve'); lbl(gd > 26 ? '원거리 프리킥!' : '직접 프리킥!'); return; }
-        else if (u > 44) { const t = pickBy(box.length ? box : mates.filter(m => m.i && m.pu > 60), hd); if (t) { passTo(s, t.i, 50); MV.act.hi = true; lbl('프리킥 크로스'); return; } } } } }
+        else if (u > 60 || (u > 44 && rnd2() < 0.12 + (TK(s).build - 1) * 0.25)) { const t = pickBy(box.length ? box : mates.filter(m => m.i && m.pu > 60), hd); if (t) { passTo(s, t.i, 50); MV.act.hi = true; lbl('프리킥 크로스'); return; } } } } }   // 하프라인 근처 프리킥은 대개 짧게 재개(롱볼 지시면 가끔 박스로)
   // 골키퍼: 잡은 뒤 배급 (짧게 풀어 나가거나 길게 전방으로)
   if (h.i === 0 && MV.lastPassFrom === s && !MV.pg) { MV.lastPassFrom = null;
     if (rnd2() < 0.006 && canStage()) { lbl('백패스를 손으로 잡았다! 간접 프리킥'); deadBall(M, { type: 'ifk', s: os, sx: c01(cur.x + d * 4, 4, 96), sy: c01(cur.y, 24, 40) }); return; }
     const t = pickBy(mates.filter(m => m.i && (m.sub === 'CB' || m.sub === 'FB' || m.sub === 'DM')), m => Math.exp(-m.dist / 18) * m.open); if (t) { passTo(s, t.i, 36); lbl('골키퍼가 발로 받아 빌드업'); return; } }
-  if (h.i === 0) { const long = rnd2() < 0.35 + (PA(who, 'KIC') - 50) / 250 + (TK(s).build - 1) * 0.18, hand = !!MV.gkHold; MV.gkHold = false;
+  if (h.i === 0) { const hiP = oarr.filter((q, j) => j && q && !MV.red[os + j] && uOf(q.x, d) < 36).length, gB = TK(s).build - 1;   // 골키퍼 배급: 상대가 높이 압박하면 길게, 내려앉아 있으면 짧게(뒷공간 없는 전방으로 길게 차지 않음)
+    const long = rnd2() < clampN(0.12 + (PA(who, 'KIC') - 50) / 250 + gB * 0.2 + hiP * 0.09 - (100 - line < 18 && gB <= 0 ? 0.1 : 0), 0.04, 0.8), hand = !!MV.gkHold; MV.gkHold = false;
     const t = pickBy(mates.filter(m => m.i), m => long ? (m.sub === 'ST' || m.sub === 'W' || m.sub === 'AM' ? 1 + m.open : 0.2) : (m.sub === 'CB' || m.sub === 'FB' || m.sub === 'DM' ? Math.exp(-m.dist / 20) * m.open : 0.15));
     if (t) { passTo(s, t.i, long ? 55 : (hand ? 32 : 38)); if (long) { MV.act.hi = true; lbl(hand ? '골키퍼 펀트킥' : '롱킥'); } else if (hand) { MV.act.h0 = 1.1; lbl('골키퍼가 손으로 던져 연결'); } } else MV.dec = 0.5; return; }
   const Bd = TK(s).build - 1, R = who.sub, pm = c01(0.5 + (M.mine.strength - M.opp.strength) / 160, 0.3, 0.7), press = nd < 6 ? 1 : nd < 12 ? 0.5 : 0.15, foe = ni >= 0 ? sideOf(os)[ni] : null;
@@ -1288,7 +1293,7 @@ function decide(M) {
   const thrKind = (t) => { const deep = u < 35, far = t.dist > 32, ln = laneF(t), sk = (PA(who, 'PAS') + PA(who, 'TEC') + PA(who, 'VIS')) / 3;   // 상황별 침투 패스 종류
     if (!deep && !far && ln > 0.3) return behind(t) ? '공간 스루패스' : '스루패스';                                     // 중앙·상대 진영, 30m 안, 길목 열림: 땅볼
     if (!deep && t.dist <= 44 && rnd2() < 0.35 + (sk - 55) / 90 + (prefOf(who, 'thru') ? 0.15 : 0)) return '로빙 스루패스';   // 길목이 막혔거나 멀면 수비 머리 위로 띄움(기술 좋을수록 자주)
-    if (deep && R !== 'GK' && t.dist <= 58 && 100 - line > 14 && t.pu >= line - 8 && rnd2() < 0.22 + (PA(who, 'PAS') - 50) / 160 + Bd * 0.15) return '수비 뒷공간 롱볼';   // 자기 진영: 띄워서 수비 뒤로(땅볼 스루패스는 안 함)
+    if (deep && R !== 'GK' && t.dist <= 58 && 100 - line > 22 && t.pu >= line - 8 && rnd2() < 0.22 + (PA(who, 'PAS') - 50) / 160 + Bd * 0.15) return '수비 뒷공간 롱볼';   // 자기 진영: 띄워서 수비 뒤로(땅볼 스루패스는 안 함)
     return null; };
   const doThr = (t, k) => { const ps = PA(who, 'PAS') / 10; if (k === '공간 스루패스') pass(t, 44 + ps, 9, k); else if (k === '스루패스') pass(t, 46 + ps, 6, k); else if (k === '로빙 스루패스') pass(t, 44 + ps * 0.6, 7, k); else pass(t, 52 + ps * 0.4, 6, k); };
   if (MV.reb && MV.t - MV.reb.t < 3 && h.i !== 0 && !MV.pg) {                                                   // 튕긴 공을 받은 직후
@@ -1336,14 +1341,17 @@ function decide(M) {
     if (far.length && rnd2() < pS) { const t = pickBy(far, m => m.open * (m.pu > u ? 1.4 : 1)); if (t) { MV.swT = MV.t; cntRaw(over ? 'swOver' : 'swFree');
       if (t.dist >= 30) pass(t, 50, 0, PA(who, 'PAS') > 62 && t.dist > 40 ? '대지를 가르는 대각선 롱패스' : '반대 전환 롱킥'); else if (laneF(t) > 0.3) pass(t, 44, 0, '반대 전환 패스'); else pass(t, 46, 0, '반대쪽으로 띄운 전환 패스'); return; } } }
   // (P5) 드리블 전진은 아래 선택지 점수제의 '운반'으로 옮김
-  if (Bd > 0 && u < 56 && R !== 'ST' && rnd2() < 0.1 * Bd) { const t = pickBy(mates.filter(m => m.i && m.pu > u + 18 && (m.sub === 'ST' || m.sub === 'W')), m => m.open); if (t) { pass(t, 52, 0, '롱패스'); return; } }   // 직선 빌드업: 전방으로 길게
-  const pr = prOf(nd), Pc = PX_CFG.pass, V0 = zoneV(u, cur.y), Tk = TK(s), sc = [];                                    // P1: 패스 점수 = 전진 가치 − 뺏길 위험 + 받는 여유
+  if (Bd > 0 && u < 56 && R !== 'ST' && rnd2() < 0.1 * Bd) { const t = pickBy(mates.filter(m => m.i && m.pu > u + 18 && (m.sub === 'ST' || m.sub === 'W') && (100 - line >= 20 || airK(m.who) > 0)), m => m.open * (1 + airK(m.who))); if (t) { pass(t, 52, 0, '롱패스'); return; } }   // 직선 빌드업: 전방으로 길게
+  const pr = prOf(nd), Pc = PX_CFG.pass, V0 = zoneV(u, cur.y), Tk = TK(s), sc = [];
+  const longPen = (m, run) => { const sp = 100 - line, LB = PX_CFG.longB; let pen = sp < LB.tight ? LB.penTight : sp < LB.open ? LB.penMid : 0;   // 상대 블록 읽기: 라인 뒤 공간(약 19m 미만이면 강하게, 26m 미만이면 조금 덜)
+    if (!pen) return 0; if (run && sp >= LB.tight) pen *= 0.4; if (Bd > 0 && airK(m.who) > 0) pen *= 0.45; if (pr >= 1) pen *= 0.5; return pen; };   // 침투 중·롱볼 지시+공중볼 강한 선수·강한 압박이면 덜 막음                                    // P1: 패스 점수 = 전진 가치 − 뺏길 위험 + 받는 여유
   for (const m of mates) { if (m.i === 0 && (u > 25 || rnd2() < 0.85)) continue; if (m.dist < 5) continue;
     const fw = m.pu - u, cutb = u >= 84 && m.pu > 83 && Math.abs(m.q.y - 32) < 20 && fw < -4, back = fw < -4 && !cutb; if (back && m.dist > Pc.backLongMax) continue;
     const gain = zoneV(m.pu, m.q.y) - V0, risk = pCut(cur.x, cur.y, m.q.x, m.q.y, os), loss = zoneV(100 - m.pu, m.q.y) * Pc.lossW, recv = Math.min(1, m.open * 10 / Pc.recvR);
     let S2 = Pc.gainW * gain - risk * (Pc.riskBase + loss) + Pc.recvW * recv + (m.pu > line + 1 ? -Pc.offside : 0) + (cutb ? Pc.cutback : 0) + (m.dist > 30 ? Pc.longBuild * (Tk.build - 1) : 0) + (MV.pmw && MV.pmw[s + m.i] > MV.t ? Pc.oneTwo : 0);
     const RC = PX_CFG.run, rn = MV.runs && MV.runs[s + m.i], seen = rn && rn.t0 <= MV.t && rn.until > MV.t && MV.t - rn.t0 >= RC.seeDelay0 - RC.seeVIS * nA(who, 'VIS') && prOf(nd) < 0.6;   // 3-3 침투 중인 동료: 스루패스 가산
     if (seen) S2 += RC.thr + RC.thrVIS * nA(who, 'VIS') + RC.thrPAS * nA(who, 'PAS');
+    if (m.dist > 24 && fw > 14 && u < 60) S2 -= longPen(m, !!seen) * clampN((m.dist - 22) / 10, 0.3, 1);                         // 장거리 전진 패스: 상대 블록이 내려앉아 뒷공간이 없으면 거의 안 함(미드를 거쳐 전진)
     sc.push({ m, S: S2, back, fw, run: !!seen }); }
   const bestF = sc.filter(o => !o.back).reduce((a, o) => Math.max(a, o.S), -9), zone = u >= 66 ? 3 : u >= 33 ? 2 : 1;      // 2-2 백패스 규칙(구역별)
   const opts = sc.filter(o => { if (!o.back) return true; if ((spaceAhead || spaceAhead2) && pr < Pc.openBackPr) return false; if (zone === 3) return pr >= 0.6 && bestF < 0 && o.m.dist <= Pc.f3BackMaxDist; if (zone === 2) { if (!(pr >= 0.25 || bestF < 0.02)) return false; if (spaceAhead2) o.S -= Pc.midBackPen * (1 - 0.25 * (1 - Tk.build)); } return true; });
