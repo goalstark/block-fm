@@ -2912,7 +2912,7 @@ function actBar() {
   if (isM()) { const G = G0(); let ev = null; try { ev = Core.nextEvent(); } catch (e) {} const mt = ev && ev.match; const dd = (n) => n <= 0 ? '오늘' : n === 1 ? '내일' : n + '일 뒤'; const info = G.pendingMine ? '오늘은 경기일입니다' : mt ? `다음 경기 · ${dd(mt.days)} ${mt.home ? 'vs' : '@'} ${esc(mt.opp)}` : '예정된 경기가 없습니다'; const go = G.pendingMine ? '경기 준비 ⚽' : (mt && mt.days === 1 ? '경기 시작 ⚽' : '계속 ▶');
     const open = S.skipOpen ? `<div class="skiprow"><button class="chip" data-act="skip" data-id="7">일주일</button><button class="chip" data-act="skip" data-id="30">한 달</button><button class="chip" data-act="skip" data-id="200">다음 경기까지</button></div>` : '';
     return `<div class="act"><div class="actinfo">${info}</div>${open}<div class="actrow"><button class="btn big" data-act="go">${go}</button><button class="btn sec skp ${S.skipOpen?'on':''}" data-act="skipm" aria-label="건너뛰기 메뉴">⏩</button></div></div>`; }
-  let ev = null; try { ev = Core.nextEvent(); } catch (e) {} const mt = ev && ev.match, mv = ev && ev.move, m = Core.me();
+  let ev = null; try { ev = Core.nextEvent(); } catch (e) {} const mt = ev && ev.match, mv = ev && ev.move, m = Core.me(); if (!m) return '';   // 선수가 없으면(세이브 이상) 그리지 않음
   const dd = (n) => n <= 0 ? '오늘' : n === 1 ? '내일' : n + '일 뒤';
   const md = (day) => { const t = Core.dateOf(day); return `${t.m}/${t.d}`; };
   const resume = !!G0().pendingMine;
@@ -2998,15 +2998,16 @@ async function advance0(days) {
   try { return await advance1(days, ov, pace); } finally { ov.close(); }
 }
 async function advance1(days, ov, pace) {
-  let stopped = null;
+  let stopped = null; const g0 = G0(), alive = () => G0() === g0 && !!G0();   // 날짜를 넘기는 사이 새 게임·불러오기·모드 변경으로 세계가 바뀌면 바로 멈춤(예전엔 사라진 선수의 면담을 읽다 오류)
   try { if (!isM() && G0().pendingMine && !G0().mm && !S.matchOpen) { S.busy = false; startMatch(); return; } } catch (e) {}     // 경기 도중 나갔던 경기: 하루를 넘기지 않고 그 경기를 처음부터 다시 시작
-  if (isM()) { let st = null; for (let i = 0; i < days; i++) { const pm = await stepDay(); if (pm) { st = 'match'; break; } if (G0().mgr.sacked) break; const n = ov.day(); await nap(pace + (n ? Math.min(900, n * 260) : 0)); if (ov.stopped) break; } save(); S.busy = false; render(); if (st === 'match') setTimeout(startMatch, 50); return; }
-  { const m = Core.me(); S.trfx = { acc0: Object.assign({}, m.acc||{}), a0: Object.assign({}, m.a), fat0: m.fat }; }
+  if (isM()) { let st = null; for (let i = 0; i < days; i++) { if (!alive() || !G0().mgr) break; const pm = await stepDay(); if (!alive() || !G0().mgr) break; if (pm) { st = 'match'; break; } if (G0().mgr.sacked) break; const n = ov.day(); await nap(pace + (n ? Math.min(900, n * 260) : 0)); if (ov.stopped) break; } if (!alive()) { S.busy = false; return; } save(); S.busy = false; render(); if (st === 'match') setTimeout(startMatch, 50); return; }
+  { const m = Core.me(); if (!m) { S.busy = false; return; } S.trfx = { acc0: Object.assign({}, m.acc||{}), a0: Object.assign({}, m.a), fat0: m.fat }; }
   for (let i=0;i<days;i++) {
-    const m0 = Core.me(), before = m0.offers.length, cu0 = !!m0.callup;
+    const m0 = alive() && Core.me(); if (!m0) { stopped = 'gone'; break; } const before = (m0.offers || []).length, cu0 = !!m0.callup;
     const pm = await stepDay();
+    if (!alive()) { stopped = 'gone'; break; }
     if (pm) { stopped = 'match'; break; }
-    const m1 = Core.me();
+    const m1 = Core.me(); if (!m1) { stopped = 'gone'; break; }
     if (m1.offers.length > before) { stopped = 'offer'; break; }
     if (!m0.meet && m1.meet) { stopped = 'meet'; break; }
     if (m0.club !== m1.club) { stopped = 'move'; break; }
@@ -3014,6 +3015,7 @@ async function advance1(days, ov, pace) {
     if (m1.renewal && days>1) { stopped = 'ren'; break; }
     if (days > 1) { const n = ov.day(); await nap(pace + (n ? Math.min(900, n * 260) : 0)); if (ov.stopped) break; }
   }
+  if (stopped === 'gone') { S.busy = false; return; }   // 바뀐 세계는 그 화면이 알아서 저장·표시함
   save(); S.busy = false; render();
   if (stopped==='match') { setTimeout(startMatch, 50); }
   else if (stopped==='offer') toast('제안이 도착했습니다');
@@ -3212,7 +3214,8 @@ async function boot() {
   const ok = await loadSave();
   { const w = 5000 - (Date.now() - t0); if (w > 0) await new Promise(r => setTimeout(r, w)); }
   try { if (sp) sp.stop(); } catch (e) {}
-  if (ok) { S.step = 'game'; render(); if (G0().pendingMine) setTimeout(startMatch, 50); }
+  const okMe = ok && (isM() || (G0() && G0().wc) || !!Core.me());   // 선수가 없는 세이브(캐릭터를 만들기 전에 저장된 것)는 게임 화면 대신 모드 선택으로(예전엔 첫 화면에서 오류)
+  if (okMe) { S.step = 'game'; render(); if (G0().pendingMine) setTimeout(startMatch, 50); }
   else { S.step = 'mode'; render(); }
 }
 setTimeout(boot, 0);                                                               // 3D 모듈(match3d.js)이 다 읽힌 뒤 시작
