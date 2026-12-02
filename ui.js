@@ -1163,7 +1163,7 @@ const PX_CFG = {
   run: { ST: [.30, .25], W: [.20, .20], AM: [.10, .15], FB: [.05, .10], CM: [.05, .10], every: .5, max: 2, angMin: 20, angMax: 35, len: 12, delay0: .4, delayOTB: .3, dur: 1.6, behindMax: 5, spaceMin: 10, faceMax: 60, seeDelay0: .6, seeVIS: .3, thr: .32, thrVIS: .10, thrPAS: .10, thrBase: .08, thrMax: .55, prMax: .25, transMul: 1.5, offBase: .07, offOTB: .05, offDEC: .02, offMin: .02, early: .2, earlyAhead: 2.5, offMargin: 1.0 },   // 오프사이드 실수: 일찍 출발(0.2초)하면 라인을 넘어가 있을 수 있음   // 3-3 미리 뛰는 침투
   thrOld: { base: .04, VIS: 150, PAS: 200, max: .25 },                                     // 침투가 없을 때 일반 스루패스(시야 좋은 선수)
   shape: { len: 31, lineK: 7, mentK: 4, rest: 14, push: 5 },   // 2단계 팀 대형(공격 시): 공에서 최후방까지 기본 31칸, 라인·성향 지시 한 칸에 7·4칸씩
-  en: { rate: .30, sprint: .04, hi: 92, lo: 50 },   // 8단계 개인 체력: 분당 기본 소모, 전력 질주 1초당 추가 소모, 지침 계수 구간
+  en: { rate: .38, sprint: .04, hi: 92, lo: 45, warn: 65 },   // 8단계 개인 체력: 분당 기본 소모, 전력 질주 1초당 추가 소모, 지침 계수 구간
   look: { d2: 0.25, d3: 0.68, w2: 0.8, w3: 0.9, tired: 0.35 },   // 7단계 몇 수 앞: 판단력·시야·침착성 지수가 d2 넘으면 2수, d3 넘으면 3수. 지치면 한 수 덜 봄
   longB: { tight: 18, open: 24, penTight: 2.2, penMid: 0.6 },   // 장거리 전진 패스: 상대 라인 뒤 공간(칸) 기준
   pm: { lazy: .55, onetwo: [.30, .15], overlap: [.25, .15], underlap: [.22, .10], support: .15, home: .10, homeWOR: .15, durMin: 1.5, durMax: 3.0, defHalf: .5, free: .02, tau: .25 },   // 4장 패스 앤 무브
@@ -1185,7 +1185,7 @@ function energy(pre, i) { const e = enRec(pre, i); if (!e) return 100; const p =
 function A2k(p, k) { return PA(p, k); }
 function gdOf(pre) { try { const M = G0().mm; if (!M || !MV) return 0; const ok = e => e.shown && e.min <= MV.min; const g = M.evMine.filter(ok).length - M.evOpp.filter(ok).length; return pre === 'm' ? g : -g; } catch (e) { return 0; } }   // 화면 기준 점수 차(그 팀 입장)
 function sitN(k, key, gap) { const L = MV.sitL || (MV.sitL = {}), kk = key || k; if (gap != null && (L[kk] || -99) > MV.t - gap) return; L[kk] = MV.t; cntRaw('sit_' + k); }   // 전술 상황 횟수(검증용)
-function efOf(pre, i) { const v = MV.efv && MV.efv[pre] && MV.efv[pre][i]; return v == null ? 1 : v; }   // 지친 정도 반영 계수(0~1): 체력 92 이상 1, 50 이하 0
+function efOf(pre, i) { const v = MV.efv && MV.efv[pre] && MV.efv[pre][i]; return v == null ? 1 : v; }   // 지친 정도 반영 계수(0~1): 체력 92 이상 1, 45 이하 0
 function nA(p, k) { return clampN((PA(p, k) - 50) / 30, -1, 1); }                            // 능력치 정규화(-1~1)
 function prOf(dist) { for (const [dd, v] of PX_CFG.press) if (dist < dd) return v; return 0; }
 function zoneV(u, y) { const C = PX_CFG.V, fu = c01(u, 0, 99.99) / 10 - .5, i0 = Math.max(0, Math.min(9, Math.floor(fu))), i1 = Math.min(9, i0 + 1), tu = clampN(fu - i0, 0, 1), dy = Math.abs(y - 32);
@@ -2802,8 +2802,8 @@ function mgrPanelHTML(M) {
   const t = M.mine.tactic, left = 5 - (M.mgrSubs || 0), nxt = segNext(MV.min);
   const ins = Object.keys(INSTR_L).map(k => `<div class="inrow"><span class="dim">${INSTR_L[k][0]}</span><div class="seg">${INSTR_L[k][1].map((n, v) => `<button class="${(t[k] == null ? 1 : t[k]) === v ? 'on' : ''}" data-act="mpinstr" data-k="${k}" data-id="${v}">${n}</button>`).join('')}</div></div>`).join('');
   const yc = new Set(), rc = new Set(); (M.evx || []).forEach(x => { if (x.shown && x.p) { if (x.t === 'yc') yc.add(x.p.id); if (x.t === 'rc') rc.add(x.p.id); } });
-  const yel = p => yc.has(p.id) ? ' 🟨' : '', enC = (v) => v < 45 ? 'e4' : v < 60 ? 'e3' : v < 75 ? 'e2' : 'e1';   // 선수별 체력(시안 A): 숫자·막대, 체력 낮은 순, 60 아래 교체 권장
-  const st = MV.mst.map((p, i) => ({ p, i, e: Math.round(energy('m', i)) })).filter(o => !rc.has(o.p.id) && !MV.red['m' + o.i]).sort((a, b) => a.e - b.e).map(({ p, e }) => `<div class="sqr mini ${S.mpout === p.id ? 'on' : ''}" data-act="mpout" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow enw"><div class="enr"><span class="enn">${esc(p.name)}${yel(p)}</span>${e < 60 ? '<i class="enx">교체 권장</i>' : ''}</div><div class="enb"><i class="${enC(e)}" style="width:${e}%"></i></div></div><b class="env ${enC(e)}">${e}</b><span class="dim eno">${p.ovr}</span></div>`).join('');
+  const yel = p => yc.has(p.id) ? ' 🟨' : '', enC = (v) => v < 50 ? 'e4' : v < PX_CFG.en.warn ? 'e3' : v < 75 ? 'e2' : 'e1';   // 선수별 체력(시안 A): 숫자·막대, 체력 낮은 순, 65 아래 교체 권장
+  const st = MV.mst.map((p, i) => ({ p, i, e: Math.round(energy('m', i)) })).filter(o => !rc.has(o.p.id) && !MV.red['m' + o.i]).sort((a, b) => a.e - b.e).map(({ p, e }) => `<div class="sqr mini ${S.mpout === p.id ? 'on' : ''}" data-act="mpout" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow enw"><div class="enr"><span class="enn">${esc(p.name)}${yel(p)}</span>${e < PX_CFG.en.warn ? '<i class="enx">교체 권장</i>' : ''}</div><div class="enb"><i class="${enC(e)}" style="width:${e}%"></i></div></div><b class="env ${enC(e)}">${e}</b><span class="dim eno">${p.ovr}</span></div>`).join('');
   const bn = (M.benchMine || []).slice().sort((a, b) => b.ovr - a.ovr).map(p => `<div class="sqr mini" data-act="mpin" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow">${esc(p.name)}</div><b>${p.ovr}</b></div>`).join('');
   return `<div class="card gl"><b>전술·교체</b><div class="dim">경기 일시정지 중 · 교체 ${left}회 남음 · 전술·교체는 15분 구간마다 결과에 반영됩니다${nxt ? ` (다음 반영 ${nxt}분)` : ' · 남은 구간이 없어 효과가 없습니다'}</div></div><div class="sec">팀 지시</div><div class="card">${ins}</div>
   <div class="sec">교체 <span class="dim">나갈 선수 → 들어올 선수 순서로 탭</span></div><div class="card"><div class="row"><span class="dim">그라운드 · 체력 낮은 순</span><span class="dim">숫자 = 남은 체력</span></div>${st}</div><div class="card"><div class="dim">벤치</div>${bn || '<div class="dim">벤치 선수가 없습니다.</div>'}</div>`;
