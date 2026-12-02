@@ -837,7 +837,7 @@ function pitchHTML(M) {
 }
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // ---- 연속 이동 엔진: 포메이션 기준점 + 공 영향 + 역할 + 스티어링(속도/가속), 매 프레임 갱신 ----
-const ROLE_U = { GK: [2, 14], CB: [10, 60], FB: [10, 82], DM: [18, 70], CM: [20, 84], AM: [28, 90], W: [25, 96], ST: [38, 97] };
+const ROLE_U = { GK: [2, 18], CB: [10, 60], FB: [10, 82], DM: [18, 70], CM: [20, 84], AM: [28, 90], W: [25, 96], ST: [38, 97] };
 const SUBX = { ST: 9, W: 5, AM: 4, CM: 0, DM: -5, FB: -2, CB: -6, GK: 0 };
 const FTS = { ST: [89, 7], W: [85, 0], AM: [77, 11], CM: [63, 0], FB: [70, 0], DM: [54, 0], CB: [44, 10] };   // 공격 3분의 1 지역에서의 팀 구조(자기 편 기준 좌표)
 const PA = (p, k) => (p && p.a && p.a[k]) || 50;
@@ -908,10 +908,11 @@ function defShape(M, pre) {
   return out; }
 // 9단계 역습을 끊는 전술적 반칙: 엔진이 정한 경고(곧 나올 것·미뤄진 것)를 받을 선수가, 상대 역습 중 공 가진 선수 가까이 있으면 그 자리에서 끊는 장면으로(카드 수·시각은 엔진 그대로)
 function tacFoul(M) { const h = MV.holder; if (!h || h.i === 0 || !M.evx || MV.pg || MV.sp || MV.pen || MV.so || MV.lead || MV.momentOpen || MV.rp || MV.cele || MV.over || MV.skipping || MV.fast || MV.hlFast || MV.intro || !canStage()) return;
-  if (MV.tOverS !== h.s || MV.t - (MV.tOver || -99) > 6) return; const d = h.s === 'm' ? dM_(M) : -dM_(M), hq = MV.pos[h.s][h.i]; if (!hq) return; const hu = uOf(hq.x, d); if (hu < 32 || hu > 76) return;
-  const ds = h.s === 'm' ? 'o' : 'm', T = TK(h.s); if (T.trans < 1 && hu < 45) return;
-  for (const x of M.evx) { if (x.t !== 'yc' || x.shown || x.dead || cardWait(M, x) || (x.ms ? 'm' : 'o') !== ds || x.min > MV.min + 3) continue; const ix = sideOf(ds).indexOf(x.p); if (ix <= 0 || MV.red[ds + ix]) continue; const q = MV.pos[ds][ix]; if (!q || Math.hypot(q.x - hq.x, q.y - hq.y) > 7) continue;
-    let back = 0; MV.pos[ds].forEach((c, j) => { if (j && c && !MV.red[ds + j] && uOf(c.x, d) > hu + 2) back++; }); if (back > 4) continue;   // 뒤에 수비가 충분하면 굳이 끊지 않음
+  if (MV.tOverS !== h.s || MV.t - (MV.tOver || -99) > 10) return; const d = h.s === 'm' ? dM_(M) : -dM_(M), hq = MV.pos[h.s][h.i]; if (!hq) return; const hu = uOf(hq.x, d); if (hu < 28 || hu > 80) return;
+  const ds = h.s === 'm' ? 'o' : 'm';
+  for (const x of M.evx) { if (x.t !== 'yc' || x.shown || x.dead || cardWait(M, x) || (x.ms ? 'm' : 'o') !== ds || x.min > MV.min + 15) continue; const ix = sideOf(ds).indexOf(x.p); if (ix <= 0 || MV.red[ds + ix]) continue; const q = MV.pos[ds][ix]; if (!q) continue; const dq = Math.hypot(q.x - hq.x, q.y - hq.y);
+    if (dq > 11) { if (dq < 30 && MV.tgt && MV.tgt[ds] && MV.tgt[ds][ix]) MV.tgt[ds][ix] = { x: hq.x - d * 1.2, y: hq.y, sprint: true }; continue; }   // 경고 예정 선수가 역습하는 상대에게 달려듦(따라잡으면 끊음)
+    let back = 0; MV.pos[ds].forEach((c, j) => { if (j && c && !MV.red[ds + j] && uOf(c.x, d) > hu + 2) back++; }); if (back > 5) continue;   // 뒤에 수비가 충분하면 굳이 끊지 않음
     x.shown = true; x.why2 = '역습 저지'; const r = engineFoul(M, x, 'y', false); if (!r) { x.shown = false; continue; } cardFx(M, x); MV.log.unshift(cardLine(M, x, MV.min)); lbl('역습을 끊는 전술적 반칙'); sitN('역습 끊는 전술적 반칙'); return; } }
 // ===== 3단계 공격 구조(공 가진 팀): 3-2 빌드업, 다섯 개 세로 길(같은 길에 둘이 겹치지 않게) =====
 function shapeAtk(M, pre) { const h = MV.holder; if (!h || h.s !== pre || MV.pg || MV.sp || MV.kick > 0 || MV.lead || MV.pen) return;
@@ -961,6 +962,7 @@ function retarget(M) {
       if (!kick) {
         const lineK = gk ? 0.1 : 0.2 + (70 - A('POS')) / 260 + (sub === 'CB' ? -0.06 : sub === 'ST' ? 0.05 : 0);
         u += (ball - 50) * (0.18 + lineK); y += (b.y - y) * (gk ? 0.3 : 0.18);
+        if (gk) u = Math.min(Math.max(u, u + sweepK(pre) * clampN((ball - 30) / 35, 0, 1) * 15), 18);   // 스위퍼 골키퍼: 공이 멀고 라인이 높으면 박스 끝 근처까지 올라와 수비 뒤 공간을 지킴
         if (!gk) { const dw = DEPTHW[sub] || 0.5; u += atk ? Mn * ({ CB: 3, FB: 8, DM: 4, CM: 7, AM: 5, W: 4, ST: 3 }[sub] || 4) + Lh * 2 * (sub === 'CB' || sub === 'FB' ? 1 : 0.3) : Lh * 7 * dw + Mn * 2.2 * dw; /* 멘탈리티: 공격적이면 풀백·미드가 크게 올라감 */ y = 32 + (y - 32) * (1 + Wd * (atk ? 0.14 : 0.07)); }   // 라인 높이·멘탈리티·폭
         if (!gk) {
           const r = runOf(pre + i, p, d, atk, sub); u += r.dx * d; y += r.dy;
@@ -1092,13 +1094,13 @@ const LOFT = { '로빙 스루패스': 2.6, '수비 뒷공간 롱볼': 3.4, '반�
 function sweepK(os) { const g = sideOf(os)[0]; if (!g) return 0; return clampN(0.35 + (TK(os).line - 1) * 0.25 + ((PA(g, 'REF') + PA(g, 'AER') + PA(g, 'KIC')) / 3 - 60) / 40, 0, 1); }   // 골키퍼가 수비 뒤 공간을 쓸어 주는 정도
 function gkSweep(M, A2, d) {                                                                    // 땅볼 스루패스: 받을 선수보다 골키퍼가 먼저 닿으면 박스 밖까지 나와 걷어냄
   if (A2.px == null || MV.pg || MV.pen || MV.so || MV.sp || MV.lead || MV.momentOpen || MV.talk) return; const os = A2.from === 'm' ? 'o' : 'm', g = MV.pos[os][0], gp = sideOf(os)[0], rq = MV.pos[A2.to.s][A2.to.i], rp = sideOf(A2.to.s)[A2.to.i]; if (!g || !gp || !rq || !rp || MV.red[os + '0']) return;
-  const lu = uOf(A2.px, d); if (lu < 74 || Math.abs(A2.py - 32) > 24) return; const sk = sweepK(os), inBox = lu > 83 && Math.abs(A2.py - 32) < 20; if (!inBox && sk < 0.35) return;
+  const lu = uOf(A2.px, d); if (lu < 70 || Math.abs(A2.py - 32) > 26) return; { const us = MV.pos[os].map((q, j) => j && q && !MV.red[os + j] ? uOf(q.x, d) : null).filter(v => v != null).sort((a, b) => b - a); if (us.length && lu < us[0] - 1) return; } /* 수비 라인 뒤로 떨어지는 공만 */ const sk = sweepK(os), inBox = lu > 83 && Math.abs(A2.py - 32) < 20; if (!inBox && sk < 0.25) return;
   const tR = Math.hypot(A2.px - rq.x, A2.py - rq.y) / (8 + PA(rp, 'PAC') / 9), tG = Math.hypot(A2.px - g.x, A2.py - g.y) / (8 + 4 * sk + ((PA(gp, 'REF') || 60) - 50) / 20);
-  if (tG > tR - 0.15 || rnd2() > 0.5 + sk * 0.4) return; A2.to = { s: os, i: 0 }; A2.lane = 1; A2.aer = inBox ? '골키퍼가 먼저 나와 잡아냄' : '골키퍼가 박스 밖까지 나와 걷어냄'; if (!inBox) sitN('골키퍼 스위퍼', 'sw' + os, 4); cntRaw('aerGK'); }
+  if (tG > tR + (inBox ? 0.1 + 0.5 * sk : 0.25 + 0.8 * sk) || rnd2() > 0.65 + sk * 0.3) return; /* 골키퍼가 조금 늦어도 미리 읽고 뛰어나옴(스위퍼 성향일수록) */ A2.to = { s: os, i: 0 }; A2.lane = 1; A2.aer = inBox ? '골키퍼가 먼저 나와 잡아냄' : '골키퍼가 박스 밖까지 나와 걷어냄'; if (!inBox) sitN('골키퍼 스위퍼', 'sw' + os, 4); cntRaw('aerGK'); }
 function aerialDuel(M, A2, d) {                                                               // 띄운 패스: 떨어지는 지점에 상대가 먼저 닿으면 헤딩 걷어내기·골키퍼 처리(머리 위 패스가 늘 연결되지 않게)
   if (A2.px == null || MV.pg || MV.pen || MV.so || MV.sp || MV.lead || MV.momentOpen || MV.talk) return; const os = A2.from === 'm' ? 'o' : 'm', rq = MV.pos[A2.to.s][A2.to.i], rp = sideOf(A2.to.s)[A2.to.i]; if (!rq || !rp) return;
   const spd = (p) => 8 + PA(p, 'PAC') / 9, tR = Math.hypot(A2.px - rq.x, A2.py - rq.y) / spd(rp);
-  const lu = uOf(A2.px, d), inBox = lu > 83 && Math.abs(A2.py - 32) < 20, swp = !inBox && lu > 76 && Math.abs(A2.py - 32) < 24 && sweepK(os) > 0.4; let best = null;   // 스위퍼 골키퍼: 라인이 높거나 판단 좋은 골키퍼는 박스 밖까지 나옴
+  const lu = uOf(A2.px, d), inBox = lu > 83 && Math.abs(A2.py - 32) < 20, swp = !inBox && lu > 72 && Math.abs(A2.py - 32) < 26 && sweepK(os) > 0.3; let best = null;   // 스위퍼 골키퍼: 라인이 높거나 판단 좋은 골키퍼는 박스 밖까지 나옴
   MV.pos[os].forEach((q, j) => { if (!q || MV.red[os + j]) return; if (j === 0 && !inBox && !swp) return; const p = sideOf(os)[j], tj = Math.hypot(A2.px - q.x, A2.py - q.y) / spd(p) * (j === 0 ? 0.8 : 1); if (!best || tj < best.t) best = { j, t: tj, p }; });
   if (!best) return; const gap = tR - best.t, aer = (p) => (PA(p, 'HEA') + PA(p, 'JUM') + PA(p, 'STR')) / 3;
   let pW = gap > 0.35 ? 0.85 : gap > -0.15 ? clampN(0.5 + (aer(best.p) - aer(rp)) / 120 + gap * 0.5, 0.2, 0.8) : 0.08; if (best.j === 0) pW = Math.min(0.92, pW + 0.1);
@@ -1331,7 +1333,7 @@ function decide(M) {
       { const R = MV.offRun, rq = R && R.s === s && R.i !== h.i && MV.pos[s][R.i]; if (rq && !MV.red[s + R.i] && uOf(rq.x, d) > ln + 0.4 && canStage() && (M.evx || []).some(x => x.t === 'of' && x.defer && !x.shown && (x.ms ? 'm' : 'o') === s)) { offScreen(M, s, R.i); return; } } }   // 엔진 오프사이드: 일찍 뛰어 든 선수에게 패스 → 깃발
     passTo(s, t.i, sp); if (lead) MV.act.lead = d * lead; if (tag) { MV.act.tag = tag; lbl(tag); if (/스루패스/.test(tag) && pstatOn()) { const c = MV.cnt || (MV.cnt = {}); c.thr = (c.thr || 0) + 1; MV.act.thrC = 1; } } if (tag === '크로스' || tag === '얼리 크로스' || tag === '롱패스' || tag === '걷어내기' || tag === '대지를 가르는 롱패스' || tag === '사이드 체인지' || tag === '헤딩 걷어내기') MV.act.hi = true; if (LOFT[tag]) { MV.act.hi = true; MV.act.h0 = LOFT[tag]; } if (tag) { const z0 = u < 33 ? '자기' : u < 66 ? '중앙' : '상대'; cntRaw('pk_' + tag); cntRaw('pz_' + tag + '|' + z0 + '|' + R); }
     if (MV.act && MV.act.k === 'pass' && MV.act.px == null) { const q0 = MV.pos[MV.act.to.s][MV.act.to.i]; if (q0) { passAim(MV.act, q0); MV.rt = 0; } }
-    if (MV.act && MV.act.k === 'pass' && MV.act.from === MV.act.to.s && (LOFT[tag] || tag === '롱패스')) aerialDuel(M, MV.act, d); else if (MV.act && MV.act.k === 'pass' && MV.act.from === MV.act.to.s && /스루패스/.test(tag || '')) gkSweep(M, MV.act, d); };   // 찬 순간 도착 지점 확정 → 받는 선수 즉시 그 지점으로
+    if (MV.act && MV.act.k === 'pass' && MV.act.from === MV.act.to.s && (LOFT[tag] || tag === '롱패스')) aerialDuel(M, MV.act, d); else if (MV.act && MV.act.k === 'pass' && MV.act.from === MV.act.to.s && MV.act.px != null && uOf(MV.act.px, d) > u + 8) gkSweep(M, MV.act, d); };   // 수비 뒤로 넘어가는 앞쪽 패스는 골키퍼가 먼저 나올 수 있음   // 찬 순간 도착 지점 확정 → 받는 선수 즉시 그 지점으로
   if (ni >= 0 && nd < 2.4 && rnd2() < 0.22 && !(MV.duelT && MV.t - MV.duelT < 2)) {        // 몸싸움: 바짝 붙었을 때 힘 대결
     MV.duelT = MV.t; MV.duel = { a: { s, i: h.i }, b: { s: os, i: ni }, t: MV.t };
     if (PA(foe, 'STR') + rnd2() * 30 > PA(who, 'STR') + PA(who, 'BAL') * 0.2 + rnd2() * 30) { lbl(pick3(['어깨로 밀어 중심을 무너뜨렸다!', '몸싸움으로 밀어내고 공을 빼앗았다', '어깨 싸움에서 이겨 공을 따냈다'])); MV.frz = MV.frz || {}; MV.frz[s + h.i] = MV.t + 0.9; MV.duel.win = 'b'; passTo(os, ni, 30); return; }
@@ -2800,11 +2802,11 @@ function mgrPanelHTML(M) {
   const t = M.mine.tactic, left = 5 - (M.mgrSubs || 0), nxt = segNext(MV.min);
   const ins = Object.keys(INSTR_L).map(k => `<div class="inrow"><span class="dim">${INSTR_L[k][0]}</span><div class="seg">${INSTR_L[k][1].map((n, v) => `<button class="${(t[k] == null ? 1 : t[k]) === v ? 'on' : ''}" data-act="mpinstr" data-k="${k}" data-id="${v}">${n}</button>`).join('')}</div></div>`).join('');
   const yc = new Set(), rc = new Set(); (M.evx || []).forEach(x => { if (x.shown && x.p) { if (x.t === 'yc') yc.add(x.p.id); if (x.t === 'rc') rc.add(x.p.id); } });
-  const tir = p => MV.min >= 55 && PA(p, 'STA') < 58 ? ' <span class="dim">⚡피로</span>' : '', yel = p => yc.has(p.id) ? ' 🟨' : '';
-  const st = MV.mst.filter(p => !rc.has(p.id)).map(p => `<div class="sqr mini ${S.mpout === p.id ? 'on' : ''}" data-act="mpout" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow">${esc(p.name)}${yel(p)}${tir(p)}</div><b>${p.ovr}</b></div>`).join('');
+  const yel = p => yc.has(p.id) ? ' 🟨' : '', enC = (v) => v < 45 ? 'e4' : v < 60 ? 'e3' : v < 75 ? 'e2' : 'e1';   // 선수별 체력(시안 A): 숫자·막대, 체력 낮은 순, 60 아래 교체 권장
+  const st = MV.mst.map((p, i) => ({ p, i, e: Math.round(energy('m', i)) })).filter(o => !rc.has(o.p.id) && !MV.red['m' + o.i]).sort((a, b) => a.e - b.e).map(({ p, e }) => `<div class="sqr mini ${S.mpout === p.id ? 'on' : ''}" data-act="mpout" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow enw"><div class="enr"><span class="enn">${esc(p.name)}${yel(p)}</span>${e < 60 ? '<i class="enx">교체 권장</i>' : ''}</div><div class="enb"><i class="${enC(e)}" style="width:${e}%"></i></div></div><b class="env ${enC(e)}">${e}</b><span class="dim eno">${p.ovr}</span></div>`).join('');
   const bn = (M.benchMine || []).slice().sort((a, b) => b.ovr - a.ovr).map(p => `<div class="sqr mini" data-act="mpin" data-id="${p.id}"><span class="tag pos">${p.sub}</span><div class="grow">${esc(p.name)}</div><b>${p.ovr}</b></div>`).join('');
   return `<div class="card gl"><b>전술·교체</b><div class="dim">경기 일시정지 중 · 교체 ${left}회 남음 · 전술·교체는 15분 구간마다 결과에 반영됩니다${nxt ? ` (다음 반영 ${nxt}분)` : ' · 남은 구간이 없어 효과가 없습니다'}</div></div><div class="sec">팀 지시</div><div class="card">${ins}</div>
-  <div class="sec">교체 <span class="dim">나갈 선수 → 들어올 선수 순서로 탭</span></div><div class="card"><div class="dim">그라운드</div>${st}</div><div class="card"><div class="dim">벤치</div>${bn || '<div class="dim">벤치 선수가 없습니다.</div>'}</div>`;
+  <div class="sec">교체 <span class="dim">나갈 선수 → 들어올 선수 순서로 탭</span></div><div class="card"><div class="row"><span class="dim">그라운드 · 체력 낮은 순</span><span class="dim">숫자 = 남은 체력</span></div>${st}</div><div class="card"><div class="dim">벤치</div>${bn || '<div class="dim">벤치 선수가 없습니다.</div>'}</div>`;
 }
 function mgrPanelOpen() {
   if (!MV || MV.over || !G0().mm || MV.mgrPanel) return;
