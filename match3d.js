@@ -8,6 +8,7 @@ const V3D = (() => {
   let R = null, raf = 0;
   let MV = null;                                                           // 그릴 화면 상태: 예전 경기 화면의 MV 또는 피치 엔진 관전(NEV)이 만든 같은 모양의 상태(mvNow)
   const mvGet = () => { try { return typeof mvNow === 'function' ? mvNow() : null; } catch (e) { return null; } };
+  const gdt = (dt) => (MV && MV.nev && MV.tsl > 1 ? Math.min(0.5, dt * MV.tsl) : dt);   // 피치 엔진 관전: 경기 배속만큼 동작·몸 돌리기·카메라도 빠르게(실제 시간으로 그리면 10배속에서 선수 38%가 엉뚱한 쪽을 봄)
   const pwSel = () => (MV && MV.nev ? '#nvp .pwrap' : '#pitchbox .pwrap');
   const L = 52.5, W = 34, GW = 3.66, GH = 2.44, BR = 0.22;                 // 실제 경기장 크기(105×68m). 게임 좌표 100×64 → 이 크기로 변환 (선수는 상대적으로 작아짐)
   const K = L / 35;                                                        // 시안(70×45)에서 커진 비율 — 경기장 주변 구조물 배치에 사용
@@ -636,7 +637,7 @@ const V3D = (() => {
     if (!R.cv.isConnected) { const pw = document.querySelector(pwSel()); if (pw) attach(pw); else return; }
     const dt = R.last ? Math.min(0.1, (ts - R.last) / 1000) : 0.016; R.last = ts;
     perf(dt); if (!R) return;
-    try { resize(); update(dt); R.rd.render(R.sc, R.cam); } catch (e) { try { console.error(e); } catch (x) {} emergency('3D 화면 오류로 이번 경기는 간단한 화면으로 보여줍니다'); }
+    try { resize(); update(gdt(dt)); R.rd.render(R.sc, R.cam); } catch (e) { try { console.error(e); } catch (x) {} emergency('3D 화면 오류로 이번 경기는 간단한 화면으로 보여줍니다'); }
   }
 
   // ---------- 3D 로딩 화면: 블록 캐릭터 다섯 명이 공을 주고받는 장면 ----------
@@ -704,5 +705,5 @@ const V3D = (() => {
   }
   function setCam(v) { if (!CAMS.some(c => c[0] === v)) return; try { localStorage.setItem('bfm_cam3d', v); } catch (e) {} if (R) { R.cm = v; R.hudK = ''; } }
   function camNow() { return (R && R.cm) || camMode(); }
-  return { _r: () => R, sync, stop, active: () => !!R, glOK, splash, CAMS, setCam, camNow, portrait, BALLS, ballSkin, setBall };
+  return { _r: () => R, _tick: (dt) => { MV = mvGet(); if (R && MV) { update(gdt(dt)); R.rd.render(R.sc, R.cam); } }, sync, stop, active: () => !!R, glOK, splash, CAMS, setCam, camNow, portrait, BALLS, ballSkin, setBall };
 })();

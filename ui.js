@@ -2319,7 +2319,7 @@ function nevMV() {                                                   // 피치 �
   N.pc = N.pc || new Map(); const pOf = (q) => { let o = N.pc.get(q.p); if (!o) { let src = null; try { src = q.p.me ? Core.me() : G0().players[q.p.id]; } catch (e) {} o = Object.assign({}, q.p, { sub: q.gk ? 'GK' : q.sub, look: src && src.look, mix: src && src.mix }); N.pc.set(q.p, o); } return o; };   /* 꾸민 외모·혼혈 피부색은 원래 선수 정보에서 */
   m.teams.forEach(t => { const k = pre(t.ti), arr = V.pos[k], st = k === 'm' ? V.mst : V.ost; st.length = t.ps.length;
     t.ps.forEach((q, i) => { st[i] = pOf(q); const c = arr[i] || (arr[i] = {}); c.x = gx(q.x); c.y = gy(q.y); c.vx = (q.vx || 0) * sx * f; c.vy = (q.vy || 0) * sy * f; if (q.red) V.red[k + i] = true; else delete V.red[k + i]; }); });
-  V.ball.x = gx(b.x); V.ball.y = gy(b.y); V.bz = b.z || 0; V.t = m.t; V.min = Math.min(m.minute(), 120); V.etOn = m.half > 2; V.over = m.over; V.sc = m.score.slice(); V.tsc = N.auto ? 50 : Math.max(1, N.spd / 4);
+  V.ball.x = gx(b.x); V.ball.y = gy(b.y); V.bz = b.z || 0; V.t = m.t; V.min = Math.min(m.minute(), 120); V.etOn = m.half > 2; V.over = m.over; V.sc = m.score.slice(); V.tsc = N.auto ? 50 : Math.max(1, N.spd / 4); V.tsl = N.auto ? 1 : N.spd;
   V.poss = own ? pre(own.ti) : (b.lastTeam != null ? pre(b.lastTeam) : V.poss); V.gkHold = !!(own && own.gk && (own.hands || 0) > m.t);
   // 차는 순간: 새 패스·슛 → act(차는 동작·키퍼 다이빙), 차는 선수를 그 프레임의 holder로
   let kick = null; const P = b.pass, Sh = b.shot;
