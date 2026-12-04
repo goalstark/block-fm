@@ -577,3 +577,8 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 .nvopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}.nvopts .opt.on,.nvsub .opt.on{border-color:#FFD23F}
 .nvsub{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nvsub>div{display:flex;flex-direction:column;gap:4px;min-width:0}.nvsub .opt{min-height:40px}
 .nevw.nar .nvb{flex-direction:column}.nevw.nar .nvs{width:auto;height:32%}
+/* 피치 엔진 관전 3D: 예전 3D 경기 화면(V3D)을 관전 칸에 붙임. 점수판·설정 버튼은 관전 화면 머리글과 겹쳐 숨김 */
+#match .nvp .pwrap.nvpw{position:absolute;inset:0;width:auto;height:auto;max-width:none;aspect-ratio:auto;margin:0;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#0d140f}
+.nvp .pwrap.v3d #nvc{display:none}
+.nvp .v3hud .v3sb,.nvp .v3hud .v3gear,.nvp .v3hud .v3full{display:none}
+.nvp .nvfl{z-index:4}

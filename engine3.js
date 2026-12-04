@@ -53,7 +53,8 @@
   const MENT_K = { DEC: 1, COM: 1, VIS: 1, POS: 1, MAR: 1, OTB: 1 };
   // 12/04 그록 요구 8·9: 튜닝용 파라미터 표(경기 중 피로·교체·감독이 판단에 주는 영향)
   const TUNE = {
-    shotPos: { W: 1.3, AM: 1.3, CM: 1.25, DM: 1.1 }, shotGateCM: 60,   // 포지션별 슈팅 의지(12/04: 골의 66%가 스트라이커 → 실제 축구처럼 측면·중앙 미드필더도 슈팅), 미드필더 중거리 시작 위치(상대 골문 쪽 60m부터)
+    shotPos: { W: 1.5, AM: 1.3, CM: 1.25, DM: 1.1 }, shotGateCM: 60,   // 포지션별 슈팅 의지(12/04: 골의 66%가 스트라이커 → 실제 축구처럼 측면·중앙 미드필더도 슈팅), 미드필더 중거리 시작 위치(상대 골문 쪽 60m부터)
+    runIn: { W: 0.42, AM: 0.3, CM: 0.3 }, lateRun: 0.03, cutIn: 1.7,   // 12/05 골 분산: 침투 방향 안쪽 비율(측면 공격수는 대각선으로 파고듦), 크로스 상황 미드필더 늦은 박스 침투 빈도, 측면 공격수 안쪽 드리블(컷인) 가중
     rtPos: { GK: 0, CB: 0.25, FB: 0.5, DM: 0.3, CM: 0.15, AM: 0.3, W: 0.45, ST: 0.15 },   // 평점 포지션 보정(측정 평균 → 약 6.8)
     fatT: 0.85, fatR: 0.35,   // 경기 중 체력(en)이 0.85 아래로 내려가면 피로도 0→1(0.5에서 최대)
     techFat: 5, mentFat: 9,   // 피로도 최대일 때 기술 능력치 −5, 정신(판단·침착·시야·위치·마크·침투) −9
@@ -183,7 +184,7 @@
       const leftSide = tm.dir > 0 ? q.y < W / 2 : q.y > W / 2, footIn = leftSide ? q.foot === 'R' : q.foot === 'L';   // 안쪽 발이면 먼 포스트로 감아 찰 각이 나옴
       // 슈팅: 기본(낮게 깔아)·1대1(강하게·칩슛·골키퍼 제치기)·감아차기
       const sp = TUNE.shotPos[q.sub] || 1, mid = q.sub === 'CM' || q.sub === 'AM' || q.sub === 'DM';
-      if (gd < (mid ? 33 : 31) && u > (mid ? TUNE.shotGateCM : 64)) { let xg = xgAt(tm, q.x, q.y); let blk = 0; o.ps.forEach(oo => { if (oo.red || oo.gk) return; const t = ((oo.x - q.x) * (g.x - q.x) + (oo.y - q.y) * (g.y - q.y)) / (gd * gd); if (t > 0 && t < 1) { const px = q.x + (g.x - q.x) * t, py = q.y + (g.y - q.y) * t; if (hyp(oo.x - px, oo.y - py) < 1.4) blk++; } });
+      if (gd < (mid || q.sub === 'W' ? 33 : 31) && u > (mid ? TUNE.shotGateCM : 64)) { let xg = xgAt(tm, q.x, q.y); let blk = 0; o.ps.forEach(oo => { if (oo.red || oo.gk) return; const t = ((oo.x - q.x) * (g.x - q.x) + (oo.y - q.y) * (g.y - q.y)) / (gd * gd); if (t > 0 && t < 1) { const px = q.x + (g.x - q.x) * t, py = q.y + (g.y - q.y) * t; if (hyp(oo.x - px, oo.y - py) < 1.4) blk++; } });
         const xg0 = xg; xg *= Math.pow(0.38, blk) * (1 - press * 0.3) * (0.85 + A(q.p, 'FIN') / 330);
         const lr = gd > 22 ? (mentOf(tm) === 2 ? 1.35 : 1.05) * (has('long') ? 1.25 : 1) * (stuck ? 1.3 : 1) : (has('fin') ? 1.08 : 1);
         const mt = mentOf(tm), bar = 0.008 * (mt === 2 ? 0.5 : mt === 0 ? 2 : 1); opts2.push({ k: 'shot', v: (xg < 0.06 ? xg * 0.8 : xg) * (1.05 + press * 0.35) * lr * sp - bar, xg, d: gd });
@@ -238,7 +239,8 @@
       { const base = Math.atan2(W / 2 - q.y, 40) * (u > 80 ? 1 : 0.4);
         for (const off of [0, 0.7, -0.7]) { const ang = base + off, dx = tm.dir * Math.cos(ang) * 6, dy = Math.sin(ang) * 6, tx = clamp(q.x + dx, 1, L - 1), ty = clamp(q.y + dy, 1, W - 1);
           let duel = 0.97; o.ps.forEach(oo => { if (oo.red || oo.gk) return; const t = clamp(((oo.x - q.x) * dx + (oo.y - q.y) * dy) / 36, 0, 1), px = q.x + dx * t, py = q.y + dy * t; if (hyp(oo.x - px, oo.y - py) < 4.2) duel = Math.min(duel, beatP(q, oo, true) * 0.95 + 0.02); });
-          opts2.push({ k: 'dribble', tx, ty, p: duel, mul: (has('drib') ? 1.15 : 1) * (stuck ? 1.2 : 1) * (duel > 0.9 && ['CM', 'AM', 'DM', 'FB', 'CB'].includes(q.sub) ? 1.1 : 1), v: duel * threat(tm, tx, ty) - (1 - duel) * lossAt(q, q.x, q.y) - (off ? 0.002 : 0) }); } }
+          const cut = q.sub === 'W' && off && u > 58 && Math.abs(q.y - W / 2) > 9 && Math.sign(dy) === Math.sign(W / 2 - q.y) ? TUNE.cutIn * (footIn ? 1.15 : 1) * (rf.inside ? 1.15 : rf.wide ? 0.8 : 1) : 1;   /* 측면 공격수 컷인: 안쪽으로 파고들어 슈팅 각을 만듦 */
+          opts2.push({ k: 'dribble', tx, ty, p: duel, mul: cut * (has('drib') ? 1.15 : 1) * (stuck ? 1.2 : 1) * (duel > 0.9 && ['CM', 'AM', 'DM', 'FB', 'CB'].includes(q.sub) ? 1.1 : 1), v: duel * threat(tm, tx, ty) - (1 - duel) * lossAt(q, q.x, q.y) - (off ? 0.002 : 0) }); } }
       // 지키기(타깃맨은 몸으로 버팀)
       { const risk = press * 0.45 * (tgtMan ? clamp(1.25 - A(q.p, 'STR') / 100, 0.35, 1) : 1) + 0.03; opts2.push({ k: 'hold', v: (1 - risk) * here * 0.96 - risk * lossAt(q, q.x, q.y) - Math.max(0, (q.held || 0) - 1.2) * 0.01 + (press < 0.15 ? 0.003 : 0) }); }
       // 걷어내기: 우리 진영 깊은 곳에서 압박 받으면 멀리·측면으로(안전 우선)
@@ -720,7 +722,8 @@
             // 침투: 앞을 보는 동료가 공을 가졌고 압박이 없을 때, 오프 더 볼이 좋은 공격수가 뒷공간으로
             const offL2 = Math.max(u2nd(tm, q.ti) || 50, U(tm, b.x)), [, ndo] = nearestOpp(own);
             if (['ST', 'W', 'AM', 'CM', 'FB'].includes(q.sub) && ou > 40 && !q.run && m.t > (q.runCool || 0) && onside(q, q.x) && u > offL2 - 9 && ndo > 2.5 && R() < q.thK * (0.004 + A(q.p, 'OTB') / 6000) * (q.sub === 'ST' || q.sub === 'W' ? 2 : 0.6) * ((q.rfx && q.rfx.run) || 1) * (m.t - (own.gotT || 0) < 4 && (tm.tac.trans === 2) ? 1.8 : 1) * (freshOf(q) ? TUNE.freshRun : 1)) { q.run = { until: m.t + 2.6, to: Math.min(offL2 + 16, 101) }; q.runCool = m.t + 5 + R() * 4; }
-            if (q.run) { if (m.t > q.run.until || u >= q.run.to - 1) q.run = null; else { tx = X(tm, q.run.to); ty = q.y + (W / 2 - q.y) * 0.12; sprint = true; } }
+            if (!q.run && ['CM', 'AM'].includes(q.sub) && U(tm, b.x) > 72 && Math.abs(b.y - W / 2) > 12 && u < U(tm, b.x) - 2 && u > 55 && m.t > (q.runCool || 0) && R() < q.thK * TUNE.lateRun * (0.6 + A(q.p, 'OTB') / 125) * ((q.rfx && q.rfx.run) || 1)) { q.run = { until: m.t + 3.2, to: 91, ty: W / 2 + (R() - 0.5) * 8, late: true }; q.runCool = m.t + 6 + R() * 4; }   /* 늦은 박스 침투: 공이 측면 깊은 곳(크로스 직전)이면 중앙·공격형 미드필더가 뒤에서 페널티 지점 쪽으로 */
+            if (q.run) { if (m.t > q.run.until || u >= q.run.to - 1) q.run = null; else { tx = X(tm, q.run.to); ty = q.run.ty != null ? q.run.ty : q.y + (W / 2 - q.y) * ((TUNE.runIn[q.sub] || 0.12) * (q.rfx && q.rfx.inside ? 1.3 : q.rfx && q.rfx.wide ? 0.5 : 1)); sprint = true; } }
             else if (d < 22 && d > 3 && (q.sub === 'CM' || q.sub === 'DM' || q.sub === 'AM' || q.sub === 'FB' || (q.sub === 'W' && ou > 55)) && R() < 1) { if (!q.spC || m.t > q.spC.t) q.spC = { t: m.t + 0.4, v: supportSpot(q, own) }; const sp = q.spC.v; if (sp && hyp(sp[0] - tx, sp[1] - ty) < 18) { tx = sp[0]; ty = sp[1]; spotSet = true; } }
             if (!q.run && !spotSet && !(U(tm, b.x) > 66 && Math.abs(b.y - W / 2) > 13)) { if (!q.fsC || m.t > q.fsC.t) q.fsC = { t: m.t + 0.4 + (1 - A(q.p, 'OTB') / 100) * 1.4 + R() * 0.3, v: freeSpot(q, tx, ty, own) }; tx = q.fsC.v[0]; ty = q.fsC.v[1]; } }   // 오프 더 볼: 빈 공간을 찾아 움직임(오프 더 볼이 좋을수록 자주 다시 봄)
           if (!att && markOf.has(q)) { const o = markOf.get(q), gx = X(tm, 0), gdx = gx - o.x, gdy = W / 2 - o.y, gd = hyp(gdx, gdy) || 1, tight = clamp(1.6 + (100 - A(q.p, 'MAR')) / 25 - (tm.tac.mark === 2 ? 0.5 : 0), 1.2, 4.2);   // 맨마크: 상대 공격수와 우리 골문 사이, 공 쪽으로 약간

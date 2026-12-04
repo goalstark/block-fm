@@ -6,6 +6,9 @@
 //       WebGL이 없는 폰은 설치 단계(안드로이드 7.0 이상)와 첫 화면 안내에서 걸러진다. 경기 중 3D가 멈추면 그 경기만 비상용 2D로 이어 간다.
 const V3D = (() => {
   let R = null, raf = 0;
+  let MV = null;                                                           // 그릴 화면 상태: 예전 경기 화면의 MV 또는 피치 엔진 관전(NEV)이 만든 같은 모양의 상태(mvNow)
+  const mvGet = () => { try { return typeof mvNow === 'function' ? mvNow() : null; } catch (e) { return null; } };
+  const pwSel = () => (MV && MV.nev ? '#nvp .pwrap' : '#pitchbox .pwrap');
   const L = 52.5, W = 34, GW = 3.66, GH = 2.44, BR = 0.22;                 // 실제 경기장 크기(105×68m). 게임 좌표 100×64 → 이 크기로 변환 (선수는 상대적으로 작아짐)
   const K = L / 35;                                                        // 시안(70×45)에서 커진 비율 — 경기장 주변 구조물 배치에 사용
   const wx = (g) => (g - 50) * (L / 49), wz = (g) => (g - 32) * (W / 31), WS = L / 49, WZ = W / 31;
@@ -23,13 +26,14 @@ const V3D = (() => {
   function glOK() { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; } }
   function gfx() { return (typeof viewNow === 'function' ? viewNow() : 'hy') === 'lp' ? 'lp' : 'hy'; }
   function emergency(msg) {                                                // 경기 중 3D가 멈춘 경우: 이 경기만 비상용 2D로(설정은 그대로)
+    if (MV && MV.nev) { stop(); try { nev3dOff(msg); } catch (e) {} return; }   /* 피치 엔진 관전: 이 경기만 2D 그림으로 */
     stop(); S.emer2d = true;
     try { viewApply(); if (MV) renderMatch(); } catch (e) {}
     try { toast(msg); } catch (e) {}
   }
   function sync() {
-    const pw = document.querySelector('#pitchbox .pwrap');
-    if (!MV || !pw || S.emer2d) { stop(); return; }
+    MV = mvGet(); const pw = document.querySelector(pwSel());
+    if (!MV || !pw || (S.emer2d && !MV.nev)) { stop(); return; }
     if (R && R.style !== gfx()) stop();
     if (R) { if (R.wrap !== pw || !R.cv.isConnected) attach(pw); return; }
     start(pw);
@@ -518,7 +522,7 @@ const V3D = (() => {
       const rr = recv && R.pl[recv.s] && R.pl[recv.s][recv.i];
       if (rr && act && act.d0) { const p = rr.root.position, fx = p.x + Math.sin(rr.st.yaw) * .5, fz = p.z + Math.cos(rr.st.yaw) * .5, dist = Math.hypot(bp.x - fx, bp.z - fz); if (dist < 1.3) { const k = 1 - dist / 1.3; bp.x += (fx - bp.x) * k; bp.z += (fz - bp.z) * k; } }
     }
-    if (R.bPrev && !rpA && !MV.so) { const dx = bp.x - R.bPrev.x, dz = bp.z - R.bPrev.z, d = Math.hypot(dx, dz), cap = (act ? 95 : 38) * Math.min(dt, .1) + .05;   // 안전장치: 공이 한 프레임에 크게 건너뛰면(주인 바뀜 등) 순간이동 대신 빠르게 굴러가게
+    if (R.bPrev && !rpA && !MV.so) { const dx = bp.x - R.bPrev.x, dz = bp.z - R.bPrev.z, d = Math.hypot(dx, dz), cap = (act ? 95 : 38) * (MV.tsc || 1) * Math.min(dt, .1) + .05;   // 안전장치: 공이 한 프레임에 크게 건너뛰면(주인 바뀜 등) 순간이동 대신 빠르게 굴러가게
       if (d > cap) { const k = cap / d; bp.x = R.bPrev.x + dx * k; bp.z = R.bPrev.z + dz * k; bp.y = Math.max(BR, R.bPrev.y + (bp.y - R.bPrev.y) * k); (R.bJump = (R.bJump || 0) + 1); } }
     R.ballZ = bp.y - BR;
     if (R.bPrev) { const dx = bp.x - R.bPrev.x, dz = bp.z - R.bPrev.z, d = Math.hypot(dx, dz); if (d > 1e-4 && d < 5) R.ball.rotateOnWorldAxis(new THREE.Vector3(dz, 0, -dx).normalize(), d / BR); }
@@ -602,7 +606,7 @@ const V3D = (() => {
   function hudUpdate(dt) {
     R.hudT = (R.hudT || 0) - dt; if (R.hudT > 0) return; R.hudT = 0.25;
     const h = R.wrap && hudMake(R.wrap), M = G0() && G0().mm; if (!h || !M) return;
-    let sh = 0, sa = 0; try { [sh, sa] = typeof scoreShown === 'function' ? scoreShown() : scoreAt(MV.pg ? MV.min - 1 : MV.min); } catch (e) {}
+    let sh = 0, sa = 0; if (MV.nev) [sh, sa] = MV.sc; else try { [sh, sa] = typeof scoreShown === 'function' ? scoreShown() : scoreAt(MV.pg ? MV.min - 1 : MV.min); } catch (e) {}
     const short = (n) => { const s = String(n || '').replace(/\s*(FC|SC|CF|AFC|유나이티드)$/i, '').trim(); if (s.length <= 6) return s; const w = s.split(/\s+/)[0]; return w.length >= 2 && w.length <= 6 ? w : s.slice(0, 6); };   // 긴 이름은 첫 단어(예: 완산 모터스 → 그대로, 제물포 블루윙즈 → 제물포)
     const lg0 = MV.log && MV.log[0]; if (lg0 !== R.capL) { R.capL = lg0; R.capT = R.t; }
     const lg = lg0 && R.t - (R.capT || 0) < 6 ? lg0 : null, key = [sh, sa, MV.min, R.cm, lg ? lg.min + lg.t : ''].join('|'); if (key === R.hudK) return; R.hudK = key;   // 중계 자막은 새 문구가 나온 뒤 6초만(옛 문구가 계속 떠 있지 않게)
@@ -627,8 +631,9 @@ const V3D = (() => {
   function loop(ts) {
     raf = requestAnimationFrame(loop);
     if (!R) return;
+    MV = mvGet();
     if (!MV) { stop(); return; }
-    if (!R.cv.isConnected) { const pw = document.querySelector('#pitchbox .pwrap'); if (pw) attach(pw); else return; }
+    if (!R.cv.isConnected) { const pw = document.querySelector(pwSel()); if (pw) attach(pw); else return; }
     const dt = R.last ? Math.min(0.1, (ts - R.last) / 1000) : 0.016; R.last = ts;
     perf(dt); if (!R) return;
     try { resize(); update(dt); R.rd.render(R.sc, R.cam); } catch (e) { try { console.error(e); } catch (x) {} emergency('3D 화면 오류로 이번 경기는 간단한 화면으로 보여줍니다'); }
