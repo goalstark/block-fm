@@ -560,6 +560,23 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 #varov .v3v em{font-style:normal;background:rgba(11,22,48,.88);color:#fff;font-weight:900;font-size:20px;padding:4px 14px;border-radius:8px;white-space:nowrap}
 /* 감독 패널 선수별 체력(시안 A) */
 .enw{display:flex;flex-direction:column;gap:5px}.enr{display:flex;justify-content:space-between;align-items:center;gap:6px}.enn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.enx{font-style:normal;font-size:10.5px;font-weight:900;color:#0B0F14;background:#FF9F43;border-radius:6px;padding:2px 6px;white-space:nowrap}.enb{height:6px;border-radius:3px;background:#0A0D12;overflow:hidden}.enb i{display:block;height:100%;border-radius:3px}.env{min-width:26px;text-align:right;font-size:15px}.eno{min-width:22px;text-align:right;font-size:11px}.enb i.e1{background:#4FD1A5}.enb i.e2{background:#FFD23F}.enb i.e3{background:#FF9F43}.enb i.e4{background:#FF5A5F}.env.e1{color:#4FD1A5}.env.e2{color:#FFD23F}.env.e3{color:#FF9F43}.env.e4{color:#FF5A5F}
+/* 피치 엔진 실시간 관전(12/04) */
+#match.on.nev{display:block}
+.nevw{position:absolute;inset:0;display:flex;flex-direction:column;background:#0B0F14;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.nvh{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;background:#161C26;font-weight:800;font-size:14px}
+.nvh .nvt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nvh .nvt:first-child{text-align:right}
+.nvsc{background:#FFD23F;color:#0B0F14;border-radius:8px;padding:2px 10px;font-size:16px}.nvck{color:#93A0B4;font-size:12px;min-width:56px;text-align:right}
+.nvb{flex:1;min-height:0;display:flex;gap:8px;padding:6px}
+.nvp{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}.nvp canvas{border-radius:8px;display:block}
+.nvfl{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:rgba(11,15,20,.88);border:2px solid #FFD23F;color:#FFD23F;font-weight:900;padding:6px 14px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center}.nvfl.on{opacity:1}
+.nvs{width:clamp(200px,34%,320px);display:flex;flex-direction:column;gap:6px;min-height:0}
+.nvlog{flex:1;min-height:0;overflow-y:auto;background:#161C26;border-radius:10px;padding:6px 8px;font-size:12px;line-height:1.45}
+.nvlog .nl{padding:2px 0;border-bottom:1px solid #1E2735}.nvlog .nl b{color:#93A0B4;font-weight:600}.nvlog .goal{color:#FFD23F;font-weight:800}.nvlog .save{color:#8fd3ff}.nvlog .yc,.nvlog .red{color:#ffb27a}
+.nvctl{display:flex;flex-wrap:wrap;gap:5px}.nvctl .btn{min-height:34px;padding:0 9px;font-size:12.5px;border-radius:10px}.nvctl .btn.on{background:#FFD23F;color:#0B0F14}
+.nvov{display:none;position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;background:#0B0F14F2;border-top:2px solid #FFD23F;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));flex-direction:column;gap:8px;z-index:3}.nvov.on{display:flex}
+.nvopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}.nvopts .opt.on,.nvsub .opt.on{border-color:#FFD23F}
+.nvsub{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nvsub>div{display:flex;flex-direction:column;gap:4px;min-width:0}.nvsub .opt{min-height:40px}
+.nevw.nar .nvb{flex-direction:column}.nevw.nar .nvs{width:auto;height:32%}
 </style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -621,6 +638,8 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
   const MENT_K = { DEC: 1, COM: 1, VIS: 1, POS: 1, MAR: 1, OTB: 1 };
   // 12/04 그록 요구 8·9: 튜닝용 파라미터 표(경기 중 피로·교체·감독이 판단에 주는 영향)
   const TUNE = {
+    shotPos: { W: 1.3, AM: 1.3, CM: 1.25, DM: 1.1 }, shotGateCM: 60,   // 포지션별 슈팅 의지(12/04: 골의 66%가 스트라이커 → 실제 축구처럼 측면·중앙 미드필더도 슈팅), 미드필더 중거리 시작 위치(상대 골문 쪽 60m부터)
+    rtPos: { GK: 0, CB: 0.25, FB: 0.5, DM: 0.3, CM: 0.15, AM: 0.3, W: 0.45, ST: 0.15 },   // 평점 포지션 보정(측정 평균 → 약 6.8)
     fatT: 0.85, fatR: 0.35,   // 경기 중 체력(en)이 0.85 아래로 내려가면 피로도 0→1(0.5에서 최대)
     techFat: 5, mentFat: 9,   // 피로도 최대일 때 기술 능력치 −5, 정신(판단·침착·시야·위치·마크·침투) −9
     tiredRisk: 0.45, tiredSafe: 0.12,   // 피로도에 따라 위험한 선택(스루·드리블·중거리·칩·제치기) 점수 −45%까지, 안전한 짧은 패스·지키기 +12%까지
@@ -748,17 +767,18 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
       const gkO = o.ps.find(oo => oo.gk && !oo.red), g = goalOf(tm), gd = hyp(g.x - q.x, g.y - q.y);
       const leftSide = tm.dir > 0 ? q.y < W / 2 : q.y > W / 2, footIn = leftSide ? q.foot === 'R' : q.foot === 'L';   // 안쪽 발이면 먼 포스트로 감아 찰 각이 나옴
       // 슈팅: 기본(낮게 깔아)·1대1(강하게·칩슛·골키퍼 제치기)·감아차기
-      if (gd < 31 && u > 64) { let xg = xgAt(tm, q.x, q.y); let blk = 0; o.ps.forEach(oo => { if (oo.red || oo.gk) return; const t = ((oo.x - q.x) * (g.x - q.x) + (oo.y - q.y) * (g.y - q.y)) / (gd * gd); if (t > 0 && t < 1) { const px = q.x + (g.x - q.x) * t, py = q.y + (g.y - q.y) * t; if (hyp(oo.x - px, oo.y - py) < 1.4) blk++; } });
+      const sp = TUNE.shotPos[q.sub] || 1, mid = q.sub === 'CM' || q.sub === 'AM' || q.sub === 'DM';
+      if (gd < (mid ? 33 : 31) && u > (mid ? TUNE.shotGateCM : 64)) { let xg = xgAt(tm, q.x, q.y); let blk = 0; o.ps.forEach(oo => { if (oo.red || oo.gk) return; const t = ((oo.x - q.x) * (g.x - q.x) + (oo.y - q.y) * (g.y - q.y)) / (gd * gd); if (t > 0 && t < 1) { const px = q.x + (g.x - q.x) * t, py = q.y + (g.y - q.y) * t; if (hyp(oo.x - px, oo.y - py) < 1.4) blk++; } });
         const xg0 = xg; xg *= Math.pow(0.38, blk) * (1 - press * 0.3) * (0.85 + A(q.p, 'FIN') / 330);
         const lr = gd > 22 ? (mentOf(tm) === 2 ? 1.35 : 1.05) * (has('long') ? 1.25 : 1) * (stuck ? 1.3 : 1) : (has('fin') ? 1.08 : 1);
-        const mt = mentOf(tm), bar = 0.008 * (mt === 2 ? 0.5 : mt === 0 ? 2 : 1); opts2.push({ k: 'shot', v: (xg < 0.06 ? xg * 0.8 : xg) * (1.05 + press * 0.35) * lr - bar, xg, d: gd });
+        const mt = mentOf(tm), bar = 0.008 * (mt === 2 ? 0.5 : mt === 0 ? 2 : 1); opts2.push({ k: 'shot', v: (xg < 0.06 ? xg * 0.8 : xg) * (1.05 + press * 0.35) * lr * sp - bar, xg, d: gd });
         const between = o.ps.filter(oo => !oo.red && !oo.gk && U(tm, oo.x) > u && Math.abs(oo.y - q.y) < 7).length;
         if (gkO && between === 0 && gd < 20 && u > 84 && !q.rs) { const out = clamp((103 - U(tm, gkO.x)) / 9, 0, 1), hg = hyp(gkO.x - q.x, gkO.y - q.y);
           opts2.push({ k: 'power', v: xg * (0.9 + A(q.p, 'FIN') / 600 + (gd < 11 ? 0.1 : 0)) * 1.05 - bar, xg, d: gd });
           if (gd > 7 && out > 0.25) { const cp = clamp(xg0 * (0.45 + out * 1.0) * (0.6 + A(q.p, 'TEC') / 220), 0.02, 0.6); opts2.push({ k: 'chip', v: cp - bar, xg: cp, d: gd }); }
           if (hg < 9 && hg > 2) { const rp = clamp(0.3 + (A(q.p, 'DRI') + A(q.p, 'AGI') - A(gkO.p, 'REF') - A(gkO.p, 'DEC')) / 220, 0.1, 0.7); opts2.push({ k: 'round', p: rp, v: rp * 0.6 - bar }); } }
         if (footIn && u > 74 && u < 93 && Math.abs(q.y - W / 2) > 5 && Math.abs(q.y - W / 2) < 18 && !q.rs) { const cx = xg0 * Math.pow(0.6, blk) * (0.78 + A(q.p, 'TEC') / 230) * (rf.inside ? 1.2 : 1) * (1 - press * 0.3);
-          opts2.push({ k: 'curl', v: cx * 1.05 * lr - bar, xg: cx, d: gd }); } }
+          opts2.push({ k: 'curl', v: cx * 1.05 * lr * sp - bar, xg: cx, d: gd }); } }
       // 패스(발밑·앞 공간): 짧은 패스 팀은 짧게, 다이렉트 팀은 앞으로, 몰렸으면 반대편으로 전환, 타깃맨은 등지고 내줌
       const tgtMan = (rf.tgt || (q.sub === 'ST' && A(q.p, 'STR') > 74)) && nd < 2.8;
       tm.ps.forEach(r => { if (r === q || r.red) return; const d = hyp(r.x - q.x, r.y - q.y); if (d < 3 || d > 52) return;
@@ -1322,7 +1342,7 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
         const seen = new Set(); players.forEach(p2 => { if (seen.has(p2) || !p2._st) return; seen.add(p2); const st = p2._st, mins = Math.max(1, (st.off == null ? endMin : st.off) - (st.on || 0)), share = Math.min(1, mins / 90), gk = (p2.slot || p2.sub) === 'GK', def = ['CB', 'FB', 'DM'].includes(p2.slot || p2.sub);
           const acc = st.pa ? st.pc / st.pa : 0.8; let r = 6.05 + st.g * 1.0 + st.as * 0.6 + st.kp * 0.18 + st.sot * 0.08 + (acc - 0.8) * 2 * Math.min(1, st.pa / 25) + Math.min(st.pc, 70) * 0.002 + st.tk * 0.1 + st.int * 0.06 + st.clr * 0.04 + st.blk * 0.12 + st.air * 0.04 + st.drb * 0.07 - st.drbL * 0.04 - st.lost * 0.035 - st.fo * 0.05 + st.fd * 0.03 - st.yc * 0.3 - st.rc * 1.3;
           if (gk) r += st.sv * 0.3 - st.ga * 0.28 + (st.ga === 0 && share > 0.6 ? 0.6 : 0); else if (def) r += -st.ga * 0.1 + (st.ga === 0 && share > 0.6 ? 0.35 : 0);
-          r += clamp(d, -3, 3) * 0.12 * share; r = 6.0 + (r - 6.0) * (0.55 + 0.45 * share);
+          r += (TUNE.rtPos[p2.slot || p2.sub] || 0) + clamp(d, -3, 3) * 0.12 * share; r = 6.0 + (r - 6.0) * (0.55 + 0.45 * share);
           res.push({ ti: t2.ti, id: p2.id, start: (st.on || 0) === 0, name: p2.name, pos: p2.slot || p2.sub, me: !!p2.me, mins, rating: +clamp(r, 4, 10).toFixed(1), st: Object.assign({}, st, { heat: undefined }), heat: st.heat }); }); });
       return res;
     };
@@ -1335,11 +1355,16 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
   // 내 경기 결과만 계산(웹 워커·장기 시뮬 공용): 내 선택 장면은 엔진이 가장 좋게 보는 선택으로. 기록에 필요한 것만 돌려줌
   function runMine(home, away, o) {
     o = o || {}; const auto = (list) => list.slice().sort((a, b) => ((b.op && b.op.v) || b.p) - ((a.op && a.op.v) || a.p))[0];
-    const m = create(home, away, { seed: o.seed, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd();
+    let m = create(home, away, { seed: o.seed, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd();
+    if (o.fav === 0 || o.fav === 1) { const up = o.fav === 0 ? m.score[1] > m.score[0] : m.score[0] > m.score[1], h = (Math.imul(o.seed >>> 0, 2654435761) >>> 0) % 1000;   /* 국가대항전 토너먼트 강팀 보정(core koFav와 같은 규칙): 약팀이 이기면 30% 확률로 한 번 더 */
+      if (up && h < 300) { m = create(home, away, { seed: (o.seed + 7919) >>> 0, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd(); } }
+    return resultOf(m);
+  }
+  function resultOf(m) {                                               // 끝난 경기 → 기록용 결과(결과만 보기·실시간 관전 공용)
     const rt = m.ratings().map(x => ({ ti: x.ti, id: x.id, start: x.start, me: x.me, mins: x.mins, rating: x.rating, g: x.st.g, as: x.st.as, sh: x.st.sh, kp: x.st.kp })), mv = m.mvp();
     return { score: m.score.slice(), ev: m.ev.filter(e => e.k === 'goal' || e.k === 'yc' || e.k === 'red' || e.k === 'sub'), rt, mvp: mv ? { id: mv.id, ti: mv.ti, me: mv.me } : null, poss: m.poss(), stats: m.stats.map(st => ({ sh: st.sh, sot: st.sot, xg: +st.xg.toFixed(2), co: st.co, fo: st.fo, yc: st.yc })) };
   }
-  const NE = { create, runMine, L, W, PREF_KO };
+  const NE = { create, runMine, resultOf, L, W, PREF_KO };
   if (typeof module !== 'undefined') module.exports = NE; else root.NE = NE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script><script>
@@ -3946,7 +3971,8 @@ function neMineJob() {
     if (M.role === 'start') { let k = mt.xi.findIndex(p => p.slot === m.sub); if (k < 0) k = mt.xi.findIndex(p => p.sub === m.sub); if (k < 0) k = mt.xi.length - 1; const out = mt.xi[k]; mp.slot = out.slot; mp.role = out.role; mt.xi[k] = mp; mt.bench.unshift(Object.assign({}, out, { slot: out.sub })); }
     else { mp.slot = m.sub; mt.bench.unshift(mp); meFrom = M.from; }
     meIn = true; }
-  return { home, away, seed: neSeed(G.day, M.h.id, M.a.id), neutral: !!M.neutral, meIn, meFrom, mineHome: M.mineHome };
+  const cx = M.ctx, dS = (M.h.strength || 60) - (M.a.strength || 60), fav = cx && (cx.t === 'wc' || cx.t === 'nc') && cx.ti !== undefined && cx.g === undefined && Math.abs(dS) >= 5 ? (dS > 0 ? 0 : 1) : null;   // koFav와 같은 조건
+  return { home, away, seed: neSeed(G.day, M.h.id, M.a.id), neutral: !!M.neutral, meIn, meFrom, mineHome: M.mineHome, fav };
 }
 function applyMineNE(r) {                                                                          // 피치 엔진 결과 → 내 경기 기록(득점자·도움·카드·평점·MVP)
   const M = G.mm; if (!M || !r || !r.score) return false; const mi = M.mineHome ? 0 : 1, mp0 = G.me !== null ? me() : null, P = (id) => id == null ? null : (mp0 && id === mp0.id ? mp0 : G.players[id] || null);   // 내 선수는 선수 목록과 따로 있음
@@ -5149,7 +5175,7 @@ function bgmApply() {
 }
 function sndSet(k, on) { SND[k] = on; try { localStorage.setItem('bfm_' + k, on ? '1' : '0'); } catch (e) {} if (k === 'bgm') bgmApply(); }
 function settingsModal() {
-  return `<div class="ttl">설정</div><div class="hcols c3"><div class="hcol"><div class="sec">저장·불러오기</div><div class="dim">자동 저장은 매 진행마다 이뤄집니다. 칸에 따로 저장해 두면 되돌릴 수 있어요.</div>${slotRows(true)}</div><div class="hcol"><div class="sec">백업 코드</div><div class="dim">앱을 지우고 다시 설치할 때를 대비해 코드를 복사해 두세요(메모 앱 등에 붙여넣기). 새로 설치한 뒤 아래 칸에 붙여넣고 복원하면 이어서 할 수 있습니다.</div><textarea id="bkbox" rows="3" style="width:100%;background:#101814;color:#EAF1EC;border:1px solid #2A3A30;border-radius:10px;padding:8px;font-size:11px" placeholder="백업 코드"></textarea><div class="row g8"><button class="btn sec" data-act="bkcopy" style="flex:1">코드 복사</button><button class="btn sec" data-act="bkrestore" style="flex:1">코드로 복원</button></div><div class="sec">글자·버튼 크기</div><div class="row g8">${FS_OPT.map(([v,n])=>`<button class="btn ${fsGet()===v?'':'sec'}" data-act="fs" data-id="${v}" style="flex:1">${n}</button>`).join('')}</div><div class="dim">경기 화면 필드는 그대로, 메뉴·목록·버튼 크기만 바뀝니다.</div><div class="sec">소리</div><div class="row g8"><button class="btn ${SND.sfx?'':'sec'}" data-act="snd" data-id="sfx" style="flex:1">효과음 ${SND.sfx?'ON':'OFF'}</button><button class="btn ${SND.bgm?'':'sec'}" data-act="snd" data-id="bgm" style="flex:1">배경음악 ${SND.bgm?'ON':'OFF'}</button></div><div class="dim">경기 중에는 배경음악이 잠시 멈추고 경기 소리만 나옵니다.</div><div class="sec">경기 화면</div><div class="row g8">${['hy', 'lp'].map(k => `<button class="btn ${viewNow() === k ? '' : 'sec'}" data-act="mview" data-id="${k}" style="flex:1;white-space:nowrap">${VIEW_S[k]}</button>`).join('')}</div><div class="dim">로우폴리는 가볍고, 하이브리드는 조명·재질이 화려합니다. 하이브리드가 느린 폰에서는 자동으로 로우폴리로 바뀝니다. 그림만 바뀌고 경기 결과는 똑같습니다.</div><div class="sec" style="margin-top:10px">내 경기 결과 엔진(시험)</div><div class="row g8">${[['ne', '피치 엔진'], ['old', '예전 방식']].map(([k, n]) => `<button class="btn ${engGet() === k ? '' : 'sec'}" data-act="engset" data-id="${k}" style="flex:1;white-space:nowrap">${n}</button>`).join('')}</div><div class="dim">피치 엔진: 22명이 실제로 판단하고 움직인 결과로 내 경기가 정해집니다(득점자·도움·카드·평점까지). 지금은 경기 전 ‘결과만 보기’에 적용되고, 관전 화면은 다음 버전에서 바뀝니다.</div></div><div class="hcol"><div class="sec">업데이트</div><div class="row g8" style="align-items:center"><div class="grow">현재 버전 <b>v${APP_VER}</b>${updNewer() ? ` <span class="tag">새 버전 v${esc(String(UPD.info.ver || ''))}</span>` : ''}</div><button class="btn sec" data-act="updchk">업데이트 확인</button></div><div class="dim">게임을 켤 때 새 버전이 있는지 자동으로 확인하고 알려드려요. 인터넷이 없으면 조용히 넘어갑니다.</div>${(() => { try { const g = G0(); if (!g || g.mode === 'mgr' || g.me == null) return ''; const m = Core.me(); const on = m.autoRest !== false; return `<div class="sec">선수 관리</div><div class="row g8" style="align-items:center"><div class="grow"><b>피로 자동 관리</b><div class="dim">피로가 80을 넘으면 55까지 자동으로 쉬어 갑니다.</div></div><button class="btn ${on ? '' : 'sec'}" data-act="autorest">${on ? 'ON' : 'OFF'}</button></div>`; } catch (e) { return ''; } })()}<div class="sec">게임</div><button class="btn sec wide" data-act="reset">새 게임 시작</button><div class="sec">사업자 정보</div><div class="card bizinfo"><div class="ddak l">${ddakLogo(34)}<b>딱알 솔루션</b></div><div class="dim">상호: 딱알 솔루션 | 대표: 양문희</div><div class="dim">사업자등록번호: 798-17-02137</div><div class="dim">통신판매업 신고: 제2024-광주동구-0120호</div><div class="dim">주소: 광주 동구 선교로 38-33 (선교동, 선교2차 우방아이유쉘 리포레) 207-1002</div><div class="dim">전화: 010-5642-4272 | 이메일: huraimuni@naver.com</div></div></div></div>`;
+  return `<div class="ttl">설정</div><div class="hcols c3"><div class="hcol"><div class="sec">저장·불러오기</div><div class="dim">자동 저장은 매 진행마다 이뤄집니다. 칸에 따로 저장해 두면 되돌릴 수 있어요.</div>${slotRows(true)}</div><div class="hcol"><div class="sec">백업 코드</div><div class="dim">앱을 지우고 다시 설치할 때를 대비해 코드를 복사해 두세요(메모 앱 등에 붙여넣기). 새로 설치한 뒤 아래 칸에 붙여넣고 복원하면 이어서 할 수 있습니다.</div><textarea id="bkbox" rows="3" style="width:100%;background:#101814;color:#EAF1EC;border:1px solid #2A3A30;border-radius:10px;padding:8px;font-size:11px" placeholder="백업 코드"></textarea><div class="row g8"><button class="btn sec" data-act="bkcopy" style="flex:1">코드 복사</button><button class="btn sec" data-act="bkrestore" style="flex:1">코드로 복원</button></div><div class="sec">글자·버튼 크기</div><div class="row g8">${FS_OPT.map(([v,n])=>`<button class="btn ${fsGet()===v?'':'sec'}" data-act="fs" data-id="${v}" style="flex:1">${n}</button>`).join('')}</div><div class="dim">경기 화면 필드는 그대로, 메뉴·목록·버튼 크기만 바뀝니다.</div><div class="sec">소리</div><div class="row g8"><button class="btn ${SND.sfx?'':'sec'}" data-act="snd" data-id="sfx" style="flex:1">효과음 ${SND.sfx?'ON':'OFF'}</button><button class="btn ${SND.bgm?'':'sec'}" data-act="snd" data-id="bgm" style="flex:1">배경음악 ${SND.bgm?'ON':'OFF'}</button></div><div class="dim">경기 중에는 배경음악이 잠시 멈추고 경기 소리만 나옵니다.</div><div class="sec">경기 화면</div><div class="row g8">${['hy', 'lp'].map(k => `<button class="btn ${viewNow() === k ? '' : 'sec'}" data-act="mview" data-id="${k}" style="flex:1;white-space:nowrap">${VIEW_S[k]}</button>`).join('')}</div><div class="dim">로우폴리는 가볍고, 하이브리드는 조명·재질이 화려합니다. 하이브리드가 느린 폰에서는 자동으로 로우폴리로 바뀝니다. 그림만 바뀌고 경기 결과는 똑같습니다.</div><div class="sec" style="margin-top:10px">내 경기 결과 엔진(시험)</div><div class="row g8">${[['ne', '피치 엔진'], ['old', '예전 방식']].map(([k, n]) => `<button class="btn ${engGet() === k ? '' : 'sec'}" data-act="engset" data-id="${k}" style="flex:1;white-space:nowrap">${n}</button>`).join('')}</div><div class="dim">피치 엔진: 22명이 실제로 판단하고 움직인 결과로 내 경기가 정해집니다(득점자·도움·카드·평점까지). 관전 화면도 피치 엔진을 그대로 그립니다. 예전 방식을 고르면 예전 관전 화면으로 돌아갑니다.${(() => { try { const t = +localStorage.getItem('bfm_netime'); return t ? ` 마지막 결과 계산 시간 ${(t / 1000).toFixed(1)}초.` : ''; } catch (e) { return ''; } })()}</div></div><div class="hcol"><div class="sec">업데이트</div><div class="row g8" style="align-items:center"><div class="grow">현재 버전 <b>v${APP_VER}</b>${updNewer() ? ` <span class="tag">새 버전 v${esc(String(UPD.info.ver || ''))}</span>` : ''}</div><button class="btn sec" data-act="updchk">업데이트 확인</button></div><div class="dim">게임을 켤 때 새 버전이 있는지 자동으로 확인하고 알려드려요. 인터넷이 없으면 조용히 넘어갑니다.</div>${(() => { try { const g = G0(); if (!g || g.mode === 'mgr' || g.me == null) return ''; const m = Core.me(); const on = m.autoRest !== false; return `<div class="sec">선수 관리</div><div class="row g8" style="align-items:center"><div class="grow"><b>피로 자동 관리</b><div class="dim">피로가 80을 넘으면 55까지 자동으로 쉬어 갑니다.</div></div><button class="btn ${on ? '' : 'sec'}" data-act="autorest">${on ? 'ON' : 'OFF'}</button></div>`; } catch (e) { return ''; } })()}<div class="sec">게임</div><button class="btn sec wide" data-act="reset">새 게임 시작</button><div class="sec">사업자 정보</div><div class="card bizinfo"><div class="ddak l">${ddakLogo(34)}<b>딱알 솔루션</b></div><div class="dim">상호: 딱알 솔루션 | 대표: 양문희</div><div class="dim">사업자등록번호: 798-17-02137</div><div class="dim">통신판매업 신고: 제2024-광주동구-0120호</div><div class="dim">주소: 광주 동구 선교로 38-33 (선교동, 선교2차 우방아이유쉘 리포레) 207-1002</div><div class="dim">전화: 010-5642-4272 | 이메일: huraimuni@naver.com</div></div></div></div>`;
 }
 function teamView(lg) {
   const G = G0(), me = Core.me();
@@ -6752,7 +6778,7 @@ function placeMe(M) {
 let NE_SUM = false;   // 계산 중 두 번 누름 방지
 async function neSumGo(md) {
   if (NE_SUM || S.matchOpen) return; NE_SUM = true;
-  try { if (engGet() === 'ne') { const g0 = G0(), M = (g0.mm && g0.mm.pm === g0.pendingMine) ? g0.mm : Core.prepareMine(); if (M && !M.ne) { const j = Core.neMineJob(); if (j) { const pm0 = g0.pendingMine; S.modalKind = 'nebusy'; S.modal = '<div class="ttl">경기 계산 중</div><div class="dim">피치 엔진이 22명의 90분을 계산하고 있습니다.</div>'; render(); const r = await neMineWorker(j); if (S.modalKind === 'nebusy') { S.modal = null; S.modalKind = null; }
+  try { if (engGet() === 'ne') { const g0 = G0(), M = (g0.mm && g0.mm.pm === g0.pendingMine) ? g0.mm : Core.prepareMine(); if (M && !M.ne) { const j = Core.neMineJob(); if (j) { const pm0 = g0.pendingMine; S.modalKind = 'nebusy'; S.modal = '<div class="ttl">경기 계산 중</div><div class="dim">피치 엔진이 22명의 90분을 계산하고 있습니다.</div>'; render(); const t0 = Date.now(), r = await neMineWorker(j); if (r) { try { localStorage.setItem('bfm_netime', String(Date.now() - t0)); } catch (er) {} }   /* 폰에서 걸린 시간(설정 화면에 표시) */ if (S.modalKind === 'nebusy') { S.modal = null; S.modalKind = null; }
       if (G0().mm !== M || G0().pendingMine !== pm0 || S.matchOpen) { NE_SUM = false; render(); return; }   /* 계산하는 동안 다른 경기가 열렸거나 바뀌었으면 결과를 쓰지 않음 */
       if (r) Core.applyMineNE(r); } } } } catch (e) { if (S.modalKind === 'nebusy') { S.modal = null; S.modalKind = null; } }
   NE_SUM = false; if (S.matchOpen) return;
@@ -6764,6 +6790,100 @@ function neMineWorker(j) {
       const url = URL.createObjectURL(new Blob([src + '\n;self.onmessage=function(e){var j=e.data;try{self.postMessage({r:NE.runMine(j.home,j.away,j)});}catch(err){self.postMessage({err:String(err&&err.message||err)});}};'], { type: 'application/javascript' }));
       w = new Worker(url); w.onmessage = (e) => fin(e.data && e.data.r ? e.data.r : null); w.onerror = (e) => { try { e.preventDefault(); } catch (er) {} fin(null); }; w.postMessage(j); setTimeout(() => fin(null), 90000);
     } catch (e) { fin(null); } });
+}
+// ----- 실시간 관전: 피치 엔진(engine3) 상태를 그대로 그림 (12/04 "엔진 3으로 가" 3단계) — 결과는 화면이 아니라 엔진이 정함 -----
+let NEV = null, NE_MAIN = null;
+function neMain() { if (NE_MAIN) return NE_MAIN; try { const el = document.getElementById('ne-src'); if (!el) return null; const g = {}; new Function('globalThis', 'module', el.textContent)(g, undefined); NE_MAIN = g.NE || null; } catch (e) { NE_MAIN = null; } return NE_MAIN; }
+const NEV_SP = [10, 20, 40, 80];   // 경기 1초를 화면 몇 배로(20배면 90분 ≈ 4분 30초)
+function nevSpd() { try { const v = +localStorage.getItem('bfm_nevspd'); return NEV_SP.includes(v) ? v : 20; } catch (e) { return 20; } }
+function nevGo(md) {
+  if (NE_SUM || S.matchOpen) return; const NEm = neMain(), g0 = G0();
+  const old = () => { if (md === 'm') S.mgrGo = true; else S.plGo = true; render(); startMatch(); };   // 피치 엔진을 못 쓰면 예전 방식 화면
+  const M = (g0.mm && g0.mm.pm === g0.pendingMine) ? g0.mm : Core.prepareMine(); if (!NEm || !M || M.ne) return old();
+  const j = Core.neMineJob(); if (!j) return old();
+  const mi = M.mineHome ? 0 : 1, pl = md === 'p' && j.meIn, K = pickKits(M, pickPitch(M));
+  let m = null; try { m = NEm.create(j.home, j.away, { seed: j.seed, neutral: j.neutral, meFrom: j.meFrom, onChoice: pl ? nevChoice : null, userTeam: md === 'm' ? mi : undefined });   /* 감독 모드: 내 팀 교체·지시는 사람이(AI 감독이 대신하지 않음) */ } catch (e) { return old(); }
+  m.teams.forEach(t => { const k = t.ti === mi ? K.m : K.o; t.col = k[0]; t.col2 = k[1]; t.gkc = t.ti === mi ? K.gk.m : K.gk.o; });
+  NEV = { m, M, md, mi, pl, pm0: g0.pendingMine, spd: nevSpd(), paused: false, auto: false, last: 0, acc: 0, raf: 0, ov: null, so: null, si: null, sc: '', lg: '', ctl: '', fin: false, flash: null, cw: 0, ch: 0 };
+  render(); S.matchOpen = true; const mt = $('#match'); mt.innerHTML = nevHTML();   /* 경기 준비 창을 먼저 닫음 */ mt.classList.add('on', 'nev'); lockOrient('landscape');
+  $('#nevw').addEventListener('click', nevClick); PX.ui.sfx('whistle'); NEV.raf = requestAnimationFrame(nevLoop);
+}
+function nevHTML() { const N = NEV, M = N.M; return `<div id="nevw" class="nevw"><div class="nvh"><span class="nvt">${esc(M.h.name)}</span><span class="nvsc" id="nvsc">0 : 0</span><span class="nvt">${esc(M.a.name)}</span><span class="nvck" id="nvck">1'</span></div>
+  <div class="nvb"><div class="nvp" id="nvp"><canvas id="nvc"></canvas><div class="nvfl" id="nvfl"></div></div><div class="nvs"><div class="nvlog" id="nvlog"></div><div class="nvctl" id="nvctl"></div></div></div><div class="nvov" id="nvov"></div></div>`; }
+function nevChoice(m, list) { if (!NEV || NEV.auto) return; NEV.ov = 'ch'; nevOv(); try { PX.ui.sfx('click'); } catch (e) {} }
+function nevLoop(ts) {
+  const N = NEV; if (!N) return; const m = N.m; if (!N.last) N.last = ts; const dt = Math.min(0.1, (ts - N.last) / 1000); N.last = ts;
+  try {
+    if (N.auto) { let n = 0; while (!m.over && n++ < 2000) { if (m.choice) m.pick(m.choice.list[0].id); m.step(); } }   // 남은 시간 빠르게(내 선택 장면은 엔진이 고른 첫 선택)
+    else if (!N.paused && !N.ov && !m.over && !m.choice) { N.acc += dt * N.spd; let n = 0; while (N.acc >= 0.05 && n++ < 4000) { m.step(); N.acc -= 0.05; if (m.choice || m.over) { N.acc = 0; break; } } }
+    nevDraw(); nevDom();
+  } catch (e) { N.err = String(e && e.message || e); N.errN = (N.errN || 0) + 1; if (N.errN === 30) toast('경기 진행 중 오류가 났어요 · 나가기 후 다시 시작해 주세요', 4000); }
+  if (m.over && !N.fin) { N.fin = true; PX.ui.sfx('whistleEnd'); setTimeout(nevFinish, N.auto ? 200 : 1600); }
+  N.raf = requestAnimationFrame(nevLoop);
+}
+function nevDraw() {
+  const N = NEV, m = N.m, box = $('#nvp'), cv = $('#nvc'); if (!box || !cv) return; const L = m.L || 105, W = m.W || 68;
+  const bw = box.clientWidth, bh = box.clientHeight; if (bw < 10 || bh < 10) return; const hor = bw >= bh * 0.9, aspect = hor ? L / W : W / L;
+  let w = bw, h = w / aspect; if (h > bh) { h = bh; w = h * aspect; } const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (N.cw !== Math.round(w) || N.ch !== Math.round(h)) { N.cw = Math.round(w); N.ch = Math.round(h); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = N.cw + 'px'; cv.style.height = N.ch + 'px'; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); const s = hor ? w / L : w / W, up = m.teams[N.mi].dir > 0;   // 내 팀이 늘 오른쪽(세로면 위쪽)으로 공격
+  const P = (x, y) => hor ? (up ? [x * s, y * s] : [(L - x) * s, (W - y) * s]) : (up ? [y * s, (L - x) * s] : [(W - y) * s, x * s]);
+  c.fillStyle = '#1f5a30'; c.fillRect(0, 0, w, h); c.fillStyle = '#23633a'; for (let i = 0; i < 10; i += 2) { const [x0, y0] = P(i * L / 10, 0), [x1, y1] = P((i + 1) * L / 10, W); c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); }
+  c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; const rect = (x0, y0, x1, y1) => { const [a0, b0] = P(x0, y0), [a1, b1] = P(x1, y1); c.strokeRect(Math.min(a0, a1), Math.min(b0, b1), Math.abs(a1 - a0), Math.abs(b1 - b0)); };
+  rect(0, 0, L, W); { const [a0, b0] = P(L / 2, 0), [a1, b1] = P(L / 2, W); c.beginPath(); c.moveTo(a0, b0); c.lineTo(a1, b1); c.stroke(); const [cx0, cy0] = P(L / 2, W / 2); c.beginPath(); c.arc(cx0, cy0, 9.15 * s, 0, 7); c.stroke(); }
+  rect(0, W / 2 - 20.16, 16.5, W / 2 + 20.16); rect(L - 16.5, W / 2 - 20.16, L, W / 2 + 20.16); rect(0, W / 2 - 9.16, 5.5, W / 2 + 9.16); rect(L - 5.5, W / 2 - 9.16, L, W / 2 + 9.16);
+  c.fillStyle = '#fff'; [[-1.2, 0], [L, L + 1.2]].forEach(([x0, x1]) => { const [a0, b0] = P(x0, W / 2 - 3.66), [a1, b1] = P(x1, W / 2 + 3.66); c.fillRect(Math.min(a0, a1), Math.min(b0, b1), Math.abs(a1 - a0), Math.abs(b1 - b0)); });
+  const r = Math.max(5, 1.15 * s), b = m.ball, own = b.owner;
+  m.teams.forEach(t => t.ps.forEach(q => { if (q.red) return; const [x, y] = P(q.x, q.y); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = q.gk ? t.gkc : t.col; c.fill(); c.lineWidth = q.me ? 3 : 1.5; c.strokeStyle = q.me ? '#FFE45C' : (t.col2 || '#fff'); c.stroke();
+    if (q.me || own === q) { c.font = `bold ${Math.max(10, Math.round(r * 1.5))}px 'Noto Sans KR',system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.65)'; const nm = q.name.split(' ').slice(-1)[0]; c.strokeText(nm, x, y - r - 3); c.fillStyle = q.me ? '#FFE45C' : '#fff'; c.fillText(nm, x, y - r - 3); } }));
+  { const [x, y] = P(b.x, b.y), z = b.z || 0; if (z > 0.3) { c.beginPath(); c.arc(x, y, r * 0.45, 0, 7); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); } c.beginPath(); c.arc(x, y - z * s * 0.5, r * 0.55 + z * 0.25, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1; c.strokeStyle = '#000'; c.stroke(); }
+}
+const NV_QUIET = ['int', 'drib', 'clr', 'blk', 'play', 'loose', 'claim', 'through', 'tackle', 'low', 'lay', 'cr', 'clear', 'adv', 'head'];   // 기록 창에 안 띄우는 잔 장면(가로채기·드리블·걷어내기 등)
+function nevDom() {
+  { const w = $('#nevw'); if (w) w.classList.toggle('nar', w.clientWidth < 600); }   /* 좁은 화면이면 경기장 위·기록 아래 */
+  const N = NEV, m = N.m; const sc = `${m.score[0]} : ${m.score[1]}`; if (sc !== N.sc) { const first = !N.sc; N.sc = sc; const el = $('#nvsc'); if (el) el.textContent = sc; if (!first) { const g = m.log.find(l => l.k === 'goal'); nevFlash(g ? g.t : '골!'); try { PX.ui.sfx('goal'); } catch (e) {} } }
+  const ck = $('#nvck'); if (ck) ck.textContent = m.over ? '경기 종료' : (m.clockStr ? m.clockStr() : m.minute() + "'");
+  const top = m.log[0], key = m.log.length + '|' + (top ? top.t : ''); if (key !== N.lg) { N.lg = key; const el = $('#nvlog'); if (el) el.innerHTML = m.log.filter(l => l.k && !NV_QUIET.includes(l.k) && !(l.k === 'ft' && /첫 터치/.test(l.t))).slice(0, 40).map(l => `<div class="nl ${esc(l.k)}"><b>${l.min}'</b> ${esc(l.t)}</div>`).join('') || '<div class="dim">킥오프</div>'; }
+  const ctl = `${N.spd}|${N.paused}|${N.auto}|${m.over}|${N.pl}`; if (ctl !== N.ctl) { N.ctl = ctl; const el = $('#nvctl'); if (el) el.innerHTML = m.over ? `<div class="dim">경기 종료 — 결과 정리 중</div>` : N.auto ? `<div class="dim">남은 시간을 빠르게 계산하는 중</div>`
+    : NEV_SP.map(v => `<button class="btn sec ${v === N.spd ? 'on' : ''}" data-nv="spd" data-v="${v}">${v}배</button>`).join('') + `<button class="btn sec" data-nv="pz">${N.paused ? '계속' : '멈춤'}</button>` + (N.md === 'm' ? `<button class="btn sec" data-nv="subs">교체·전술</button>` : '') + `<button class="btn sec" data-nv="auto">결과까지</button><button class="btn sec" data-nv="exit">나가기</button>`; }
+}
+function nevFlash(t) { const el = $('#nvfl'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(NEV.flash); NEV.flash = setTimeout(() => { const e2 = $('#nvfl'); if (e2) e2.classList.remove('on'); }, 1800); }
+function nevOv() {
+  const N = NEV, el = $('#nvov'); if (!el) return; const m = N.m; if (!N.ov) { el.innerHTML = ''; el.classList.remove('on'); return; } el.classList.add('on');
+  if (N.ov === 'ch' && m.choice) { const c = m.choice; el.innerHTML = `<div class="nvq"><b>${m.minute()}' ${esc(c.q.name)}</b> <span class="dim">${esc(m.meKind || '')} — 어떻게 할까요?</span></div><div class="nvopts">${c.list.map(it => `<button class="opt" data-nv="pick" data-id="${esc(it.id)}"><b>${esc(it.n)}</b><span class="dim">성공 ${Math.round((it.p || 0) * 100)}%${it.pref ? ' · 내 장기' : ''}</span></button>`).join('')}</div>`; return; }
+  if (N.ov === 'ex') { el.innerHTML = `<div class="nvq"><b>경기에서 나갈까요?</b> <span class="dim">이번 경기 결과는 저장되지 않고, 경기 전으로 돌아갑니다.</span></div><div class="nvopts"><button class="opt" data-nv="exitok"><b>나가기</b></button><button class="opt" data-nv="close"><b>계속 보기</b></button></div>`; return; }
+  if (N.ov === 'subs') { const t = m.teams[N.mi], mx = m.half > 2 ? 6 : 5;
+    const on = t.ps.map((q, i) => ({ q, i })).filter(o => !o.q.red).map(o => `<button class="opt ${N.so === o.i ? 'on' : ''}" data-nv="so" data-i="${o.i}"><b>${esc(o.q.sub)} ${esc(o.q.name)}</b><span class="dim">체력 ${Math.round((o.q.en || 0) * 100)}${o.q.yc ? ' · 경고' : ''}</span></button>`).join('');
+    const bn = t.bench.map((p, i) => `<button class="opt ${N.si === i ? 'on' : ''}" data-nv="si" data-i="${i}"><b>${esc(p.sub)} ${esc(p.name)}</b><span class="dim">종합 ${p.ovr || '-'}</span></button>`).join('') || '<div class="dim">남은 교체 선수 없음</div>';
+    const ment = t.tac.ment == null ? 1 : t.tac.ment, MN = ['수비적', '균형', '공격적'];
+    el.innerHTML = `<div class="nvq"><b>교체·전술</b> <span class="dim">교체 ${t.subs}/${mx} · 나갈 선수와 들어갈 선수를 고르세요</span></div><div class="nvopts">${MN.map((n, v) => `<button class="opt ${ment === v ? 'on' : ''}" data-nv="ment" data-v="${v}"><b>${n}</b></button>`).join('')}</div><div class="nvopts"><button class="btn" data-nv="sdo" ${N.so == null || N.si == null || t.subs >= mx ? 'disabled' : ''}>교체하기</button><button class="btn sec" data-nv="close">닫기</button></div>
+      <div class="nvsub"><div><div class="dim">경기장</div>${on}</div><div><div class="dim">벤치</div>${bn}</div></div>`; }
+}
+function nevClick(e) {
+  const b = e.target.closest('[data-nv]'); if (!b || !NEV) return; const N = NEV, m = N.m, a = b.dataset.nv;
+  if (a === 'spd') { N.spd = +b.dataset.v; try { localStorage.setItem('bfm_nevspd', String(N.spd)); } catch (er) {} }
+  else if (a === 'pz') N.paused = !N.paused;
+  else if (a === 'pick') { N.ov = null; nevOv(); m.pick(b.dataset.id); }
+  else if (a === 'auto') { N.ov = null; nevOv(); N.auto = true; if (m.choice) m.pick(m.choice.list[0].id); }
+  else if (a === 'exit') { N.ov = 'ex'; nevOv(); }
+  else if (a === 'exitok') { nevExit(); return; }
+  else if (a === 'subs') { N.ov = 'subs'; N.so = null; N.si = null; nevOv(); }
+  else if (a === 'so') { N.so = +b.dataset.i; nevOv(); }
+  else if (a === 'si') { N.si = +b.dataset.i; nevOv(); }
+  else if (a === 'sdo') { if (N.so != null && N.si != null && m.substitute(N.mi, N.so, N.si)) { N.so = null; N.si = null; } nevOv(); }
+  else if (a === 'ment') { m.setTactic(N.mi, { ment: +b.dataset.v }); nevOv(); }
+  else if (a === 'close') { N.ov = m.choice ? 'ch' : null; nevOv(); }
+  if (NEV) { N.ctl = ''; nevDom(); }
+}
+function nevExit() {                                                 // 관전 중 나가기: 예전 화면의 경기 폐기(exitMatch)와 같게 — 결과 없이 경기 전으로, 경기일은 남아 다시 진행
+  const G = G0(); nevClose(true); G.mm = null; G.wcLast = null; S.mgrGo = false; S.mtab = 'flow'; save(); try { if (isM()) mgrPre(); else playPre(); } catch (e) {} render(); toast('경기를 중단했어요 · 처음부터 다시 진행합니다', 3500);
+}
+function nevClose(keep) { const N = NEV; if (!N) return; cancelAnimationFrame(N.raf); clearTimeout(N.flash); NEV = null; const mt = $('#match'); mt.classList.remove('on', 'nev'); mt.innerHTML = ''; S.matchOpen = false; if (!keep) render(); }
+function nevFinish() {
+  const N = NEV; if (!N) return; let r = null; try { r = neMain().resultOf(N.m); } catch (e) { r = null; }
+  const M = N.M, ok = G0().mm === M && G0().pendingMine === N.pm0; nevClose(true); if (!ok) { render(); return; }
+  if (!r || !Core.applyMineNE(r)) { render(); toast('경기 결과를 정리하지 못했어요 · 경기 전으로 돌아갑니다', 3500); G0().mm = null; save(); return; }   // 화면에서 본 그 경기가 그대로 기록(득점자·도움·카드·평점·MVP). 실패하면 다른 엔진 결과로 바꿔치기하지 않음
+  if (N.md === 'm') S.mgrGo = true; else S.plGo = true; render(); startMatch(); if (MV && !MV.over) { S.mtab = 'flow'; skipMatch(); }
 }
 function startMatch() {
   if (S.matchOpen) return;
@@ -7620,7 +7740,7 @@ document.addEventListener('click', (e) => {
   if (a==='mpre') { mgrPre(); render(); return; }
   if (a==='mxi') { const g0 = G0(), pm = g0.pendingMine; if (pm) S.xiDay = g0.day + ':' + pm.h + ':' + pm.a; mgrPre(); render(); toast('선발 명단을 제출했습니다'); return; }
   if (a==='mtacgo') { S.modal = null; S.modalKind = null; S.tab = 'mtac'; render(); return; }
-  if (a==='mwatch' || a==='msum') { if (NE_SUM) return; S.modal = null; S.modalKind = null; if (a==='msum') { neSumGo('m'); return; } S.mgrGo = true; render(); startMatch(); return; }
+  if (a==='mwatch' || a==='msum') { if (NE_SUM) return; S.modal = null; S.modalKind = null; if (a==='msum') { neSumGo('m'); return; } if (engGet() === 'ne') { nevGo('m'); return; } S.mgrGo = true; render(); startMatch(); return; }
   if (a==='mjob') { Core.mgrTakeJob(+id); S.tab = 'home'; save(); render(); return; }
   if (a==='mpopen') { mgrPanelOpen(); return; }
   if (a==='mpclose') { mgrPanelClose(); return; }
@@ -7708,7 +7828,7 @@ document.addEventListener('click', (e) => {
   else if (a==='mview') { S.mfOpen = false; viewSet(id); if (MV) { PX.ui.render(); msetSync(); } else render(); if (!MV) popup('경기 화면', `‘${VIEW_N[viewNow()]}’ 화면으로 바꿨습니다. 경기 결과에는 영향이 없습니다.`, '🏟', 1800); return; }
   else if (a==='mvm') { S.mfOpen = false; S.vm = id; try { localStorage.setItem('bfm_vm', id); } catch (e) {} if (MV) { MV.hl = id === 'hl' || id === 'mine'; if (!MV.hl) MV.hlFast = false; MV.speed = -1; hlSync(); PX.ui.render(); msetSync(); } return; }
   else if (a==='mspd') { S.mfOpen = false; S.spd = +id; try { localStorage.setItem('bfm_spd', String(S.spd)); } catch (e) {} if (MV) { MV.speed = spdMs(); if (MV.timer && !MV.skipping && !MV.over) { clearInterval(MV.timer); MV.timer = setInterval(tick, MV.speed); } hlSync(); PX.ui.render(); msetSync(); } return; }
-  else if (a==='pwatch' || a==='psum') { if (NE_SUM) return; S.modal = null; S.modalKind = null; if (a==='psum') { neSumGo('p'); return; } S.plGo = true; render(); startMatch(); return; }
+  else if (a==='pwatch' || a==='psum') { if (NE_SUM) return; S.modal = null; S.modalKind = null; if (a==='psum') { neSumGo('p'); return; } if (engGet() === 'ne') { nevGo('p'); return; } S.plGo = true; render(); startMatch(); return; }
   else if (a==='mexit') { exitAskOpen(); return; }
   else if (a==='mexitno') { exitAskClose(); return; }
   else if (a==='mexityes') { exitMatch(); return; }

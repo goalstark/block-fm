@@ -1733,7 +1733,8 @@ function neMineJob() {
     if (M.role === 'start') { let k = mt.xi.findIndex(p => p.slot === m.sub); if (k < 0) k = mt.xi.findIndex(p => p.sub === m.sub); if (k < 0) k = mt.xi.length - 1; const out = mt.xi[k]; mp.slot = out.slot; mp.role = out.role; mt.xi[k] = mp; mt.bench.unshift(Object.assign({}, out, { slot: out.sub })); }
     else { mp.slot = m.sub; mt.bench.unshift(mp); meFrom = M.from; }
     meIn = true; }
-  return { home, away, seed: neSeed(G.day, M.h.id, M.a.id), neutral: !!M.neutral, meIn, meFrom, mineHome: M.mineHome };
+  const cx = M.ctx, dS = (M.h.strength || 60) - (M.a.strength || 60), fav = cx && (cx.t === 'wc' || cx.t === 'nc') && cx.ti !== undefined && cx.g === undefined && Math.abs(dS) >= 5 ? (dS > 0 ? 0 : 1) : null;   // koFav와 같은 조건
+  return { home, away, seed: neSeed(G.day, M.h.id, M.a.id), neutral: !!M.neutral, meIn, meFrom, mineHome: M.mineHome, fav };
 }
 function applyMineNE(r) {                                                                          // 피치 엔진 결과 → 내 경기 기록(득점자·도움·카드·평점·MVP)
   const M = G.mm; if (!M || !r || !r.score) return false; const mi = M.mineHome ? 0 : 1, mp0 = G.me !== null ? me() : null, P = (id) => id == null ? null : (mp0 && id === mp0.id ? mp0 : G.players[id] || null);   // 내 선수는 선수 목록과 따로 있음

@@ -560,3 +560,20 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 #varov .v3v em{font-style:normal;background:rgba(11,22,48,.88);color:#fff;font-weight:900;font-size:20px;padding:4px 14px;border-radius:8px;white-space:nowrap}
 /* 감독 패널 선수별 체력(시안 A) */
 .enw{display:flex;flex-direction:column;gap:5px}.enr{display:flex;justify-content:space-between;align-items:center;gap:6px}.enn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.enx{font-style:normal;font-size:10.5px;font-weight:900;color:#0B0F14;background:#FF9F43;border-radius:6px;padding:2px 6px;white-space:nowrap}.enb{height:6px;border-radius:3px;background:#0A0D12;overflow:hidden}.enb i{display:block;height:100%;border-radius:3px}.env{min-width:26px;text-align:right;font-size:15px}.eno{min-width:22px;text-align:right;font-size:11px}.enb i.e1{background:#4FD1A5}.enb i.e2{background:#FFD23F}.enb i.e3{background:#FF9F43}.enb i.e4{background:#FF5A5F}.env.e1{color:#4FD1A5}.env.e2{color:#FFD23F}.env.e3{color:#FF9F43}.env.e4{color:#FF5A5F}
+/* 피치 엔진 실시간 관전(12/04) */
+#match.on.nev{display:block}
+.nevw{position:absolute;inset:0;display:flex;flex-direction:column;background:#0B0F14;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.nvh{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;background:#161C26;font-weight:800;font-size:14px}
+.nvh .nvt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nvh .nvt:first-child{text-align:right}
+.nvsc{background:#FFD23F;color:#0B0F14;border-radius:8px;padding:2px 10px;font-size:16px}.nvck{color:#93A0B4;font-size:12px;min-width:56px;text-align:right}
+.nvb{flex:1;min-height:0;display:flex;gap:8px;padding:6px}
+.nvp{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}.nvp canvas{border-radius:8px;display:block}
+.nvfl{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:rgba(11,15,20,.88);border:2px solid #FFD23F;color:#FFD23F;font-weight:900;padding:6px 14px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center}.nvfl.on{opacity:1}
+.nvs{width:clamp(200px,34%,320px);display:flex;flex-direction:column;gap:6px;min-height:0}
+.nvlog{flex:1;min-height:0;overflow-y:auto;background:#161C26;border-radius:10px;padding:6px 8px;font-size:12px;line-height:1.45}
+.nvlog .nl{padding:2px 0;border-bottom:1px solid #1E2735}.nvlog .nl b{color:#93A0B4;font-weight:600}.nvlog .goal{color:#FFD23F;font-weight:800}.nvlog .save{color:#8fd3ff}.nvlog .yc,.nvlog .red{color:#ffb27a}
+.nvctl{display:flex;flex-wrap:wrap;gap:5px}.nvctl .btn{min-height:34px;padding:0 9px;font-size:12.5px;border-radius:10px}.nvctl .btn.on{background:#FFD23F;color:#0B0F14}
+.nvov{display:none;position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;background:#0B0F14F2;border-top:2px solid #FFD23F;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));flex-direction:column;gap:8px;z-index:3}.nvov.on{display:flex}
+.nvopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}.nvopts .opt.on,.nvsub .opt.on{border-color:#FFD23F}
+.nvsub{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nvsub>div{display:flex;flex-direction:column;gap:4px;min-width:0}.nvsub .opt{min-height:40px}
+.nevw.nar .nvb{flex-direction:column}.nevw.nar .nvs{width:auto;height:32%}

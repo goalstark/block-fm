@@ -53,6 +53,8 @@
   const MENT_K = { DEC: 1, COM: 1, VIS: 1, POS: 1, MAR: 1, OTB: 1 };
   // 12/04 그록 요구 8·9: 튜닝용 파라미터 표(경기 중 피로·교체·감독이 판단에 주는 영향)
   const TUNE = {
+    shotPos: { W: 1.3, AM: 1.3, CM: 1.25, DM: 1.1 }, shotGateCM: 60,   // 포지션별 슈팅 의지(12/04: 골의 66%가 스트라이커 → 실제 축구처럼 측면·중앙 미드필더도 슈팅), 미드필더 중거리 시작 위치(상대 골문 쪽 60m부터)
+    rtPos: { GK: 0, CB: 0.25, FB: 0.5, DM: 0.3, CM: 0.15, AM: 0.3, W: 0.45, ST: 0.15 },   // 평점 포지션 보정(측정 평균 → 약 6.8)
     fatT: 0.85, fatR: 0.35,   // 경기 중 체력(en)이 0.85 아래로 내려가면 피로도 0→1(0.5에서 최대)
     techFat: 5, mentFat: 9,   // 피로도 최대일 때 기술 능력치 −5, 정신(판단·침착·시야·위치·마크·침투) −9
     tiredRisk: 0.45, tiredSafe: 0.12,   // 피로도에 따라 위험한 선택(스루·드리블·중거리·칩·제치기) 점수 −45%까지, 안전한 짧은 패스·지키기 +12%까지
@@ -180,17 +182,18 @@
       const gkO = o.ps.find(oo => oo.gk && !oo.red), g = goalOf(tm), gd = hyp(g.x - q.x, g.y - q.y);
       const leftSide = tm.dir > 0 ? q.y < W / 2 : q.y > W / 2, footIn = leftSide ? q.foot === 'R' : q.foot === 'L';   // 안쪽 발이면 먼 포스트로 감아 찰 각이 나옴
       // 슈팅: 기본(낮게 깔아)·1대1(강하게·칩슛·골키퍼 제치기)·감아차기
-      if (gd < 31 && u > 64) { let xg = xgAt(tm, q.x, q.y); let blk = 0; o.ps.forEach(oo => { if (oo.red || oo.gk) return; const t = ((oo.x - q.x) * (g.x - q.x) + (oo.y - q.y) * (g.y - q.y)) / (gd * gd); if (t > 0 && t < 1) { const px = q.x + (g.x - q.x) * t, py = q.y + (g.y - q.y) * t; if (hyp(oo.x - px, oo.y - py) < 1.4) blk++; } });
+      const sp = TUNE.shotPos[q.sub] || 1, mid = q.sub === 'CM' || q.sub === 'AM' || q.sub === 'DM';
+      if (gd < (mid ? 33 : 31) && u > (mid ? TUNE.shotGateCM : 64)) { let xg = xgAt(tm, q.x, q.y); let blk = 0; o.ps.forEach(oo => { if (oo.red || oo.gk) return; const t = ((oo.x - q.x) * (g.x - q.x) + (oo.y - q.y) * (g.y - q.y)) / (gd * gd); if (t > 0 && t < 1) { const px = q.x + (g.x - q.x) * t, py = q.y + (g.y - q.y) * t; if (hyp(oo.x - px, oo.y - py) < 1.4) blk++; } });
         const xg0 = xg; xg *= Math.pow(0.38, blk) * (1 - press * 0.3) * (0.85 + A(q.p, 'FIN') / 330);
         const lr = gd > 22 ? (mentOf(tm) === 2 ? 1.35 : 1.05) * (has('long') ? 1.25 : 1) * (stuck ? 1.3 : 1) : (has('fin') ? 1.08 : 1);
-        const mt = mentOf(tm), bar = 0.008 * (mt === 2 ? 0.5 : mt === 0 ? 2 : 1); opts2.push({ k: 'shot', v: (xg < 0.06 ? xg * 0.8 : xg) * (1.05 + press * 0.35) * lr - bar, xg, d: gd });
+        const mt = mentOf(tm), bar = 0.008 * (mt === 2 ? 0.5 : mt === 0 ? 2 : 1); opts2.push({ k: 'shot', v: (xg < 0.06 ? xg * 0.8 : xg) * (1.05 + press * 0.35) * lr * sp - bar, xg, d: gd });
         const between = o.ps.filter(oo => !oo.red && !oo.gk && U(tm, oo.x) > u && Math.abs(oo.y - q.y) < 7).length;
         if (gkO && between === 0 && gd < 20 && u > 84 && !q.rs) { const out = clamp((103 - U(tm, gkO.x)) / 9, 0, 1), hg = hyp(gkO.x - q.x, gkO.y - q.y);
           opts2.push({ k: 'power', v: xg * (0.9 + A(q.p, 'FIN') / 600 + (gd < 11 ? 0.1 : 0)) * 1.05 - bar, xg, d: gd });
           if (gd > 7 && out > 0.25) { const cp = clamp(xg0 * (0.45 + out * 1.0) * (0.6 + A(q.p, 'TEC') / 220), 0.02, 0.6); opts2.push({ k: 'chip', v: cp - bar, xg: cp, d: gd }); }
           if (hg < 9 && hg > 2) { const rp = clamp(0.3 + (A(q.p, 'DRI') + A(q.p, 'AGI') - A(gkO.p, 'REF') - A(gkO.p, 'DEC')) / 220, 0.1, 0.7); opts2.push({ k: 'round', p: rp, v: rp * 0.6 - bar }); } }
         if (footIn && u > 74 && u < 93 && Math.abs(q.y - W / 2) > 5 && Math.abs(q.y - W / 2) < 18 && !q.rs) { const cx = xg0 * Math.pow(0.6, blk) * (0.78 + A(q.p, 'TEC') / 230) * (rf.inside ? 1.2 : 1) * (1 - press * 0.3);
-          opts2.push({ k: 'curl', v: cx * 1.05 * lr - bar, xg: cx, d: gd }); } }
+          opts2.push({ k: 'curl', v: cx * 1.05 * lr * sp - bar, xg: cx, d: gd }); } }
       // 패스(발밑·앞 공간): 짧은 패스 팀은 짧게, 다이렉트 팀은 앞으로, 몰렸으면 반대편으로 전환, 타깃맨은 등지고 내줌
       const tgtMan = (rf.tgt || (q.sub === 'ST' && A(q.p, 'STR') > 74)) && nd < 2.8;
       tm.ps.forEach(r => { if (r === q || r.red) return; const d = hyp(r.x - q.x, r.y - q.y); if (d < 3 || d > 52) return;
@@ -754,7 +757,7 @@
         const seen = new Set(); players.forEach(p2 => { if (seen.has(p2) || !p2._st) return; seen.add(p2); const st = p2._st, mins = Math.max(1, (st.off == null ? endMin : st.off) - (st.on || 0)), share = Math.min(1, mins / 90), gk = (p2.slot || p2.sub) === 'GK', def = ['CB', 'FB', 'DM'].includes(p2.slot || p2.sub);
           const acc = st.pa ? st.pc / st.pa : 0.8; let r = 6.05 + st.g * 1.0 + st.as * 0.6 + st.kp * 0.18 + st.sot * 0.08 + (acc - 0.8) * 2 * Math.min(1, st.pa / 25) + Math.min(st.pc, 70) * 0.002 + st.tk * 0.1 + st.int * 0.06 + st.clr * 0.04 + st.blk * 0.12 + st.air * 0.04 + st.drb * 0.07 - st.drbL * 0.04 - st.lost * 0.035 - st.fo * 0.05 + st.fd * 0.03 - st.yc * 0.3 - st.rc * 1.3;
           if (gk) r += st.sv * 0.3 - st.ga * 0.28 + (st.ga === 0 && share > 0.6 ? 0.6 : 0); else if (def) r += -st.ga * 0.1 + (st.ga === 0 && share > 0.6 ? 0.35 : 0);
-          r += clamp(d, -3, 3) * 0.12 * share; r = 6.0 + (r - 6.0) * (0.55 + 0.45 * share);
+          r += (TUNE.rtPos[p2.slot || p2.sub] || 0) + clamp(d, -3, 3) * 0.12 * share; r = 6.0 + (r - 6.0) * (0.55 + 0.45 * share);
           res.push({ ti: t2.ti, id: p2.id, start: (st.on || 0) === 0, name: p2.name, pos: p2.slot || p2.sub, me: !!p2.me, mins, rating: +clamp(r, 4, 10).toFixed(1), st: Object.assign({}, st, { heat: undefined }), heat: st.heat }); }); });
       return res;
     };
@@ -767,10 +770,15 @@
   // 내 경기 결과만 계산(웹 워커·장기 시뮬 공용): 내 선택 장면은 엔진이 가장 좋게 보는 선택으로. 기록에 필요한 것만 돌려줌
   function runMine(home, away, o) {
     o = o || {}; const auto = (list) => list.slice().sort((a, b) => ((b.op && b.op.v) || b.p) - ((a.op && a.op.v) || a.p))[0];
-    const m = create(home, away, { seed: o.seed, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd();
+    let m = create(home, away, { seed: o.seed, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd();
+    if (o.fav === 0 || o.fav === 1) { const up = o.fav === 0 ? m.score[1] > m.score[0] : m.score[0] > m.score[1], h = (Math.imul(o.seed >>> 0, 2654435761) >>> 0) % 1000;   /* 국가대항전 토너먼트 강팀 보정(core koFav와 같은 규칙): 약팀이 이기면 30% 확률로 한 번 더 */
+      if (up && h < 300) { m = create(home, away, { seed: (o.seed + 7919) >>> 0, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd(); } }
+    return resultOf(m);
+  }
+  function resultOf(m) {                                               // 끝난 경기 → 기록용 결과(결과만 보기·실시간 관전 공용)
     const rt = m.ratings().map(x => ({ ti: x.ti, id: x.id, start: x.start, me: x.me, mins: x.mins, rating: x.rating, g: x.st.g, as: x.st.as, sh: x.st.sh, kp: x.st.kp })), mv = m.mvp();
     return { score: m.score.slice(), ev: m.ev.filter(e => e.k === 'goal' || e.k === 'yc' || e.k === 'red' || e.k === 'sub'), rt, mvp: mv ? { id: mv.id, ti: mv.ti, me: mv.me } : null, poss: m.poss(), stats: m.stats.map(st => ({ sh: st.sh, sot: st.sot, xg: +st.xg.toFixed(2), co: st.co, fo: st.fo, yc: st.yc })) };
   }
-  const NE = { create, runMine, L, W, PREF_KO };
+  const NE = { create, runMine, resultOf, L, W, PREF_KO };
   if (typeof module !== 'undefined') module.exports = NE; else root.NE = NE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
