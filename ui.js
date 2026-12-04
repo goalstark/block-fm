@@ -2261,8 +2261,8 @@ function neMineWorker(j) {
 // ----- 실시간 관전: 피치 엔진(engine3) 상태를 그대로 그림 (12/04 "엔진 3으로 가" 3단계) — 결과는 화면이 아니라 엔진이 정함 -----
 let NEV = null, NE_MAIN = null;
 function neMain() { if (NE_MAIN) return NE_MAIN; try { const el = document.getElementById('ne-src'); if (!el) return null; const g = {}; new Function('globalThis', 'module', el.textContent)(g, undefined); NE_MAIN = g.NE || null; } catch (e) { NE_MAIN = null; } return NE_MAIN; }
-const NEV_SP = [10, 20, 40, 80];   // 경기 1초를 화면 몇 배로(20배면 90분 ≈ 4분 30초)
-function nevSpd() { try { const v = +localStorage.getItem('bfm_nevspd'); return NEV_SP.includes(v) ? v : 20; } catch (e) { return 20; } }
+const NEV_SP = [1, 1.5, 2, 3, 5];   // 관전 속도(12/05 대표님: 1배·1.5배·2배처럼 실제 경기 속도부터). 1배면 90분 그대로, 2배면 45분. 빨리 넘기려면 '결과까지'
+function nevSpd() { try { const v = +localStorage.getItem('bfm_nevspd'); return NEV_SP.includes(v) ? v : 1; } catch (e) { return 1; } }
 function nevGo(md) {
   if (NE_SUM || S.matchOpen) return; const NEm = neMain(), g0 = G0();
   const old = () => { if (md === 'm') S.mgrGo = true; else S.plGo = true; render(); startMatch(); };   // 피치 엔진을 못 쓰면 예전 방식 화면
