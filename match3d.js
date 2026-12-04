@@ -502,6 +502,7 @@ const V3D = (() => {
       { const A = MV.aim; if (isHold && A && A.s === pre && A.i === i) { want = angTo(x, z, wx(A.x), wz(A.y)); extra.quick = 1; } }                // B3 차기 전: 차는 방향으로 몸 정렬
       if (!isHold && MV.jk && MV.jk[pre + i] > MV.t) { const sg = (wz(by) - z) * (atkDir(pre) > 0 ? 1 : -1) > 0 ? 1 : -1; want = toBall + sg * Math.PI / 4; extra.jockey = 1; }   // B6 옆으로 선 지연 자세(터치라인 쪽을 열어 줌)
       if (r.st.kYT > 0) { r.st.kYT -= dt; if (!isHold || r.st.kick > 0) { want = r.st.kYaw; extra.quick = 2; } }   // 킥 직후: 찬 방향 유지
+      if (isHold && typeof btgOf === 'function' && btgOf(pre, i) && Math.hypot(c.vx || 0, c.vy || 0) < 2.5) want = goalYaw + Math.PI;   // 골대를 등지고 버티는 선수: 우리 골문 쪽을 봄
       if (thr && thr.s === pre && thr.tk === i) { extra.throw = true; extra.throwT = clamp((thr.t || 0) / (thr.dur || 1.5), 0, 1); want = toBall; }
       place(r, c.x, c.y, c.vx || 0, c.vy || 0, dt, bx, by, extra, want); if (r.me) meR = r;
     });

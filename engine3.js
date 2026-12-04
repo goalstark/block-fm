@@ -46,7 +46,8 @@
   function prefsOf(p, sub) { if (p.prefs && p.prefs.length) return p.prefs; const c = (PREF_POS[sub] || PREF_POS.CM).map(k => [k, PREF_AT[k].reduce((s, a) => s + ((p.a && p.a[a]) || 50), 0) / PREF_AT[k].length]).sort((a, b) => b[1] - a[1]); return c.slice(0, 2).map(x => x[0]); }
   const CK_KO = { near: '니어포스트로 짧게', far: '파포스트로 길게', spot: '페널티 지점으로', early: '얼리 크로스', low: '낮고 빠른 땅볼 크로스', cutback: '컷백', edge: '박스 바깥으로' };
   const FAM = { GK: { GK: 1, CB: 0.2, FB: 0.2, DM: 0.2, CM: 0.2, AM: 0.2, W: 0.2, ST: 0.2 }, CB: { GK: 0.1, CB: 1, FB: 0.85, DM: 0.85, CM: 0.6, AM: 0.4, W: 0.35, ST: 0.3 }, FB: { GK: 0.1, CB: 0.8, FB: 1, DM: 0.7, CM: 0.7, AM: 0.55, W: 0.85, ST: 0.4 }, DM: { GK: 0.1, CB: 0.85, FB: 0.7, DM: 1, CM: 0.92, AM: 0.75, W: 0.55, ST: 0.4 }, CM: { GK: 0.1, CB: 0.6, FB: 0.65, DM: 0.93, CM: 1, AM: 0.93, W: 0.8, ST: 0.55 }, AM: { GK: 0.1, CB: 0.4, FB: 0.5, DM: 0.7, CM: 0.93, AM: 1, W: 0.92, ST: 0.85 }, W: { GK: 0.1, CB: 0.35, FB: 0.8, DM: 0.5, CM: 0.8, AM: 0.93, W: 1, ST: 0.85 }, ST: { GK: 0.1, CB: 0.3, FB: 0.35, DM: 0.4, CM: 0.6, AM: 0.92, W: 0.9, ST: 1 } };
-  const SAVE0 = 0.31;
+  const SHOT_ERR = 1.33;   // 12/04 보정: 슛 방향 오차 배율(유효슈팅이 실제보다 많던 것)
+  const SAVE0 = 0.35;   // 12/04 보정: 0.31 → 0.35 (경기당 골 3.2 → 2.8~2.9 목표, 유효슈팅 11 → 9)
   const PHYS_K = { PAC: 1, STA: 1, STR: 1, AGI: 1, JUM: 1 };
   const A = (p, k) => (((p.a && p.a[k]) || 50) * (PHYS_K[k] ? 1 : (p._fam == null ? 1 : 1 - (1 - p._fam) * 0.22))) + (p._form || 0) - (p._tired || 0) * (k === 'PAC' || k === 'STA' || k === 'AGI' || k === 'DEC' ? 1 : 0.4);   // 능력치 × 포지션 숙련도(기술·정신) + 그날 컨디션 − 피로
   function fitErr(q, tac) {                                       // 팀 약속과 선수의 궁합: 지시가 요구하는 능력이 모자라면 실행 오차가 커짐(엇박자)
@@ -271,7 +272,7 @@
       const b = m.ball, tm = m.teams[q.ti], g = goalOf(tm), d = hyp(g.x - q.x, g.y - q.y), [, nd] = nearestOpp(q), press = mode === 'fk' ? 0 : clamp((5 - nd) / 4, 0, 1);
       const gk = opp(q.ti).ps[0], side = gk.y < W / 2 ? 1 : -1; let aimY = W / 2 + side * (GH - 0.4) * (d > 16 ? 0.35 + R() * 0.45 : 0.55 + R() * 0.4);
       const ot = (q.oneT ? 1.15 : 1) * (q.boost ? 0.85 : 1); q.oneT = false; q.boost = false;
-      let err = (0.07 + (1 - A(q.p, 'FIN') / 100) * 0.095 + (1 - A(q.p, 'COM') / 100) * 0.035 + press * 0.06 + d / 550) * ot, sp = 20 + A(q.p, 'FIN') / 100 * 8 + (d > 20 ? 3 : 0), z0 = 0.2, vz = null, cv = 0;
+      let err = (0.07 + (1 - A(q.p, 'FIN') / 100) * 0.095 + (1 - A(q.p, 'COM') / 100) * 0.035 + press * 0.06 + d / 550) * ot * SHOT_ERR, sp = 20 + A(q.p, 'FIN') / 100 * 8 + (d > 20 ? 3 : 0), z0 = 0.2, vz = null, cv = 0;
       if (!mode) vz = clamp(0.6 + d * 0.07 + gauss() * (1.0 + err * 6), 0, 7);   // 낮게 깔아 구석으로
       if (mode === 'power') { err *= 1.3; sp += 5; vz = clamp(1.5 + d * 0.1 + gauss() * (1.8 + err * 8), 0, 9); }   // 강하게: 빠르지만 덜 정확
       if (mode === 'curl') { aimY = W / 2 + (q.y < W / 2 ? 1 : -1) * (GH - 0.35); err = 0.06 + (1 - A(q.p, 'TEC') / 100) * 0.1 + (1 - A(q.p, 'FIN') / 100) * 0.04 + press * 0.05 + d / 600; sp = 21 + A(q.p, 'TEC') / 100 * 4; vz = 2.2 + d * 0.06 + gauss() * 0.8; }   // 감아차기: 먼 포스트 구석

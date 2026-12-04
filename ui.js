@@ -981,7 +981,7 @@ function retarget(M) {
             if (fin && FTS[sub] && !isH) { const t = FTS[sub]; const ty = t[1] === 0 ? (sub === 'W' ? (cutIn > 10 ? (wideY > 0 ? 17 : 47) : (wideY > 0 ? 9 : 55)) : sub === 'FB' ? (wideY > 0 ? 10 : 54) : f[1] * 0.64) : 32 + (i % 2 ? 1 : -1) * t[1]; u = u * 0.3 + t[0] * 0.7; y = y * 0.3 + ty * 0.7; }
             if (hp && !isH) { const hu = uOf(hp.x, d), dx = hu - u, dy = hp.y - y, dist = Math.hypot(dx, dy);
               if (dist > 9 && (sub === 'AM' || sub === 'CM' || sub === 'DM' || sub === 'W')) { const k = clampN((A('VIS') + A('PAS') - 80) / 260, 0.05, 0.4); u += dx * k; y += dy * k; } }
-            if (isH && (!MV.paused || MV.pg)) { if (MV.pg && hp) { u = Math.max(u + 16, uOf(hp.x, d) + 15); if (!(MV.pg.pp && MV.pg.pp.as)) y = hp.y + (32 - hp.y) * 0.35; else y = hp.y; sprint = true; } else { u += MV.pg ? 16 : 7; const cr = MV.carry; if (!MV.pg && cr && cr.s === pre && cr.i === i && cr.until > MV.t) { u += PX_CFG.carry.push; if (ball > 50) y += ((Math.abs(y - 32) > 18 ? (y < 32 ? 21 : 43) : 32) - y) * PX_CFG.carry.inward; } } }                                                     // 공 가진 선수는 드리블로 전진
+            if (isH && (!MV.paused || MV.pg) && !btgOf(pre, i) && !(MV.dbL && MV.dbL.s === pre && MV.dbL.i === i)) { if (MV.pg && hp) { u = Math.max(u + 16, uOf(hp.x, d) + 15); if (!(MV.pg.pp && MV.pg.pp.as)) y = hp.y + (32 - hp.y) * 0.35; else y = hp.y; sprint = true; } else { u += MV.pg ? 16 : 7; const cr = MV.carry; if (!MV.pg && cr && cr.s === pre && cr.i === i && cr.until > MV.t) { u += PX_CFG.carry.push; if (ball > 50) y += ((Math.abs(y - 32) > 18 ? (y < 32 ? 21 : 43) : 32) - y) * PX_CFG.carry.inward; } } }                                                     // 공 가진 선수는 드리블로 전진
             if (!isH) { const pmv = MV.pm && MV.pm[pre + i], rn = MV.runs && MV.runs[pre + i];                       // 패스 앤 무브 / 미리 뛰는 침투
               if (rn && rn.t0 <= MV.t && rn.until > MV.t) { u = rn.tu; y = rn.ty; sprint = true; } else if (pmv && pmv.until > MV.t) { u = pmv.u; y = pmv.y; sprint = true; } }
             if (!isH) { const rn2 = MV.runs && MV.runs[pre + i]; u = Math.min(u, line[pre] + (rn2 && rn2.early && rn2.t0 <= MV.t && rn2.until > MV.t ? PX_CFG.run.earlyAhead : 0.5)); }                                                  // 오프사이드 라인 지킴(공이 나에게 나가면 아래 '받으러 감'에서 풀림)
@@ -1008,6 +1008,8 @@ function retarget(M) {
   try { if (MV.poss) atkSupport(M, MV.poss); } catch (e) {}
   try { if (MV.poss) shapeAtk(M, MV.poss); } catch (e) {}
   try { tacFoul(M); } catch (e) {}
+  { const L = MV.dbL; if (L && L.k === 'th' && MV.tgt && MV.tgt[L.s] && MV.tgt[L.s][L.i] && MV.holder && MV.holder.s === L.s && MV.holder.i === L.i) MV.tgt[L.s][L.i] = { x: L.x, y: L.y < 32 ? -0.4 : 64.4, sprint: true }; }   /* 스로인: 공 옆 터치라인 밖으로 가서 던짐 */
+  { const L = MV.dbL; if (L && L.k !== 'th' && MV.tgt && MV.tgt[L.s] && MV.tgt[L.s][L.i] && MV.holder && MV.holder.s === L.s && MV.holder.i === L.i) { const dk = L.s === 'm' ? dM_(M) : -dM_(M); MV.tgt[L.s][L.i] = { x: L.x - dk * 1.1, y: L.y, sprint: Math.hypot((MV.pos[L.s][L.i] || { x: L.x }).x - L.x, (MV.pos[L.s][L.i] || { y: L.y }).y - L.y) > 4 }; } }   /* 멀면 뛰어서 공 앞으로 */   // 세트피스 키커: 공 바로 뒤에 서서 참
   if (MV.cele || MV.regroup > 0 || (MV.goalRes && !MV.intro && !MV.pg)) applyCele(M); else if (MV.sp) applySp(M);   // 킥오프 대기 중엔 모두 자기 진영 킥오프 자리로
   if (MV.pg) pgTargets(M);
   if (MV.force) for (const k in MV.force) { const F = MV.force[k], tg = MV.tgt[k[0]]; if (tg && tg[+k.slice(1)]) tg[+k.slice(1)] = { x: F.x, y: F.y, sprint: !MV.introWalk }; }   // 장면 진입: 목표 위치로 전력 질주
@@ -1069,8 +1071,9 @@ function pmChoose(s, pi, ri) { const M = G0().mm; if (!M || !MV.pos) return; con
   const pick = softPick(opts, C.tau); if (!pick) return; cntAdd('pm_' + pick.k); if (pick.k === 'home') return;
   const dur = C.durMin + rnd2() * (C.durMax - C.durMin); (MV.pm || (MV.pm = {}))[s + pi] = { u: pick.u, y: pick.y, until: MV.t + dur, k: pick.k };
   if (pick.k === 'onetwo') (MV.pmw || (MV.pmw = {}))[s + pi] = MV.t + dur; }
-function passTo(s, i, sp) { const h0 = MV.holder; pstatPass(h0, s, i); MV.rt = 0;   // 패스 순간 바로 목표 다시 계산(받는 선수 즉시 출발)
-  if (h0 && MV.st && !MV.pg) { const t0 = MV.st[h0.s]; t0.pa++; if (h0.s !== s) t0.pm++; if (h0.s === 'm' && MV.mst[h0.i] && MV.mst[h0.i].me) { MV.my.pa++; if (s !== 'm') MV.my.pm++; } }
+function stealTo(s, i, sp) { MV.nps = 1; try { passTo(s, i, sp); } finally { MV.nps = 0; } }   // 태클·몸싸움·골키퍼가 덮친 공: 공은 넘어가지만 패스 기록(시도·실패)에는 넣지 않음
+function passTo(s, i, sp) { const h0 = MV.holder; MV.dbL = null; pstatPass(h0, s, i); MV.rt = 0;   // 패스 순간 바로 목표 다시 계산(받는 선수 즉시 출발)
+  if (h0 && MV.st && !MV.pg && !MV.nps) { const t0 = MV.st[h0.s]; t0.pa++; if (h0.s !== s) t0.pm++; if (h0.s === 'm' && MV.mst[h0.i] && MV.mst[h0.i].me) { MV.my.pa++; if (s !== 'm') MV.my.pm++; } }
   if (h0 && h0.s === s && MV.pg && MV.pg.s === s && MV.pg.si === i) MV.pg.kN = MV.rbN || 0;
   try { const M0 = G0().mm, q0 = h0 && MV.pos[s][h0.i], q1 = MV.pos[s][i]; if (M0 && q0 && q1 && h0.s === s && i !== 0) { const dd = s === 'm' ? dM_(M0) : -dM_(M0); if (uOf(q1.x, dd) < uOf(q0.x, dd) - 6) MV.trig = { s: s === 'm' ? 'o' : 'm', until: MV.t + 1.8, k: '백패스' }; } } catch (e) {}   // 4단계 압박 신호: 뒤로 돌리는 패스가 나가면 상대가 같이 조여 옴   // VAR 판독: 득점자에게 패스가 나간 순간(리플레이 기록 번호)
   const ps = h0 && sideOf(h0.s)[h0.i]; MV.act = { k: 'pass', to: { s, i }, sp: sp * 0.78, pas: ps ? PA(ps, 'PAS') : 55, from: h0 ? h0.s : null }; MV.holder = null;
@@ -1112,12 +1115,16 @@ function laneCheck(M, A2, tx, ty) {                                             
   const os = A2.from === 'm' ? 'o' : 'm', x0 = A2.x0, y0 = A2.y0, vx = tx - x0, vy = ty - y0, L2 = vx * vx + vy * vy; if (L2 < 36) return;
   let best = null;
   MV.pos[os].forEach((q, j) => { if (j === 0 || !q || MV.red[os + j]) return; const t = ((q.x - x0) * vx + (q.y - y0) * vy) / L2; if (t < 0.12 || t > 0.92) return; const dist = Math.hypot(x0 + vx * t - q.x, y0 + vy * t - q.y); if (dist > 2.6) return;
-    const p = sideOf(os)[j], pr = (1 - dist / 2.6) * 0.26 * (0.5 + (PA(p, 'POS') + PA(p, 'AGI') + PA(p, 'TAK')) / 300) * clampN(44 / A2.sp, 0.7, 1.4) * (1 + (TK(os).press - 1) * 0.12);
+    const p = sideOf(os)[j], boxIn = (() => { const dA = A2.from === 'm' ? dM_(M) : -dM_(M), uu = uOf(tx, dA); return uu > 82 && Math.abs(ty - 32) < 22; })(), pr = (boxIn ? 1.1 : 1) * (1 - dist / 2.6) * 0.26 * (0.5 + (PA(p, 'POS') + PA(p, 'AGI') + PA(p, 'TAK')) / 300) * clampN(44 / A2.sp, 0.7, 1.4) * (1 + (TK(os).press - 1) * 0.12);
     if (rnd2() < pr && (!best || dist < best.dist)) best = { j, dist }; });
   if (best && rnd2() < 0.05 && canStage()) { const q = MV.pos[os][best.j], dA = A2.from === 'm' ? dM_(M) : -dM_(M); if (q && uOf(q.x, dA) < 78) { MV.handReq = { s: os, i: best.j, t: MV.t }; MV.act = null; lbl('핸드볼!'); MV.ball.x = q.x; MV.ball.y = q.y; foulScene(M, { s: A2.from, p: sideOf(os)[best.j], at: { x: q.x, y: q.y } }); return; } }
   if (best) { const t0 = MV.st && MV.st[A2.from]; if (t0) t0.pm++; A2.to = { s: os, i: best.j }; A2.lane = 1; { const iq = MV.pos[os][best.j]; if (iq) { A2.px = iq.x; A2.py = iq.y; } } (MV.cnt || (MV.cnt = {})).lane = ((MV.cnt || {}).lane || 0) + 1; lbl('인터셉트!'); }
 }
-function shoot(M, out, sty, fix) {                                                    // fix: 결과 문구가 이미 정해진 슛(내 선택 장면) → 화면 결과를 바꾸지 않음
+function missOut(gd, nd, ay, fin) {   // 골이 아닌 슛의 결과: 가까우면 골키퍼가 막거나 수비가 몸으로 막음(빈 골문 옆으로 빗나가는 장면 X), 멀수록 빗나감도 섞임
+  const r = rnd2(); if (gd < 12) return nd < 3 ? (r < 0.6 ? 'block' : 'save') : (r < 0.86 ? 'save' : ay > 10 && r < 0.96 ? 'wide' : 'post');
+  if (gd < 18) return r < 0.5 - fin ? 'save' : r < 0.72 ? (nd < 3 ? 'block' : 'wide') : r < 0.97 ? 'block' : 'post';
+  return r < 0.42 - fin ? 'save' : r < 0.7 - fin ? 'wide' : r < 0.97 ? 'block' : 'post'; }
+function shoot(M, out, sty, fix) { MV.dbL = null;                                                    // fix: 결과 문구가 이미 정해진 슛(내 선택 장면) → 화면 결과를 바꾸지 않음
   const fix0 = out;
   const h = MV.holder, s = h.s, d = s === 'm' ? dM_(M) : -dM_(M), os = s === 'm' ? 'o' : 'm', cur = MV.pos[s][h.i], gx = d > 0 ? 99 : 1;
   let t = { x: gx, y: 32 }, to = null;
@@ -1185,6 +1192,7 @@ function energy(pre, i) { const e = enRec(pre, i); if (!e) return 100; const p =
 function A2k(p, k) { return PA(p, k); }
 function gdOf(pre) { try { const M = G0().mm; if (!M || !MV) return 0; const ok = e => e.shown && e.min <= MV.min; const g = M.evMine.filter(ok).length - M.evOpp.filter(ok).length; return pre === 'm' ? g : -g; } catch (e) { return 0; } }   // 화면 기준 점수 차(그 팀 입장)
 function sitN(k, key, gap) { const L = MV.sitL || (MV.sitL = {}), kk = key || k; if (gap != null && (L[kk] || -99) > MV.t - gap) return; L[kk] = MV.t; cntRaw('sit_' + k); }   // 전술 상황 횟수(검증용)
+function btgOf(s, i) { const B = MV && MV.btg; return !!(B && !MV.pg && !MV.momentOpen && B.s === s && B.i === i && MV.t - B.t < 4); }   /* 골·기회·내 차례 장면에선 무시 */   // 골대를 등지고 공을 받은 상태(돌아서거나 내줄 때까지)
 function efOf(pre, i) { const v = MV.efv && MV.efv[pre] && MV.efv[pre][i]; return v == null ? 1 : v; }   // 지친 정도 반영 계수(0~1): 체력 92 이상 1, 45 이하 0
 function nA(p, k) { return clampN((PA(p, k) - 50) / 30, -1, 1); }                            // 능력치 정규화(-1~1)
 function prOf(dist) { for (const [dd, v] of PX_CFG.press) if (dist < dd) return v; return 0; }
@@ -1239,7 +1247,9 @@ function decide(M) {
   if (pg) {
     if (pg.pen) { MV.dec = 0.5; return; }
     let P = pg.pp || PAT.solo; const sci = pg.si, asi = pg.as;
-    const fin = (st) => { MV.fin = 0; shoot(M, pg.ng || 'goal', st || P.fin); };
+    const ngOut = () => { if (!pg.ng || pg.ngK === 'pt' || pg.ngK === 'x' || pg.ngK === 'sv') return pg.ng; let nd0 = 99; oarr.forEach((q, j) => { if (j && q && !MV.red[os + j]) nd0 = Math.min(nd0, Math.hypot(q.x - cur.x, q.y - cur.y)); }); const o = gd < 12 ? (nd0 < 3 ? 'block' : 'save') : pg.ng === 'wide' && gd < 18 ? 'save' : pg.ng; pg.ng = o; return o; };   /* 바꾼 결과를 장면 기록 문구에도 반영 */   // 골이 아닌 기회 장면: 가까운 거리에선 빗나감 대신 선방·블록
+    const fin = (st) => { MV.fin = 0; shoot(M, pg.ng ? ngOut() : 'goal', st || P.fin); };
+    if (pg.ng && h.i === sci && ['long', 'curve', 'powerLow', 'edgeVolley'].includes(pg.pat) && gd < 26 && gd > 14 && Math.abs(cur.y - 32) < 20) { fin(); return; }   /* 골이 아닌 중거리 기회: 박스 밖에서 바로 슛(골문 앞까지 몰고 들어가 놓치는 장면 X) */
     const scU = sci > 0 && MV.pos[s][sci] ? uOf(MV.pos[s][sci].x, d) : 100;
     const fwdPass = (wide) => { const t = pickBy(mates.filter(m => m.i && m.pu > u - 6), m => Math.exp(-m.dist / 22) * (m.pu > u ? 2 : 0.6) * m.open * (wide && Math.abs(m.q.y - 32) > 18 ? 2.2 : 1) * (m.i === sci || m.i === asi ? 2.5 : m.pu > Math.max(66, scU + 6) ? 0.08 : 1)); if (t) passTo(s, t.i, 44); else MV.dec = 0.4; };   // 득점자보다 한참 앞선 무관한 선수에게는 거의 안 줌(받고 나서 뒤로 돌리는 장면 방지)
     const zoneOK = (c, Z) => { if (!Z) return true; const uu = uOf(c.x, d); if (uu < Z[1] - 7) return false; if (Z[0] === 'w') return c.y < 17 || c.y > 47; if (Z[0] === 'w2') return uu > 88 && (c.y < 20 || c.y > 44); return true; };
@@ -1249,7 +1259,7 @@ function decide(M) {
     if (pg.t > (P.dead ? 12 : pg.off === 'off' && !pg.deliv ? 10 : 7) && !pg.fb) { pg.fb = 1; pg.dd = 1; pg.pp = PAT.solo; P = pg.pp; }                   // 패턴이 안 풀리면 단독 돌파로 마무리
     if (h.i === 0) { const inv = (m) => m.i === sci || m.i === asi, t = pickBy(mates.filter(m => m.i), m => inv(m) && m.pu < 66 ? 3 * m.open : m.pu < 55 ? Math.exp(-m.dist / 22) * m.open : 0.01); if (t) passTo(s, t.i, t.dist > 30 ? 50 : 40); else MV.dec = 0.5; return; }   // 골 장면 골키퍼: 득점·도움 선수나 수비·미드필더에게 — 득점과 무관한 전방 공격수에게 한 번에 차서 1대1 만들지 않게
     { const sq = sci > 0 && MV.pos[s][sci];
-      if (pg.ng && h.i !== sci && h.i !== 0 && u > 74 && Math.abs(cur.y - 32) < 18) { shoot(M, pg.ng); return; }   // 기회 장면: 골문 앞에서 공을 잡은 선수가 그대로 슛(뒤로 돌리지 않음)
+      if (pg.ng && h.i !== sci && h.i !== 0 && u > 74 && gd > 13 && Math.abs(cur.y - 32) < 18) { shoot(M, ngOut()); return; }   // 기회 장면: 골문 앞에서 공을 잡은 선수가 그대로 슛(뒤로 돌리지 않음)
       if (sq && h.i !== sci && !pg.ng && ['long', 'curve', 'powerLow', 'edgeVolley'].includes(pg.pat) && !pg.rbk && u > 76 && Math.abs(cur.y - 32) < 16) { const vx = (d > 0 ? 99 : 1) - cur.x, vy = 32 - cur.y, L2 = vx * vx + vy * vy || 1, inLane = oarr.some((q, j) => { if (!j || !q || MV.red[os + j]) return false; const tt = ((q.x - cur.x) * vx + (q.y - cur.y) * vy) / L2; return tt > 0.02 && tt < 0.8 && Math.hypot(cur.x + vx * tt - q.x, cur.y + vy * tt - q.y) < 3.2 && Math.hypot(q.x - cur.x, q.y - cur.y) < 14; });
         if (inLane) { pg.rbk = 1; shoot(M, 'block'); return; } }   // 슛 길목에 수비가 있을 때만(막힌 공이 득점자에게)   // 중거리 골 장면인데 다른 선수가 골문 앞이면: 뒤로 돌리지 않고 슛 → 수비 맞고 득점자에게
       // 득점자가 아닌 선수가 골문 앞 1대1(중앙·노마크)이면 뒤로 돌리지 않고 직접 슛 → 선방 → 튀어나온 공을 득점자가 마무리
@@ -1291,6 +1301,7 @@ function decide(M) {
     fwdPass(false); return;
   }
   // 데드볼 재개(코너킥·프리킥·스로인): 킥 종류에 맞게 연결
+  if (MV.dbL && MV.dbL.s === s && h.i === MV.dbL.i && Math.hypot(cur.x - MV.dbL.x, cur.y - MV.dbL.y) > 1.9) { if (MV.t - MV.dbL.t < 6) { MV.dec = 0.15; return; } MV.dbL = null; MV.dec = 0.5; return; }   /* 6초 안에 못 오면 공을 키커 발로 굴려 준 뒤 참(떨어진 곳에서 차지 않게) */   // 키커가 공 앞에 설 때까지 기다림(최대 약 3초)
   if (MV.rk) { const rk = MV.rk; MV.rk = null;
     if (rk.s === s && h.i === rk.tk && h.i !== 0) {
       const box = mates.filter(m => m.i && m.pu > 82 && Math.abs(m.q.y - 32) < 20), hd = (m) => (1 + (PA(m.who, 'HEA') - 50) / 60 + m.open) * (prefOf(m.who, 'head') ? 1.8 : 1);
@@ -1336,11 +1347,12 @@ function decide(M) {
     if (MV.act && MV.act.k === 'pass' && MV.act.from === MV.act.to.s && (LOFT[tag] || tag === '롱패스')) aerialDuel(M, MV.act, d); else if (MV.act && MV.act.k === 'pass' && MV.act.from === MV.act.to.s && MV.act.px != null && !MV.act.cross && !/크로스/.test(tag || '') && uOf(MV.act.px, d) > u + 8) gkSweep(M, MV.act, d); };   // 수비 뒤로 넘어가는 앞쪽 패스는 골키퍼가 먼저 나올 수 있음   // 찬 순간 도착 지점 확정 → 받는 선수 즉시 그 지점으로
   if (ni >= 0 && nd < 2.4 && rnd2() < 0.22 && !(MV.duelT && MV.t - MV.duelT < 2)) {        // 몸싸움: 바짝 붙었을 때 힘 대결
     MV.duelT = MV.t; MV.duel = { a: { s, i: h.i }, b: { s: os, i: ni }, t: MV.t };
-    if (PA(foe, 'STR') + rnd2() * 30 > PA(who, 'STR') + PA(who, 'BAL') * 0.2 + rnd2() * 30) { lbl(pick3(['어깨로 밀어 중심을 무너뜨렸다!', '몸싸움으로 밀어내고 공을 빼앗았다', '어깨 싸움에서 이겨 공을 따냈다'])); MV.frz = MV.frz || {}; MV.frz[s + h.i] = MV.t + 0.9; MV.duel.win = 'b'; passTo(os, ni, 30); return; }
+    if (PA(foe, 'STR') + rnd2() * 30 > PA(who, 'STR') + PA(who, 'BAL') * 0.2 + rnd2() * 30) { lbl(pick3(['어깨로 밀어 중심을 무너뜨렸다!', '몸싸움으로 밀어내고 공을 빼앗았다', '어깨 싸움에서 이겨 공을 따냈다'])); MV.frz = MV.frz || {}; MV.frz[s + h.i] = MV.t + 0.9; MV.duel.win = 'b'; stealTo(os, ni, 30); return; }
     lbl(pick3(['어깨로 버텨내며 공을 지켰다', '몸으로 막아서며 공을 지킨다', '등지고 버텨낸다'])); MV.duel.win = 'a'; MV.dec = 0.35; return; }
-  if (ni >= 0 && nd < 3.2 && rnd2() < Math.min(0.6, lose * 1.7)) { if (u > 28 && !(u > 82 && Math.abs(cur.y - 32) < 22) && rnd2() < 0.2 && canStage()) { (MV.cnt || (MV.cnt = {})).foul = ((MV.cnt || {}).foul || 0) + 1; MV.frz = MV.frz || {}; MV.frz[s + h.i] = MV.t + 1.2; MV.slideReq = { s: os, i: ni, t: MV.t }; foulScene(M, { s, p: sideOf(os)[ni] }); return; } if (u > 82 && Math.abs(cur.y - 32) < 22 && rnd2() < 0.18 && canStage() && !MV.skipping) fxShow(`<div class="gb">✅</div><div class="gs">정당한 태클 — 페널티 아님</div>`, 'save', 1100, false);
+  const boxD = !MV.pg && u > 78 && Math.abs(cur.y - 32) < 24;   /* 우리 박스 앞·안에서는 수비가 더 적극적으로 발을 뻗음(골대 앞까지 쉽게 못 가게) */
+  if (ni >= 0 && nd < (boxD ? 3.8 : 3.2) && rnd2() < Math.min(boxD ? 0.75 : 0.6, lose * 1.7 * (boxD ? 1.6 : 1))) { if (u > 28 && !(u > 82 && Math.abs(cur.y - 32) < 22) && rnd2() < 0.2 && canStage()) { (MV.cnt || (MV.cnt = {})).foul = ((MV.cnt || {}).foul || 0) + 1; MV.frz = MV.frz || {}; MV.frz[s + h.i] = MV.t + 1.2; MV.slideReq = { s: os, i: ni, t: MV.t }; foulScene(M, { s, p: sideOf(os)[ni] }); return; } if (u > 82 && Math.abs(cur.y - 32) < 22 && rnd2() < 0.18 && canStage() && !MV.skipping) fxShow(`<div class="gb">✅</div><div class="gs">정당한 태클 — 페널티 아님</div>`, 'save', 1100, false);
     if (Math.abs(cur.y - 32) > 22 && rnd2() < 0.4 && canStage() && !MV.pg) { MV.slideReq = { s: os, i: ni, t: MV.t }; lbl('태클! 공이 터치라인 밖으로'); MV.act = { k: 'out', tx: c01(cur.x + (rnd2() - 0.5) * 6, 2, 98), ty: cur.y < 32 ? -1.8 : 65.8, sp: 30, s, kind: 'th' }; MV.holder = null; MV.dec = 99; cntRaw('thTk'); return; }   // 측면 태클로 밖으로 → 공격 팀 스로인
-    MV.slideReq = { s: os, i: ni, t: MV.t }; passTo(os, ni, 30); lbl('태클!'); (MV.cnt || (MV.cnt = {})).tackle = ((MV.cnt || {}).tackle || 0) + 1; return; }                                          // 태클/인터셉트
+    MV.slideReq = { s: os, i: ni, t: MV.t }; stealTo(os, ni, 30); lbl('태클!'); (MV.cnt || (MV.cnt = {})).tackle = ((MV.cnt || {}).tackle || 0) + 1; return; }                                          // 태클/인터셉트
   if (MV.finS !== s) { MV.finS = s; MV.fin = 0; } if (u < 60) MV.fin = 0;
   const wide = cur.y < 16 || cur.y > 48;
   const spaceAhead = (() => { let ok = true; oarr.forEach((q, j) => { if (!j || !q || MV.red[os + j]) return; const qu = uOf(q.x, d); if (qu > u + 1 && qu < u + 15 && Math.abs(q.y - cur.y) < 9) ok = false; }); return ok; })();   // 앞에 공간이 있는가
@@ -1358,13 +1370,19 @@ function decide(M) {
       const P = { x: c01(cur.x + d * (10 + rnd2() * 4), 4, 96), y: c01(cur.y + (rnd2() * 2 - 1) * 8, 6, 58) }, arr2 = (sd, j) => { const q = MV.pos[sd][j], pp = sideOf(sd)[j]; return !q || !pp || MV.red[sd + j] || j === 0 ? 1e9 : Math.hypot(q.x - P.x, q.y - P.y) / (8 + PA(pp, 'PAC') / 9) - 0.12 * (nA(pp, 'POS') + nA(pp, 'DEC')) - 0.1 * efOf(sd, j); };
       let ob = -1, ot = 1e9, xb = -1, xt = 1e9; MV.pos[s].forEach((q, j) => { if (j === h.i) return; const t = arr2(s, j); if (t < ot) { ot = t; ob = j; } }); MV.pos[os].forEach((q, j) => { const t = arr2(os, j); if (t < xt) { xt = t; xb = j; } });
       if (ob > 0) { passTo(s, ob, 30); MV.act.hi = true; MV.act.px = P.x; MV.act.py = P.y; if (xb > 0 && xt < ot) { MV.act.to = { s: os, i: xb }; MV.act.lane = 1; { const t0 = MV.st && MV.st[s]; if (t0) t0.pm++; if (s === 'm' && MV.mst[h.i] && MV.mst[h.i].me && MV.my) MV.my.pm++; } lbl('세컨드볼 — 상대가 먼저 따냄'); } else lbl('헤딩으로 떨군 세컨드볼을 따냄'); sitN('롱볼 뒤 세컨드볼 다툼', 'sb', 2); return; } } }
+  if (btgOf(s, h.i) && !MV.pg && !MV.sp) { const B = MV.btg, el = MV.t - B.t; let mk = null, md = 99; oarr.forEach((q, j) => { if (!j || !q || MV.red[os + j]) return; const dd = Math.hypot(q.x - cur.x, q.y - cur.y); if (uOf(q.x, d) > u - 0.5 && dd < md) { md = dd; mk = q; } });   // 골대를 등지고 공을 가진 선수
+    const sup = mates.filter(m => m.i && m.pu < u - 2 && m.dist < 20 && m.dist > 4 && m.open > 0.55), tmn = (PA(who, 'STR') + PA(who, 'HEA')) / 2, turnK = nA(who, 'DRI') + nA(who, 'AGI') + 0.5 * nA(who, 'TEC');
+    if ((md > 5 && el > 0.35) || (md > 2.4 && el > 0.3 && turnK > 0.6 && rnd2() < 0.25 + turnK * 0.2)) { MV.btg = null; MV.carry = { s, i: h.i, until: MV.t + PX_CFG.carry.dur }; lbl(md > 5 ? '돌아서서 앞을 봄' : '수비를 등지고 돌아섬'); cntRaw('btgTurn'); MV.dec = 0.4; return; }   // 수비가 떨어졌거나 기술이 좋으면 돌아섬
+    if (sup.length && (el > 0.5 || md < 1.8)) { const t = pickBy(sup, m => m.open * Math.exp(-m.dist / 12) * (m.sub === 'CM' || m.sub === 'AM' || m.sub === 'DM' ? 1.5 : 1)); if (t) { MV.btg = null; cntRaw('btgLay'); pass(t, 30 + PA(who, 'PAS') / 6, 0, '등지고 뒤로 내주는 패스'); return; } }   // 받쳐 주는 미드에게 등진 채로 내줌
+    if (el < 1.6 + Math.max(0, tmn - 60) / 25) { MV.dec = 0.3; return; }   // 받쳐 줄 동료가 올 때까지 등으로 버팀(몸싸움·헤딩 좋은 타깃형은 더 오래)
+    MV.btg = null; cntRaw('btgEnd'); }
   if (MV.tm && MV.tm.s === s && MV.tm.i === h.i && !MV.pg) { const T3 = MV.tm; MV.tm = null; const t3 = T3.until > MV.t && mates.find(x => x.i === T3.k);   // 3자 연결: 미리 본 세 번째 선수에게 원터치로
     if (t3 && t3.pu > u + 2 && laneF(t3) > 0.1 && nd > 1.8) { cntRaw('la3'); pass(t3, 44 + PA(who, 'PAS') / 8, 7, '3자 연결 원터치 패스'); return; } }
   if (MV.reb && MV.t - MV.reb.t < 3 && h.i !== 0 && !MV.pg) {                                                   // 튕긴 공을 받은 직후
     const rb = MV.reb; MV.reb = Object.assign({}, rb, { t: -99 });
     if (s === rb.s && gd < 24) { const r = rnd2(), fn = (PA(who, 'FIN') - 50) / 300, tec = (PA(who, 'TEC') - 50) / 300;
-      if (r < 0.13 - tec) { lbl('헛발질!'); let bi = -1, bd = 1e9; oarr.forEach((q, i) => { if (i && q && !MV.red[os + i]) { const dd = Math.hypot(q.x - cur.x, q.y - cur.y); if (dd < bd) { bd = dd; bi = i; } } }); if (bi >= 0) passTo(os, bi, 26); return; }
-      if (r < 0.21 - tec && ni >= 0 && nd < 4) { lbl('엉켜 넘어졌다!'); MV.frz = MV.frz || {}; MV.frz[s + h.i] = MV.t + 1.3; MV.frz[os + ni] = MV.t + 1.1; passTo(os, 0, 22); return; }
+      if (r < 0.13 - tec) { lbl('헛발질!'); let bi = -1, bd = 1e9; oarr.forEach((q, i) => { if (i && q && !MV.red[os + i]) { const dd = Math.hypot(q.x - cur.x, q.y - cur.y); if (dd < bd) { bd = dd; bi = i; } } }); if (bi >= 0) stealTo(os, bi, 26); return; }
+      if (r < 0.21 - tec && ni >= 0 && nd < 4) { lbl('엉켜 넘어졌다!'); MV.frz = MV.frz || {}; MV.frz[s + h.i] = MV.t + 1.3; MV.frz[os + ni] = MV.t + 1.1; stealTo(os, 0, 22); return; }
       const r2 = rnd2(), out = r2 < 0.44 - fn ? 'save' : r2 < 0.68 - fn ? 'wide' : r2 < 0.97 ? 'block' : 'post'; lbl(gd < 9 ? '밀어 넣으려는데—' : '재차 슈팅!'); MV.shSrc = 'reb'; shoot(M, out); MV.fin = 0; return; }
     if (s !== rb.s && u < 24) { const t = pickBy(mates.filter(m => m.i && m.pu > 45), m => 1 + m.open); if (t) { pass(t, 56, 0, '걷어내기'); return; } }
   }
@@ -1374,14 +1392,14 @@ function decide(M) {
   const roleShot = R === 'ST' ? 0.15 : R === 'W' || R === 'AM' ? 0.05 : R === 'CB' || R === 'FB' || R === 'DM' ? -0.25 : 0, range = 19 + (PA(who, 'FIN') - 50) / 6 + (R === 'ST' ? 4 : 0) - (R === 'CB' || R === 'DM' ? 7 : 0) + (prefOf(who, 'long') ? 7 : 0);
   if (h.i !== 0 && !MV.pg && gd < 16 && nd > 4 && Math.abs(cur.y - 32) < 18) {                                  // 노마크 찬스(골 장면 아님): 뒤로 돌리지 않음. 실축은 한 팀 경기당 1번까지, 그 뒤엔 골키퍼가 먼저 달려 나와 잡음
     const vc = MV.v1c || (MV.v1c = { m: 0, o: 0 }), gk = MV.pos[os][0], gkd = gk ? Math.hypot(gk.x - cur.x, gk.y - cur.y) : 99;
-    if ((vc[s] >= 1 || rnd2() < 0.6) && gkd < 13) { lbl('골키퍼가 먼저 달려 나와 잡았다!'); cntRaw('v1_gk'); passTo(os, 0, 28); MV.gkHoldNext = true; return; }
+    if ((vc[s] >= 1 || rnd2() < 0.6) && gkd < 13) { lbl('골키퍼가 먼저 달려 나와 잡았다!'); cntRaw('v1_gk'); stealTo(os, 0, 28); MV.gkHoldNext = true; return; }
     if (gd > 11 && vc[s] >= 1) { MV.dec = 0.3; return; }                                                         // 더 몰고 들어감(골키퍼가 나올 틈)
-    vc[s]++; const r = rnd2(), fin = (PA(who, 'FIN') - 50) / 400, out = r < 0.55 - fin ? 'save' : r < 0.85 ? 'wide' : r < 0.98 ? 'block' : 'post'; MV.shSrc = 'v1'; shoot(M, out); MV.fin = 0; return; }
+    vc[s]++; const r = rnd2(), fin = (PA(who, 'FIN') - 50) / 400, out = r < 0.78 - fin ? 'save' : r < 0.93 ? 'wide' : r < 0.97 ? 'block' : 'post';   /* 1대1: 골키퍼가 각을 좁혀 막는 장면 위주 */ MV.shSrc = 'v1'; shoot(M, out); MV.fin = 0; return; }
   if (u > 62 && gd < range) {                                                                                    // 슈팅 / 크로스 / 컷백 (포지션·결정력에 따라 슈팅 거리와 빈도가 다름)
     const shotP = clampN(0.26 + (PA(who, 'FIN') - 50) / 150 + roleShot + (gd < 18 ? 0.25 : 0) + (prefOf(who, 'long') && gd >= 18 ? 0.15 : 0) + (prefOf(who, 'fin') && gd < 16 ? 0.15 : 0) - press * 0.08 + MV.fin * 0.22 - (wide ? 0.22 : 0) + (clearC ? 0.6 : 0) - Math.min(lane, 3) * 0.1, 0.04, 0.97);
     if (h.i !== 0 && !MV.pg && gd > 7) { const bt = mates.filter(m => m.i && m.open > 1.15 && Math.hypot(100 - m.pu, m.q.y - 32) < gd - 6 && Math.abs(m.q.y - 32) < 15 && m.pu <= line + 0.5 && (m.pu >= u - 3 || (u > 84 && m.pu > 82)) && laneF(m) > 0.9);   // 옆에 더 좋은 자리(골문에 가깝고 비어 있음)의 동료
-      if (bt.length && rnd2() < (clearC ? 0.3 : 0.6)) { const t = pickBy(bt, m => m.open * (1 + (PA(m.who, 'FIN') - 50) / 60)); if (t) { pass(t, 40, 0, u > 84 ? '컷백' : '옆으로 내준다'); cntRaw('square'); return; } } }
-    if (rnd2() < shotP) { const r = rnd2(), fin = (PA(who, 'FIN') - 50) / 400, out = r < 0.40 - fin ? 'save' : r < 0.66 - fin ? 'wide' : r < 0.97 ? 'block' : 'post'; MV.shSrc = 'gen'; shoot(M, out); MV.fin = 0; return; }
+      if (bt.length && rnd2() < (clearC ? 0.15 : 0.25)) {   /* 노마크 동료에게 옆으로 내주기는 가끔만(골대 앞이 너무 쉽지 않게) */ const t = pickBy(bt, m => m.open * (1 + (PA(m.who, 'FIN') - 50) / 60)); if (t) { pass(t, 40, 0, u > 84 ? '컷백' : '옆으로 내준다'); cntRaw('square'); return; } } }
+    if (rnd2() < shotP) { const out = missOut(gd, nd, Math.abs(cur.y - 32), (PA(who, 'FIN') - 50) / 400); MV.shSrc = 'gen'; shoot(M, out); MV.fin = 0; return; }
     MV.fin++;
     if (!clearC && gd < 22 && h.i !== 0) {                                                                       // 슛 대신: 더 좋은 자리의 동료에게 컷백·내주기
       const better = mates.filter(m => m.i && m.pu > u - 8 && Math.hypot(100 - m.pu, m.q.y - 32) < gd - 3 && m.open > 0.8);
@@ -1429,7 +1447,7 @@ function decide(M) {
   const opts = sc.filter(o => { if (!o.back) return true; if ((spaceAhead || spaceAhead2) && pr < Pc.openBackPr) return false; if (zone === 3) return pr >= 0.6 && bestF < 0 && o.m.dist <= Pc.f3BackMaxDist; if (zone === 2) { if (!(pr >= 0.25 || bestF < 0.02)) return false; if (spaceAhead2) o.S -= Pc.midBackPen * (1 - 0.25 * (1 - Tk.build)); } return true; });
   { const Cc = PX_CFG.carry; let L = 99; oarr.forEach((q, j) => { if (!j || !q || MV.red[os + j]) return; const du = uOf(q.x, d) - u; if (du <= 0) return; if (Math.atan2(Math.abs(q.y - cur.y), du) * 180 / Math.PI <= Cc.cone) L = Math.min(L, Math.hypot(du, q.y - cur.y)); });   // P5 운반(2-4)
     const cyN = MV.cyK === s + h.i && MV.t - MV.cyT < 1.6 ? MV.cyN : 0, cyMax = R === 'CB' || R === 'FB' || R === 'DM' ? 1 : 2;   // 같은 선수가 몰고 가기만 계속(수비수 4~6초 공 잡기)하지 않게: 수비수 1번, 그 외 2번까지
-    if (L >= Cc.Lmin && pr <= Cc.prMax && u < 92 && cyN < cyMax && nd > 4) { const y2 = cur.y + (32 - cur.y) * Cc.inward; opts.push({ carry: true, S: Cc.gainW * (zoneV(u + Cc.step, y2) - V0) + Cc.Lw * Math.min(L, Cc.Lcap) - Cc.prW * pr + Cc.DRI * nA(who, 'DRI') - Cc.tempo * (1 - Tk.tempo) }); } }
+    if (L >= Cc.Lmin && pr <= Cc.prMax && u < 92 && cyN < cyMax && nd > 4 && !MV.dbL) { const y2 = cur.y + (32 - cur.y) * Cc.inward; opts.push({ carry: true, S: Cc.gainW * (zoneV(u + Cc.step, y2) - V0) + Cc.Lw * Math.min(L, Cc.Lcap) - Cc.prW * pr + Cc.DRI * nA(who, 'DRI') - Cc.tempo * (1 - Tk.tempo) }); } }
   const Tc = PX_CFG.tau, tau = clampN(Tc.base - Tc.DEC * nA(who, 'DEC') - Tc.VIS * nA(who, 'VIS') + Tc.pr * pr - Tc.COM * nA(who, 'COM') * pr, Tc.min, Tc.max) * Tc.scale;
   { const A = PX_CFG.ask, top = sc.filter(o => o.m.open * 10 >= A.free).sort((a, c) => c.S - a.S).slice(0, 2); top.forEach(o => { const k = s + o.m.i, AK = MV.ask || (MV.ask = {}), CD = MV.askCd || (MV.askCd = {}); if ((CD[k] || -9) <= MV.t) { AK[k] = MV.t + A.dur; CD[k] = MV.t + A.cd; } }); }   // B5 공 요구
   const ch = softPick(opts, tau);
@@ -1597,7 +1615,7 @@ function frame(ts) {
   if (!MV.over && MV.min > 0 && !hold) { if (MV.poss && MV.st[MV.poss]) MV.st[MV.poss].pt += dt; const mi0 = MV.myI == null ? (MV.myI = MV.mst.findIndex(p => p.me)) : MV.myI, mc = mi0 >= 0 && MV.pos.m[mi0]; if (mc) { const uu = uOf(mc.x, dM_(M)); MV.heat[Math.min(5, Math.floor(mc.y / 64 * 6)) * 10 + Math.min(9, Math.max(0, Math.floor(uu / 10)))] += dt; } }
   if (MV.pen && !MV.pen.shot && !MV.act && MV.pen.sx != null) { const bb = MV.ball, gx = MV.pen.sx - bb.x, gy = 32 - bb.y, gd = Math.hypot(gx, gy); if (gd > 0.05) { const st = Math.min(gd, Math.max(14, gd * 1.5) * realDt); bb.x += gx / gd * st; bb.y += gy / gd * st; } }   // PK 지점까지 공이 굴러감
   if (MV.sp && !MV.act) { const P0 = MV.sp, bb = MV.ball, gx = P0.sx - bb.x, gy = P0.sy - bb.y, gd = Math.hypot(gx, gy); if (gd > 0.05) { const v = Math.min(42, Math.max(16, gd / Math.max(0.25, (P0.dur || 1.9) * 0.6 - P0.t))), st = Math.min(gd, v * realDt); bb.x += gx / gd * st; bb.y += gy / gd * st; } }   // 세트피스 지점까지 공이 굴러감
-  if (MV.sp) { MV.sp.t += realDt; if (!MV.sp.wh && MV.sp.kind !== 'th' && MV.sp.t > (MV.sp.dur || 1.9) - 0.6) { MV.sp.wh = 1; if (MV.sp.kind !== 'cn') PX.ui.sfx('whistle'); lbl('휘슬'); retarget(M); } if (MV.sp && MV.sp.t > (MV.sp.dur || 1.9) && (Math.hypot(MV.ball.x - MV.sp.sx, MV.ball.y - MV.sp.sy) < 0.6 || MV.sp.t > (MV.sp.dur || 1.9) + 6)) endSp(M); }   // 공이 지점에 도착하면 시작(다른 공 움직임 때문에 늦어도 순간이동 없이)
+  if (MV.sp) { MV.sp.t += realDt; if (!MV.sp.wh && MV.sp.kind !== 'th' && MV.sp.t > (MV.sp.dur || 1.9) - 0.6) { MV.sp.wh = 1; if (MV.sp.kind !== 'cn') PX.ui.sfx('whistle'); lbl('휘슬'); retarget(M); } if (MV.sp && MV.sp.t > (MV.sp.dur || 1.9) && ((Math.hypot(MV.ball.x - MV.sp.sx, MV.ball.y - MV.sp.sy) < 0.6 && spTkNear()) || MV.sp.t > (MV.sp.dur || 1.9) + 6)) endSp(M); }   // 공이 지점에 있고 키커가 공 앞에 선 뒤 시작(키커 없이 시작돼 공이 오래 서 있던 것)   // 공이 지점에 도착하면 시작(다른 공 움직임 때문에 늦어도 순간이동 없이)
   MV.t += dt; MV.rt -= dt; if (MV.kick > 0) MV.kick -= dt; if (MV.pg) MV.pg.t += dt; if (MV.rt <= 0) { retarget(M); MV.rt = 0.22; }
   const all = [];
   for (const pre of ['m', 'o']) sideOf(pre).forEach((p, i) => {
@@ -1642,6 +1660,8 @@ function frame(ts) {
       if (A2.k === 'pass' && A2.thrC && A2.from === A2.to.s) { const c = MV.cnt || (MV.cnt = {}); c.thrOK = (c.thrOK || 0) + 1; }
       if (A2.k === 'pass' && A2.from === A2.to.s && A2.x0 != null) { const dd2 = A2.to.s === 'm' ? dM_(M) : -dM_(M), u0 = uOf(A2.x0, dd2), u1 = uOf(tx, dd2), os2 = A2.to.s === 'm' ? 'o' : 'm'; let nd2 = 1e9; MV.pos[os2].forEach((q, j) => { if (j && q && !MV.red[os2 + j]) nd2 = Math.min(nd2, Math.hypot(q.x - tx, q.y - ty)); }); if (u0 < 45 && u1 > 70 && nd2 > 4.5) cntRaw('lb1v1:' + (MV.pg ? 'pg-' + MV.pg.pat + (MV.pg.ng ? '-ch' : '-goal') : 'free-' + (A2.tag || (A2.hi ? 'hi' : 'gnd')))); }   // 측정: 자기 진영에서 한 번에 받은 노마크 찬스
       if (A2.k === 'pass' && A2.from === A2.to.s && A2.to.i !== 0) { const rq = MV.pos[A2.to.s][A2.to.i], rp2 = sideOf(A2.to.s)[A2.to.i], dd2 = A2.to.s === 'm' ? dM_(M) : -dM_(M); if (rq && rp2) { const T = PX_CFG.touch, op = scanned(A2.to.s, A2.to.i), len = T.base + T.TEC * (1 - nA(rp2, 'TEC')) / 2; MV.ft = { s: A2.to.s, i: A2.to.i, until: MV.t + T.dur, dx: op ? dd2 : 0, dy: op ? (32 - rq.y) * 0.02 : (rq.y < 32 ? -1 : 1), len: op ? len : 0.6 }; } }
+      if (A2.k === 'pass') { MV.btg = null; if (A2.from === A2.to.s && A2.to.i !== 0 && !MV.pg && A2.x0 != null) { const ts = A2.to.s, os3 = ts === 'm' ? 'o' : 'm', dd3 = ts === 'm' ? dM_(M) : -dM_(M), rq3 = MV.pos[ts][A2.to.i], rp3 = sideOf(ts)[A2.to.i];   // 등지고 받기: 뒤에서 온 패스를 수비가 등 뒤에 붙은 채 받는 공격수·미드
+        if (rq3 && rp3 && ['ST', 'AM', 'CM', 'W'].includes(rp3.sub) && uOf(A2.x0, dd3) < uOf(rq3.x, dd3) - 3 && !(rp3.sub === 'W' && (rq3.y < 14 || rq3.y > 50))) { let tight = 0; MV.pos[os3].forEach((q, j) => { if (j && q && !MV.red[os3 + j] && Math.hypot(q.x - rq3.x, q.y - rq3.y) < 7 && uOf(q.x, dd3) > uOf(rq3.x, dd3) - 0.5) tight = 1; }); if ((tight || (!scanned(ts, A2.to.i) && rnd2() < 0.3)) && !(scanned(ts, A2.to.i) && nA(rp3, 'AGI') + nA(rp3, 'DEC') > 1.4)) MV.btg = { s: ts, i: A2.to.i, t: MV.t }; } } }   // 주변을 미리 보고 민첩한 선수는 몸을 열고 받음
       if (A2.k === 'pass' && A2.aer) lbl(A2.aer); if (A2.k === 'pass' && A2.sb) MV.sbH = { s: A2.to.s, i: A2.to.i, until: MV.t + 1.2 };
       if (A2.k === 'pass') { MV.lastPassFrom = A2.from === A2.to.s ? A2.from : null; MV.rcvHi = (A2.hi || A2.cross || (A2.h || 0) > 2) ? MV.t : -9; if (MV.poss !== A2.to.s) { MV.tOver = MV.t; MV.tOverS = A2.to.s; } if (MV.holder === null && MV.poss !== A2.to.s) MV.fin = 0; MV.holder = A2.to; MV.poss = A2.to.s; MV.dec = A2.to.i === 0 ? 1.1 + rnd2() * 0.5 : (MV.pg && MV.pg.deliv && A2.to.i === MV.pg.si) ? 0.06 : 0.45 + rnd2() * 0.7; if (MV.lead) MV.dec = 99; retarget(M); }
       else if (A2.k === 'out') outDone(M, A2);
@@ -1668,7 +1688,10 @@ function frame(ts) {
     if (MV.holder.i !== 0) { MV.gkHold = false; MV.gkHoldNext = false; } else if (MV.gkHoldNext) { MV.gkHold = true; MV.gkHoldNext = false; MV.dec = Math.max(MV.dec, 2.0); }
     if (MV.gkHold && MV.holder.i === 0 && !MV.paused) { const gq = MV.pos[MV.holder.s][0], dd0 = MV.holder.s === 'm' ? dM_(M) : -dM_(M), tx0 = dd0 > 0 ? 15 : 85; if (Math.abs(tx0 - gq.x) > 0.3) gq.x += Math.sign(tx0 - gq.x) * Math.min(Math.abs(tx0 - gq.x), 3.2 * dt); if (MV.tgt && MV.tgt[MV.holder.s]) MV.tgt[MV.holder.s][0] = { x: tx0, y: gq.y }; }   // 공을 손에 들고 박스 끝으로 걸어 나옴
     const hp = MV.pos[MV.holder.s][MV.holder.i], dd = MV.holder.s === 'm' ? dM_(M) : -dM_(M), k = Math.min(1, dt * 16);
-    { const gx = c01(hp.x + dd * 1.7, 1.5, 98.5) - b.x, gy = hp.y - b.y, gl = Math.hypot(gx, gy), mv = Math.min(gl * k, Math.max(0.6, 22 * dt)); if (gl > 1e-6) { b.x += gx / gl * mv; b.y += gy / gl * mv; } }   // 공이 선수에게 끌려가듯 붙지 않게 속도 상한(굴러서 발 앞으로)
+    if (MV.dbL && (MV.dbL.s !== MV.holder.s || MV.dbL.i !== MV.holder.i || MV.t - MV.dbL.t > 8 || (MV.pg && !(MV.pg.pp && MV.pg.pp.dead)) || MV.momentOpen || MV.sp || MV.pen || MV.so || MV.lead || MV.goalRes || MV.rs || (MV.carry && MV.carry.s === MV.holder.s && MV.carry.i === MV.holder.i && MV.carry.until > MV.t))) MV.dbL = null;   /* 몰고 나가기로 재개하면 그때부터 공이 따라감 */ const rkW = !!MV.dbL;   // 데드볼(프리킥·코너킥·스로인 등): 차기 전까지 공은 제자리(키커만 공 쪽으로 다가감)
+    if (rkW) { b.x = MV.dbL.x; b.y = MV.dbL.y; }
+    const hv = Math.hypot(hp.vx || 0, hp.vy || 0), bt = btgOf(MV.holder.s, MV.holder.i), fx0 = hv > 2.5 ? (hp.vx || 0) / hv : bt ? -dd : dd, fy0 = hv > 2.5 ? (hp.vy || 0) / hv : 0;   // 공은 몸 방향 발 앞: 움직이면 진행 방향, 등지고 섰으면 우리 골문 쪽
+    if (!rkW) { const gx = c01(hp.x + fx0 * 1.7, 1.5, 98.5) - b.x, gy = c01(hp.y + fy0 * 1.7, 1, 63) - b.y, gl = Math.hypot(gx, gy), mv = Math.min(gl * k, Math.max(0.6, 22 * dt)); if (gl > 1e-6) { b.x += gx / gl * mv; b.y += gy / gl * mv; } }   // 공이 선수에게 끌려가듯 붙지 않게 속도 상한(굴러서 발 앞으로)
     if (MV.aim) { const A = MV.aim; if (!MV.holder || MV.holder.s !== A.s || MV.holder.i !== A.i || MV.act || MV.sp || MV.pen || MV.so || MV.over) MV.aim = null; else if (MV.t >= A.at && (!MV.paused || MV.pg)) { MV.aim = null; try { A.fn(); } catch (e) {} } }   // B3 차기 전 몸 정렬 → 그 뒤 패스
     if ((!MV.paused || MV.pg) && !MV.over && !MV.momentOpen && !MV.aim && !MV.intro) { MV.dec -= dt * (1 + 0.4 * (TK((MV.holder && MV.holder.s) || MV.poss).tempo - 1)); /* 템포: 빠름이면 판단·패스가 빨라짐 */ if (MV.dec <= 0) decide(M); }
   }
@@ -1850,7 +1873,8 @@ function applySp(M) {
     wl.forEach((o, r) => { const t = (r - (wl.length - 1) / 2) * 0.85; /* 어깨를 붙여 선 벽 */ MV.tgt[os][o.i] = { x: c01(wx + nx * t, 2.5, 97.5), y: c01(wy + ny * t, 3, 61), sprint: true }; }); }
   if (box) { let j = 0; sideOf(os).forEach((p, i) => { const tg = MV.tgt[os][i]; if (!tg || MV.red[os + i] || i === 0 || wl.some(o => o.i === i)) return; MV.tgt[os][i] = { x: P.gx - P.d * (3.5 + (j % 3) * 3), y: 20 + (j % 5) * 6, sprint: true }; j++; }); }
 }
-function endSp(M) { const P = MV.sp; MV.sp = null; if (!P) return; const b = MV.ball; b.x = P.sx; b.y = P.sy; MV.holder = { s: P.s, i: P.tk }; MV.poss = P.s; MV.dec = 0.4; MV.kick = 0.6; MV.rk = { kind: P.kind, s: P.s, tk: P.tk }; if (!MV.momentOpen && !MV.lead && !MV.pg && !MV.regWalk) MV.paused = false; retarget(M); }
+function spTkNear() { const P = MV.sp; if (!P || !(P.tk > 0)) return true; const q = MV.pos[P.s][P.tk]; return !q || MV.red[P.s + P.tk] || Math.hypot(q.x - P.sx, q.y - P.sy) < (P.kind === 'th' ? 3 : 3.2); }   // 세트피스 키커가 공 가까이 왔는지
+function endSp(M) { const P = MV.sp; MV.sp = null; if (!P) return; const b = MV.ball; b.x = P.sx; b.y = P.sy; MV.holder = { s: P.s, i: P.tk }; MV.dbL = { s: P.s, i: P.tk, x: P.sx, y: P.sy, t: MV.t, k: P.kind }; MV.poss = P.s; MV.dec = 0.4; MV.kick = 0.6; MV.rk = { kind: P.kind, s: P.s, tk: P.tk }; if (!MV.momentOpen && !MV.lead && !MV.pg && !MV.regWalk) MV.paused = false; retarget(M); }
 // 공이 라인 밖으로 나가는 연출(볼 이동 → 스로인/코너킥 재개). 공 위치에서 이어지므로 순간이동이 없다.
 function deflectOut(M, A2, over) {                                                         // 선방·굴절로 골라인 밖: 골대 옆(또는 위)으로 튕겨 나감 → 코너킥
   const s = A2.s, d = s === 'm' ? dM_(M) : -dM_(M), b = MV.ball, sg = (A2.ty != null ? A2.ty : b.y) >= 32 ? 1 : -1;
@@ -2134,12 +2158,12 @@ function chanceStart(M, x) {
   const out = k === 'pt' ? (ptMore ? 'wide' : 'post') : k === 'sv' ? 'save' : (rnd2() < 0.6 ? 'save' : 'wide');
   let pid = 'solo'; try { pid = pgPlan(st[si], null, false); } catch (e) {} if (!PAT[pid] || PAT[pid].special || PAT[pid].dead || pid === 'pk') pid = 'solo';
   { const ONE = ['through', 'throughChip', 'solo', 'soloChip', 'counter', 'poacher', 'lob'], FAR = ['long', 'curve', 'powerLow', 'edgeVolley'], c1 = MV.ch1 || (MV.ch1 = { m: 0, o: 0 });   // 1대1 실축 장면은 팀당 경기 한 번까지, 나머지는 중거리·감아차기 등 빗나가도 자연스러운 장면
-    if (ONE.includes(pid)) pid = FAR[Math.floor(rnd2() * FAR.length)]; }   // 골이 안 되는 기회 장면은 1대1(스루패스·단독 돌파) 연출을 쓰지 않음
+    if (ONE.includes(pid) || (!FAR.includes(pid) && rnd2() < 0.5)) pid = FAR[Math.floor(rnd2() * FAR.length)]; }   /* 골이 아닌 기회는 절반 이상 중거리로(골문 앞 확실한 찬스는 대부분 골이 되게) */   // 골이 안 되는 기회 장면은 1대1(스루패스·단독 돌파) 연출을 쓰지 않음
   MV.pg = { s: sd, ms: atkMs, si, html: '', logs: [], t: 0, pen: false, ev: null, ng: out, ngK: ptMore ? 'x' : k, ngX: x, as: -1, pat: pid, pp: PAT[pid], sj: (rnd2() * 2 - 1) * 4 };
   if (k === 'ch') { const nm0 = esc(st[si].name), tm0 = sd === 'm' ? M.mine : M.opp; MV.log.unshift({ min: MV.min, ic: IC.target, cls: 's', t: `<b>슈팅 기회</b> ${nm0} <span class="dim">${esc(tm0.name)}</span>` }); fxShow(`<div class="gb">🎯</div><div class="gs">슈팅 기회 · ${nm0}</div>`, 'save', 900, false); }   // 결정적 기회 문구는 공격이 시작될 때, 결과 문구는 슛하는 순간
   MV.paused = true; MV.dec = Math.min(MV.dec, 0.3); { const c = MV.cnt || (MV.cnt = {}); c.chance = (c.chance || 0) + 1; } return true; }
 function chanceEnd(M, s, i, os) { const pg = MV.pg; MV.pg = null; const team = s === 'm' ? M.mine : M.opp, oteam = s === 'm' ? M.opp : M.mine, nm = esc(sideOf(s)[i].name), gk = sideOf(os)[0], k = pg.ngK, act = MV.act;
-  const sl = { save: '골키퍼 선방', wide: '골대를 벗어남', post: '골대를 때림' }[pg.ng] || '골대를 벗어남';
+  const sl = { save: '골키퍼 선방', wide: '골대를 벗어남', post: '골대를 때림', block: '수비가 몸으로 막아냄' }[pg.ng] || '골대를 벗어남';
   if (k === 'pt') resLater({ min: MV.min, ic: IC.post, cls: 'p', t: `${nm}의 슛, 골대를 강타!` }, [`<div class="gb">🥅</div><div class="gs">골대 강타!</div>`, 'save', 1000]);
   else if (k === 'sv') { resLater({ min: MV.min, ic: IC.target, cls: '', t: `${nm}의 슛 — ${sl}` }); resLater({ min: MV.min, ic: IC.glove, cls: 's', t: `<b>슈퍼세이브!</b> ${esc(gk ? gk.name : '골키퍼')} <span class="dim">${esc(oteam.name)}</span>` }, [`<div class="gb">🧤</div><div class="gs">슈퍼세이브</div>`, 'save', 1000]); }
   else resLater({ min: MV.min, ic: IC.target, cls: '', t: `${nm}의 슛 — ${sl}` }, [sl === '골키퍼 선방' ? `<div class="gb">🧤</div><div class="gs">선방!</div>` : `<div class="gb">❌</div><div class="gs">${sl}</div>`, 'save', 900]);
