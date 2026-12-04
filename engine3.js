@@ -100,7 +100,7 @@
     const stOf = (q) => q.p._st || (q.p._st = ST0());
     const lead = (ti) => m.score[ti] - m.score[1 - ti];
     const mtC = [{}, {}]; const mentOf = (tm) => { const c = mtC[tm.ti]; if (c.k1 === m.clock && c.k2 === m.half && c.k3 === m.score[0] && c.k4 === m.score[1] && c.k5 === tm.tac.ment && c.k6 === m.addN) return c.r; c.k1 = m.clock; c.k2 = m.half; c.k3 = m.score[0]; c.k4 = m.score[1]; c.k5 = tm.tac.ment; c.k6 = m.addN; return (c.r = mentOf0(tm)); };
-    const mentOf0 = (tm) => { const base = tm.tac.ment == null ? 1 : tm.tac.ment, mn = m.minute ? m.minute() : 1, d = lead(tm.ti); if (d >= 3) return 0; if (mn >= 70 && d < 0) return 2; if (mn >= 80 && d > 0) return 0; return base; };   // 지고 있으면 70분부터 공격적으로, 이기고 있으면 80분부터 지키기
+    const mentOf0 = (tm) => { const base = tm.tac.ment == null ? 1 : tm.tac.ment; if (opts.userTeam === tm.ti) return base; /* 사람 감독이 고른 성향은 그대로(12/05) */ const mn = m.minute ? m.minute() : 1, d = lead(tm.ti); if (d >= 3) return 0; if (mn >= 70 && d < 0) return 2; if (mn >= 80 && d > 0) return 0; return base; };   // 지고 있으면 70분부터 공격적으로, 이기고 있으면 80분부터 지키기
     const say = (txt, k) => { m.log.unshift({ min: m.minute ? m.minute() : 1, t: txt, k: k || '' }); if (m.log.length > 800) m.log.pop(); };
     const mm = () => Math.min(m.half === 1 ? 45 : 90, Math.floor(m.clock / 60) + 1) + (m.half === 2 && m.clock < 45 * 60 ? 45 : 0);
     const halfLen = () => m.half <= 2 ? 45 : 15, halfBase = () => [0, 45, 90, 105][m.half - 1];

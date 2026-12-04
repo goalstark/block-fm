@@ -8,7 +8,7 @@ const V3D = (() => {
   let R = null, raf = 0;
   let MV = null;                                                           // 그릴 화면 상태: 예전 경기 화면의 MV 또는 피치 엔진 관전(NEV)이 만든 같은 모양의 상태(mvNow)
   const mvGet = () => { try { return typeof mvNow === 'function' ? mvNow() : null; } catch (e) { return null; } };
-  const gdt = (dt) => (MV && MV.nev && MV.tsl > 1 ? Math.min(0.5, dt * MV.tsl) : dt);   // 피치 엔진 관전: 경기 배속만큼 동작·몸 돌리기·카메라도 빠르게(실제 시간으로 그리면 10배속에서 선수 38%가 엉뚱한 쪽을 봄)
+  const gdt = (dt) => (MV && (MV.nev || MV.ne) && MV.tsl > 1 ? Math.min(0.5, dt * MV.tsl) : dt);   // 피치 엔진 관전: 경기 배속만큼 동작·몸 돌리기·카메라도 빠르게(실제 시간으로 그리면 10배속에서 선수 38%가 엉뚱한 쪽을 봄)
   const pwSel = () => (MV && MV.nev ? '#nvp .pwrap' : '#pitchbox .pwrap');
   const L = 52.5, W = 34, GW = 3.66, GH = 2.44, BR = 0.22;                 // 실제 경기장 크기(105×68m). 게임 좌표 100×64 → 이 크기로 변환 (선수는 상대적으로 작아짐)
   const K = L / 35;                                                        // 시안(70×45)에서 커진 비율 — 경기장 주변 구조물 배치에 사용

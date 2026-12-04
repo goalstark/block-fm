@@ -1744,7 +1744,7 @@ function applyMineNE(r) {                                                       
   M.evx = r.ev.filter(e => (e.k === 'yc' || e.k === 'red') && P(e.pid)).map(e => ({ min: Math.min(e.min, 120), t: e.k === 'red' ? 'rc' : 'yc', ms: e.ti === mi, p: P(e.pid), second: !!e.second, shown: false }));
   const myR = r.rt.find(x => x.me); M.myGoals = myR ? myR.g : 0; M.myAssists = myR ? myR.as : 0; if (myR) M.myRate = myR.rating;
   M.neR = {}; r.rt.forEach(x => { if (x.id != null) M.neR[x.id] = { r: x.rating, mins: x.mins, start: x.start }; });
-  if (r.mvp) { const p = P(r.mvp.id); if (p) M.mvp = { p, me: !!r.mvp.me }; }
+  if (r.mvp) { const p = P(r.mvp.id); if (p) M.mvp = { p, me: !!r.mvp.me, mine: r.mvp.ti === mi }; }   /* mine: MVP 팀 표시(빠지면 상대 팀으로 나왔음, 12/05) */
   M.neStat = { poss: r.poss, stats: r.stats, score: r.score }; M.mi = M.moments.length; M.ne = true;
   return true;
 }
