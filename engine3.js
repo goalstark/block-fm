@@ -47,7 +47,7 @@
   const CK_KO = { near: '니어포스트로 짧게', far: '파포스트로 길게', spot: '페널티 지점으로', early: '얼리 크로스', low: '낮고 빠른 땅볼 크로스', cutback: '컷백', edge: '박스 바깥으로' };
   const FAM = { GK: { GK: 1, CB: 0.2, FB: 0.2, DM: 0.2, CM: 0.2, AM: 0.2, W: 0.2, ST: 0.2 }, CB: { GK: 0.1, CB: 1, FB: 0.85, DM: 0.85, CM: 0.6, AM: 0.4, W: 0.35, ST: 0.3 }, FB: { GK: 0.1, CB: 0.8, FB: 1, DM: 0.7, CM: 0.7, AM: 0.55, W: 0.85, ST: 0.4 }, DM: { GK: 0.1, CB: 0.85, FB: 0.7, DM: 1, CM: 0.92, AM: 0.75, W: 0.55, ST: 0.4 }, CM: { GK: 0.1, CB: 0.6, FB: 0.65, DM: 0.93, CM: 1, AM: 0.93, W: 0.8, ST: 0.55 }, AM: { GK: 0.1, CB: 0.4, FB: 0.5, DM: 0.7, CM: 0.93, AM: 1, W: 0.92, ST: 0.85 }, W: { GK: 0.1, CB: 0.35, FB: 0.8, DM: 0.5, CM: 0.8, AM: 0.93, W: 1, ST: 0.85 }, ST: { GK: 0.1, CB: 0.3, FB: 0.35, DM: 0.4, CM: 0.6, AM: 0.92, W: 0.9, ST: 1 } };
   const SHOT_ERR = 1.45;   // 12/04 보정: 슛 방향 오차 배율(1.33 → 1.45, 단계1 판단 주기·도착 시간 도입 후 다시 맞춤)
-  const SAVE0 = 0.35;   // 12/04 보정: 0.31 → 0.35 (경기당 골 3.2 → 2.8~2.9 목표, 유효슈팅 11 → 9)
+  const SAVE0 = 0.39;   // 12/04 보정: 0.31 → 0.35 → 0.39(단계1 판단 주기·첫 터치 도입 뒤 다시 맞춤, 288경기 2.86골)
   let DEF_THINK = 0.6;   // 12/04 단계1: 수비 중 판단 주기 배율
   const PHYS_K = { PAC: 1, STA: 1, STR: 1, AGI: 1, JUM: 1 };
   const A = (p, k) => (((p.a && p.a[k]) || 50) * (PHYS_K[k] ? 1 : (p._fam == null ? 1 : 1 - (1 - p._fam) * 0.22))) + (p._form || 0) - (p._tired || 0) * (k === 'PAC' || k === 'STA' || k === 'AGI' || k === 'DEC' ? 1 : 0.4);   // 능력치 × 포지션 숙련도(기술·정신) + 그날 컨디션 − 피로
@@ -124,7 +124,7 @@
     const focusOf = (q) => A(q.p, 'DEC') * 0.6 + A(q.p, 'COM') * 0.2 + A(q.p, 'WOR') * 0.2;   // 집중력(판단력·침착성·활동량)
     function thinkGap(q) {                                            // 공 없는 선수의 다음 판단까지 시간: 집중력 좋을수록 짧고, 지치면 길어짐. 가끔 집중이 끊겨 상황을 놓침
       const f = focusOf(q); let g = 0.16 + (1 - f / 100) * 0.3 + (1 - q.en) * 0.5 + R() * 0.08;
-      if (R() < clamp((72 - f) / 900, 0, 0.05) * (1 + (1 - q.en) * 3)) { g += 0.5 + R() * 0.7; m.dbg.lapse = (m.dbg.lapse || 0) + 1; }
+      if (R() < clamp((72 - f) / 40000, 0, 0.002) * (1 + (1 - q.en) * 3))   /* 집중력 50이면 한 경기 10번 안팎 */ { g += 0.5 + R() * 0.7; m.dbg.lapse = (m.dbg.lapse || 0) + 1; }
       return g; }
     function reactGap(q) { const f = focusOf(q); return Math.max(0.06, 0.1 + (1 - f / 100) * 0.35 + (1 - q.en) * 0.3 + R() * 0.1 - (m.teams[q.ti].tac.trans === 2 ? 0.06 : 0)); }   // 공수 전환 반응
     function tReach(o, x, y, react) {                                 // 도착 시간: 반응 + 돌아서기(반대로 뛰던 중이면) + 가속 구간 + 최고 속도 구간(체력 반영). 실제 이동(moveTo)과 같은 가속을 씀
