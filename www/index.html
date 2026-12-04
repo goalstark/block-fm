@@ -615,7 +615,7 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
   const CK_KO = { near: '니어포스트로 짧게', far: '파포스트로 길게', spot: '페널티 지점으로', early: '얼리 크로스', low: '낮고 빠른 땅볼 크로스', cutback: '컷백', edge: '박스 바깥으로' };
   const FAM = { GK: { GK: 1, CB: 0.2, FB: 0.2, DM: 0.2, CM: 0.2, AM: 0.2, W: 0.2, ST: 0.2 }, CB: { GK: 0.1, CB: 1, FB: 0.85, DM: 0.85, CM: 0.6, AM: 0.4, W: 0.35, ST: 0.3 }, FB: { GK: 0.1, CB: 0.8, FB: 1, DM: 0.7, CM: 0.7, AM: 0.55, W: 0.85, ST: 0.4 }, DM: { GK: 0.1, CB: 0.85, FB: 0.7, DM: 1, CM: 0.92, AM: 0.75, W: 0.55, ST: 0.4 }, CM: { GK: 0.1, CB: 0.6, FB: 0.65, DM: 0.93, CM: 1, AM: 0.93, W: 0.8, ST: 0.55 }, AM: { GK: 0.1, CB: 0.4, FB: 0.5, DM: 0.7, CM: 0.93, AM: 1, W: 0.92, ST: 0.85 }, W: { GK: 0.1, CB: 0.35, FB: 0.8, DM: 0.5, CM: 0.8, AM: 0.93, W: 1, ST: 0.85 }, ST: { GK: 0.1, CB: 0.3, FB: 0.35, DM: 0.4, CM: 0.6, AM: 0.92, W: 0.9, ST: 1 } };
   const SHOT_ERR = 1.45;   // 12/04 보정: 슛 방향 오차 배율(1.33 → 1.45, 단계1 판단 주기·도착 시간 도입 후 다시 맞춤)
-  const SAVE0 = 0.39;   // 12/04 보정: 0.31 → 0.35 → 0.39(단계1 판단 주기·첫 터치 도입 뒤 다시 맞춤, 288경기 2.86골)
+  const SAVE0 = 0.41;   // 12/04 보정: 0.31 → 0.35 → 0.39 → 0.41(v42 스로인 멈춤 버그를 고치자 멈춘 경기 2.6%가 사라져 득점이 2.95로 올라 다시 맞춤)
   let DEF_THINK = 0.6;   // 12/04 단계1: 수비 중 판단 주기 배율
   const PHYS_K = { PAC: 1, STA: 1, STR: 1, AGI: 1, JUM: 1 };
   const MENT_K = { DEC: 1, COM: 1, VIS: 1, POS: 1, MAR: 1, OTB: 1 };
@@ -843,6 +843,7 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
       for (let k = 0; k < 200; k++) { const s = hyp(ux, uy) || 1; if (z > 0) { const ox = ux; ux += -uy / s * cv * DT; uy += ox / s * cv * DT; } px += ux * DT; py += uy * DT; z += uz * DT; if (z > 0) { uz -= 9.8 * DT; ux *= 0.988; uy *= 0.988; } else { z = 0; uz = 0; const ns = Math.max(0, s - 2.6 * DT); ux *= ns / s; uy *= ns / s; } if (px * hx + py * hy >= d) break; }
       return -px * hy + py * hx; }
     function kick(q, tx, ty, v0, lofted, kind, rcv, ex) {
+      if (!isFinite(tx) || !isFinite(ty)) { tx = clamp(q.x + m.teams[q.ti].dir * 15, 2, L - 2); ty = clamp(q.y, 3, W - 3); }   /* 목표가 잘못 들어와도 공 좌표가 깨지지 않게 앞으로 */ if (!isFinite(v0)) v0 = 15;
       ex = ex || {}; const b = m.ball, tm = m.teams[q.ti], [, nd] = nearestOpp(q), press = clamp((5 - nd) / 4, 0, 1), d = hyp(tx - q.x, ty - q.y);
       q.oneT0 = q.oneT; const foot = (q.boost ? 0.85 : 1) * (q.oneT ? 1.2 : 1) * (q.fitE || 1) * (q.gk && (q.pf || []).includes('dist') ? 0.85 : 1); q.oneT = false; q.boost = false;   // 논스톱은 조금 부정확, 팀 약속과 안 맞는 선수는 오차가 큼
       const err = (0.018 + (1 - A(q.p, 'PAS') / 100) * 0.065 + (1 - A(q.p, 'TEC') / 100) * 0.03 + press * 0.05) * foot * (kind === 'cross' ? 1 + (1 - A(q.p, 'CRS') / 100) : 1);
@@ -894,6 +895,7 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
       if (op.k === 'shot') return shoot(q);
       if (op.k === 'power' || op.k === 'curl') return shoot(q, op.k);
       const rs0 = q.rs; q.rs = null;
+      if ((rs0 === 'throw' || rs0 === 'gkHand') && (op.tx == null || op.ty == null)) { const tmT = m.teams[q.ti], r = tmT.ps.filter(r2 => r2 !== q && !r2.red).sort((a2, c2) => hyp(a2.x - q.x, a2.y - q.y) - hyp(c2.x - q.x, c2.y - q.y))[0]; if (r) { const dd = hyp(r.x - q.x, r.y - q.y); op = { k: 'pass', tx: r.x, ty: r.y, v0: passSpeed(dd, 6), r }; } }   // 스로인·골키퍼 손 배급인데 목표 없는 선택(지키기 등)이면 가장 가까운 동료에게(예전엔 목표가 없어 공 좌표가 숫자가 아니게 되어 경기가 멈춤)
       if (op.k === 'clear') { stOf(q).clr++; say(`${q.name} 걷어냄`, 'clr'); return kick(q, op.tx, op.ty, op.v0, true, 'clear', null); }
       if (rs0 === 'throw') return kick(q, op.tx, op.ty, Math.min(op.v0, 15), true, 'throw', op.r);
       if (rs0 === 'gkHand') { const dd = hyp(op.tx - q.x, op.ty - q.y); q.hands = 0; return kick(q, op.tx, op.ty, dd < 32 ? Math.min(op.v0, 17) : 24, dd >= 32, dd < 32 ? 'gkThrow' : 'punt', op.r); }
