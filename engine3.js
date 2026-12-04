@@ -579,9 +579,9 @@
       if (!m.pkGoal) { const mo = m.missOff; let why = ''; if (mo && mo.ti === ti && m.t - mo.t < 25) why = `오프사이드 — ${mo.who} (${mo.mg.toFixed(2)}m)`; else if (sc && !own && R() < 0.012) why = `핸드볼 — ${sc.name}`;   // VAR: 골 장면 다시 보기
         if (why) { m.missOff = null; m.stats[ti].varNo = (m.stats[ti].varNo || 0) + 1; say(`골인? — VAR 판독 중…`, 'var'); say(`VAR: ${why} · 골 취소`, 'var'); m.ev.push({ k: 'varNo', ti, why, min: m.minute() }); m.addT += 70; m.injWait = m.t + 50 + R() * 40; b.shot = null; deadBall('fk', 1 - ti, X(m.teams[1 - ti], 16), W / 2, null); return; }
         if (R() < 0.12) { say('VAR 확인 — 골 인정', 'var'); m.addT += 30; } }
-      m.pkGoal = false; m.missOff = null;
+      const pkG = !!m.pkGoal; m.pkGoal = false; m.missOff = null;
       m.score[ti]++; const who = own ? (b.last ? b.last.name + ' (자책골)' : '자책골') : sc.name; let as = null; if (!own) { stOf(sc).g++; if (sc.rcvFrom && sc.rcvFrom.ti === ti && sc.rcvFrom !== sc && m.t - (sc.rcvT || 0) < 12 && !m.pkGoal2) { as = sc.rcvFrom; stOf(as).as++; } } opp(ti).ps.forEach(q => { if (!q.red) stOf(q).ga++; });   // 득점·도움(12초 안의 마지막 패스)·실점
-      say(`골! ${who} — ${m.teams[0].name} ${m.score[0]} : ${m.score[1]} ${m.teams[1].name}`, 'goal'); m.ev.push({ k: 'goal', ti, who, as: as ? as.name : null, min: m.minute(), xg: b.shot ? +b.shot.xg.toFixed(2) : 0, me: !!(sc && sc.me) });
+      say(`골! ${who} — ${m.teams[0].name} ${m.score[0]} : ${m.score[1]} ${m.teams[1].name}`, 'goal'); m.ev.push({ k: 'goal', ti, who, as: as ? as.name : null, min: m.minute(), xg: b.shot ? +b.shot.xg.toFixed(2) : 0, me: !!(sc && sc.me), pid: !own && sc ? sc.p.id : null, aid: as ? as.p.id : null, og: own, ogid: own && b.last ? b.last.p.id : null, pen: pkG });   // 기록 연결용 선수 id
       m.goalPause = m.t + 55 + R() * 30; m.addT += 45; b.owner = null; b.vx = b.vy = b.vz = 0; b.shot = null; b.pass = null; m.nextKick = 1 - ti;
     }
     function tackle(def, att, forced) {                                       // 태클: 태클·적극성 vs 드리블·몸싸움·민첩
@@ -596,7 +596,7 @@
     function card(def, kind, why) {                                    // 경고·퇴장: 두 번째 경고는 퇴장, 퇴장 선수는 경기장 밖으로
       m.addT += 15; m.stats[def.ti].yc += kind === 'y' ? 1 : 0; if (kind === 'y') { def.yc++; stOf(def).yc++; } if (kind === 'r' || def.yc >= 2) stOf(def).rc++;
       const red = kind === 'r' || def.yc >= 2; if (red) { def.red = true; def.x = -50; def.y = -50; pvAll(); m.stats[def.ti].rc = (m.stats[def.ti].rc || 0) + 1; if (m.ball.owner === def) m.ball.owner = null; }
-      m.ev.push({ k: red ? 'red' : 'yc', ti: def.ti, who: def.name, min: m.minute(), why });
+      m.ev.push({ k: red ? 'red' : 'yc', ti: def.ti, who: def.name, pid: def.p.id, min: m.minute(), why, second: !!(red && def.yc >= 2) });
       return red ? (kind === 'r' ? ` — 퇴장! (${why})` : ' — 경고 누적 퇴장!') : ` — 경고 (${why})`;
     }
     function handball(o, sh) {                                         // 핸드볼: 막는 팔에 맞음 → 박스 안이면 페널티킥(VAR 확인), 슛을 막았으면 경고, 골문 안으로 가던 공이면 퇴장
@@ -755,7 +755,7 @@
           const acc = st.pa ? st.pc / st.pa : 0.8; let r = 6.05 + st.g * 1.0 + st.as * 0.6 + st.kp * 0.18 + st.sot * 0.08 + (acc - 0.8) * 2 * Math.min(1, st.pa / 25) + Math.min(st.pc, 70) * 0.002 + st.tk * 0.1 + st.int * 0.06 + st.clr * 0.04 + st.blk * 0.12 + st.air * 0.04 + st.drb * 0.07 - st.drbL * 0.04 - st.lost * 0.035 - st.fo * 0.05 + st.fd * 0.03 - st.yc * 0.3 - st.rc * 1.3;
           if (gk) r += st.sv * 0.3 - st.ga * 0.28 + (st.ga === 0 && share > 0.6 ? 0.6 : 0); else if (def) r += -st.ga * 0.1 + (st.ga === 0 && share > 0.6 ? 0.35 : 0);
           r += clamp(d, -3, 3) * 0.12 * share; r = 6.0 + (r - 6.0) * (0.55 + 0.45 * share);
-          res.push({ ti: t2.ti, name: p2.name, pos: p2.slot || p2.sub, me: !!p2.me, mins, rating: +clamp(r, 4, 10).toFixed(1), st: Object.assign({}, st, { heat: undefined }), heat: st.heat }); }); });
+          res.push({ ti: t2.ti, id: p2.id, start: (st.on || 0) === 0, name: p2.name, pos: p2.slot || p2.sub, me: !!p2.me, mins, rating: +clamp(r, 4, 10).toFixed(1), st: Object.assign({}, st, { heat: undefined }), heat: st.heat }); }); });
       return res;
     };
     m.mvp = () => { const rs = m.ratings(); const w = m.score[0] === m.score[1] ? -1 : (m.score[0] > m.score[1] ? 0 : 1); return rs.slice().sort((a, c) => (c.rating + (c.ti === w ? 0.3 : 0)) - (a.rating + (a.ti === w ? 0.3 : 0)))[0]; };
@@ -764,6 +764,13 @@
     m._ps = passSafety; m._tr = tReach; m.L = L; m.W = W; kickoffPos(0); say(`킥오프 — ${m.teams[0].name} vs ${m.teams[1].name}`, 'ko');
     return m;
   }
-  const NE = { create, L, W, PREF_KO };
+  // 내 경기 결과만 계산(웹 워커·장기 시뮬 공용): 내 선택 장면은 엔진이 가장 좋게 보는 선택으로. 기록에 필요한 것만 돌려줌
+  function runMine(home, away, o) {
+    o = o || {}; const auto = (list) => list.slice().sort((a, b) => ((b.op && b.op.v) || b.p) - ((a.op && a.op.v) || a.p))[0];
+    const m = create(home, away, { seed: o.seed, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd();
+    const rt = m.ratings().map(x => ({ ti: x.ti, id: x.id, start: x.start, me: x.me, mins: x.mins, rating: x.rating, g: x.st.g, as: x.st.as, sh: x.st.sh, kp: x.st.kp })), mv = m.mvp();
+    return { score: m.score.slice(), ev: m.ev.filter(e => e.k === 'goal' || e.k === 'yc' || e.k === 'red' || e.k === 'sub'), rt, mvp: mv ? { id: mv.id, ti: mv.ti, me: mv.me } : null, poss: m.poss(), stats: m.stats.map(st => ({ sh: st.sh, sot: st.sot, xg: +st.xg.toFixed(2), co: st.co, fo: st.fo, yc: st.yc })) };
+  }
+  const NE = { create, runMine, L, W, PREF_KO };
   if (typeof module !== 'undefined') module.exports = NE; else root.NE = NE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

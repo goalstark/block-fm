@@ -287,15 +287,17 @@ function genEvents(club, goals, starters, bench) {
   }
   return ev.sort((a,b)=>a.min-b.min);
 }
-function applyStats(club, starters, bench, gF, gA, evs, key, cards) {
+function applyStats(club, starters, bench, gF, gA, evs, key, cards, neR) {
   const scp = key === 'nst' ? 'n' : 'c';
   const rs = {};
   const avgO = starters.length ? starters.reduce((s, p) => s + p.ovr, 0) / starters.length : 60;                // 평점 폭: 팀 내 실력 차·결과·공격포인트·클린시트가 더 크게 반영(시즌 MVP 7점대, 대부분 6~7점)
   for (const p of starters) { const s = p[key]; s.a++; s.s++; s.m += 90; const def = p.sub==='GK'||p.sub==='CB'||p.sub==='FB', att = p.sub==='ST'||p.sub==='W'||p.sub==='AM';
     rs[p.id] = 6.45 + gauss()*0.5 + clamp((p.ovr - avgO) * 0.035, -0.4, 0.5) + clamp(gF-gA, -3, 3)*0.17 + (def ? (gA===0 ? 0.55 : -0.14*Math.min(gA, 4)) : 0) + (att && gF === 0 ? -0.2 : 0); }
-  const subs = bench.filter(()=>rnd()<0.35).slice(0,3);
+  const subs = neR ? [] : bench.filter(()=>rnd()<0.35).slice(0,3);
   for (const p of subs) { const s = p[key]; s.a++; s.m += ri(10,35); rs[p.id] = 6.2 + gauss()*0.4 + clamp(gF-gA, -2, 2)*0.08; }
-  for (const e of evs) { if (rs[e.sc.id]!==undefined) rs[e.sc.id] += 1.05; e.sc[key].g++; if (e.as) { e.as[key].as++; if (rs[e.as.id]!==undefined) rs[e.as.id] += 0.6; } }
+  if (neR) { for (const p of starters) { const s = p[key]; s.a--; s.s--; s.m -= 90; delete rs[p.id]; }   // 피치 엔진 경기: 실제로 뛴 선수·분·엔진 평점으로 다시 기록
+    for (const p of starters.concat(bench)) { const x = neR[p.id]; if (!x) continue; const s = p[key]; s.a++; if (x.start) s.s++; s.m += Math.min(90, x.mins); rs[p.id] = x.r; } }
+  for (const e of evs) { if (e.og) continue; if (!neR && rs[e.sc.id]!==undefined) rs[e.sc.id] += 1.05; e.sc[key].g++; if (e.as) { e.as[key].as++; if (!neR && rs[e.as.id]!==undefined) rs[e.as.id] += 0.6; } }   // 자책골은 득점 기록 없음
   for (const id in rs) { const p = G.players[id]; const r = clamp(rs[id],4,10); p[key].rs += r; p.form = clamp(p.form*0.8 + r*0.2, 4, 9); }
   for (const p of starters) {
     if (rnd() < 0.006 * (1 - 0.07*mgrFx(club,'fit'))) { p.inj = Math.max(1, Math.round(pick([3,5,7,10,14,21,30,45,70]) * (1 - 0.08*mgrFx(club,'med')))); if (club.kind==='pro' && p.ovr >= club.strength+2 && !p.me) addNews('injury', `${club.name}의 ${iga(p.name)} 부상으로 ${p.inj}일 결장합니다.`, p.ovr>=75); }
@@ -368,10 +370,10 @@ function finishMatch(ctx, h, a, gh, ga, sqH, sqA, mine) {
   const evH = (mine && mine.evH) || genEvents(ch, gh, stH, bH), evA = (mine && mine.evA) || genEvents(ca, ga, stA, bA);
   { const scp = scopeOfCtx(ctx); serveSus(ch, scp); serveSus(ca, scp); }
   const cards = mine && mine.cards ? mine.cards : null;
-  applyStats(ch, stH, bH, gh, ga, evH, key, cards); applyStats(ca, stA, bA, ga, gh, evA, key, cards);
+  const neR = mine && mine.neR ? mine.neR : null; applyStats(ch, stH, bH, gh, ga, evH, key, cards, neR); applyStats(ca, stA, bA, ga, gh, evA, key, cards, neR);
   aiLearn(ch, ca, gh, ga); aiLearn(ca, ch, ga, gh); bumpFam(ch); bumpFam(ca);
   const hn = ch.name, an = ca.name;
-  const hat = (evs) => { const c = {}; for (const e of evs) c[e.sc.id] = (c[e.sc.id]||0)+1; for (const id in c) if (c[id]>=3) return G.players[id]; };
+  const hat = (evs) => { const c = {}; for (const e of evs) if (!e.og) c[e.sc.id] = (c[e.sc.id]||0)+1; for (const id in c) if (c[id]>=3) return G.players[id]; };
   const ht = hat(evH) || hat(evA);
   const where = ctx.t==='lg' ? '' : ctx.t==='nt' ? '' : '';
   if (ht) addNews(ctx.t==='nt'?'nat':'match', `${ht.name} 해트트릭! ${hn} ${gh}-${ga} ${an}`, true);
@@ -1515,7 +1517,7 @@ function prepareMine() {
     moments.forEach(o => { const pool = kinds.filter(k => k !== prev); o.kind = pick(pool.length ? pool : kinds); prev = o.kind; }); }
   const order = (role === 'start' || role === 'sub') ? pick(ORD_POS[sub0] || ['link']) : null;
   let rivalM = null; try { const rv = G.mode !== 'mgr' ? rivalP() : null; if (rv && rv.club === opp.id) rivalM = rv.id; } catch (e) {}
-  G.mm = { pm, rivalM, order, ordOk: 0, ordNo: 0, push: 0, ctx: pm.ctx, title: matchTitle(pm.ctx), h, a, mineHome, mine, opp, evMine, evOpp, evx, stMine: mineHome?stH:stA, stOpp: mineHome?stA:stH, role, moments, aiNote, mi: 0, oppStr: opp.strength, mg: mineHome? sqH:sqA, myGoals: 0, myAssists: 0, myRate: 6.3, sh: 0, from, state: 'ready', sqH, sqA };
+  G.mm = { pm, rivalM, order, ordOk: 0, ordNo: 0, push: 0, ctx: pm.ctx, title: matchTitle(pm.ctx), h, a, mineHome, mine, opp, evMine, evOpp, evx, stMine: mineHome?stH:stA, stOpp: mineHome?stA:stH, role, moments, aiNote, mi: 0, oppStr: opp.strength, mg: mineHome? sqH:sqA, myGoals: 0, myAssists: 0, myRate: 6.3, sh: 0, from, state: 'ready', sqH, sqA, neutral };
   if (G.mode === 'mgr') { const mq = mineHome ? sqH : sqA, oq = mineHome ? sqA : sqH; Object.assign(G.mm, { neutral, mgrXi: Eng.buildLineup(mq, mine.tactic).map(e => e.p.id), benchMine: mineHome ? bH : bA, benchOpp: mineHome ? bA : bH, mgrSubs: 0, mgrChanges: 0, talk: 0 }); }
   return G.mm;
 }
@@ -1684,11 +1686,11 @@ function finishMine() {
   const evH = M.mineHome ? M.evMine : M.evOpp, evA = M.mineHome ? M.evOpp : M.evMine;
   const key = KEYOF[M.ctx.t];
   const cards = (M.evx || []).filter(x => (x.t === 'yc' || x.t === 'rc') && x.p);
-  const res = finishMatch(M.ctx, M.h.id, M.a.id, gh, ga, M.sqH, M.sqA, { evH, evA, cards });
+  const res = finishMatch(M.ctx, M.h.id, M.a.id, gh, ga, M.sqH, M.sqA, { evH, evA, cards, neR: M.ne ? M.neR : null });
   let rating = null;
   if (M.role==='start' || M.role==='sub') {
-    const mins = M.role==='start' ? 90 : 90 - M.from; const win = (mineGoals-oppGoals);
-    rating = clamp(M.myRate + clamp(win, -3, 3)*0.17 + gauss()*0.25 + bootsR(m), 4.5, 10);
+    const nr = M.ne && M.neR ? M.neR[m.id] : null, mins = nr ? Math.min(90, nr.mins) : M.role==='start' ? 90 : 90 - M.from; const win = (mineGoals-oppGoals);
+    rating = nr ? clamp(nr.r + bootsR(m), 4.5, 10) : clamp(M.myRate + clamp(win, -3, 3)*0.17 + gauss()*0.25 + bootsR(m), 4.5, 10);   // 피치 엔진 경기는 엔진 평점(결과·기여가 이미 반영됨)
     const s = m[key] || (m[key] = blankSt()); s.a++; if (M.role==='start') s.s++; s.m += mins; s.rs += rating;
     m.form = clamp(m.form*0.7 + rating*0.3, 4, 9);
     if (M.ctx.t!=='nt' && M.ctx.t!=='nc') { const fk = M.ctx.t === 'fr' ? 0.5 : 1, dt = (rating-6.3)*2.2*fk, rf = clamp(roleOf(m).fit/8, -1, 1.2); m.trust = clamp(m.trust + (dt > 0 ? dt * traitOf(m).trust : dt) + rf, 0, 100); }
@@ -1712,12 +1714,38 @@ function finishMine() {
   return { mvp: M.mvp ? { name: M.mvp.p.name, me: M.mvp.me } : null, res, rating, role: M.role, myGoals: M.myGoals, myAssists: M.myAssists, mineGoals, oppGoals, title: M.title };
 }
 function autoMine() {
-  const M = G.mm; if (!M) return; while (M.mi < M.moments.length) {
+  const M = G.mm; if (!M) return; if (NE_SYNC && !M.ne && neMineOk()) { const j = neMineJob(); if (j) { try { applyMineNE(NE_SYNC.runMine(j.home, j.away, j)); } catch (e) {} } }   /* 장기 시뮬(node): 피치 엔진으로 결과를 바로 계산 */ while (M.mi < M.moments.length) {
     const opts = momentOptions(M.moments[M.mi]);
     const sc = (o) => { const d = OPT[o.id]; return o.p * (d.def ? 1 : 1 + (d.g===1 ? 1.4 : (d.g||0)*1.2 + (d.a||0)*1.2)) + (o.fav ? 0.08 : 0) + rnd()*0.1; };
     opts.sort((a,b) => sc(b) - sc(a)); resolveMoment(opts[0].id);
   }
   return finishMine();
+}
+// ----- 내 경기를 피치 엔진(engine3)으로 (12/04 "엔진 3으로 가"): 작업 만들기 → 워커·화면·node에서 실행 → 결과를 기록으로 -----
+let NE_SYNC = null; function setMineNE(ne) { NE_SYNC = ne || null; }   // node 장기 시뮬용: 넣으면 autoMine이 피치 엔진으로 바로 계산
+function neMineOk() { const M = G.mm; return !!M && !G.wc && M.h && M.a && M.sqH.length >= 11 && M.sqA.length >= 11; }   // 월드컵 모드는 아직 예전 방식
+function neMineJob() {
+  const M = G.mm; if (!neMineOk()) return null; const m = me(), home = neTeam(M.h, M.sqH), away = neTeam(M.a, M.sqA), mt = M.mineHome ? home : away;
+  let meIn = false, meFrom = null;
+  if (m && !m.mgr && (M.role === 'start' || M.role === 'sub')) {   // 육성 모드: 내 선수는 명단에서 빠져 있으므로(availableSquad) 정해진 역할대로 넣음
+    const mp = { id: m.id, name: m.name, sub: m.sub, a: m.a, ovr: m.ovr, cond: m.cond, foot: m.foot || (m.look && m.look.foot) || 'R', h: m.h, me: true, prefs: m.prefs };
+    mt.xi = mt.xi.filter(p => p.id !== m.id); mt.bench = mt.bench.filter(p => p.id !== m.id);
+    if (M.role === 'start') { let k = mt.xi.findIndex(p => p.slot === m.sub); if (k < 0) k = mt.xi.findIndex(p => p.sub === m.sub); if (k < 0) k = mt.xi.length - 1; const out = mt.xi[k]; mp.slot = out.slot; mp.role = out.role; mt.xi[k] = mp; mt.bench.unshift(Object.assign({}, out, { slot: out.sub })); }
+    else { mp.slot = m.sub; mt.bench.unshift(mp); meFrom = M.from; }
+    meIn = true; }
+  return { home, away, seed: neSeed(G.day, M.h.id, M.a.id), neutral: !!M.neutral, meIn, meFrom, mineHome: M.mineHome };
+}
+function applyMineNE(r) {                                                                          // 피치 엔진 결과 → 내 경기 기록(득점자·도움·카드·평점·MVP)
+  const M = G.mm; if (!M || !r || !r.score) return false; const mi = M.mineHome ? 0 : 1, mp0 = G.me !== null ? me() : null, P = (id) => id == null ? null : (mp0 && id === mp0.id ? mp0 : G.players[id] || null);   // 내 선수는 선수 목록과 따로 있음
+  const sideOf = (ti) => (ti === 0 ? M.h : M.a).id;
+  const toEv = (e) => { const sc = P(e.pid), og = !sc; return { min: Math.min(e.min, 120), side: sideOf(e.ti), sc: sc || P(e.ogid), as: og ? null : P(e.aid), pen: !!e.pen, og, ne: true }; };
+  const goals = r.ev.filter(e => e.k === 'goal'); M.evMine = goals.filter(e => e.ti === mi).map(toEv).filter(e => e.sc); M.evOpp = goals.filter(e => e.ti !== mi).map(toEv).filter(e => e.sc);
+  M.evx = r.ev.filter(e => (e.k === 'yc' || e.k === 'red') && P(e.pid)).map(e => ({ min: Math.min(e.min, 120), t: e.k === 'red' ? 'rc' : 'yc', ms: e.ti === mi, p: P(e.pid), second: !!e.second, shown: false }));
+  const myR = r.rt.find(x => x.me); M.myGoals = myR ? myR.g : 0; M.myAssists = myR ? myR.as : 0; if (myR) M.myRate = myR.rating;
+  M.neR = {}; r.rt.forEach(x => { if (x.id != null) M.neR[x.id] = { r: x.rating, mins: x.mins, start: x.start }; });
+  if (r.mvp) { const p = P(r.mvp.id); if (p) M.mvp = { p, me: !!r.mvp.me }; }
+  M.neStat = { poss: r.poss, stats: r.stats, score: r.score }; M.mi = M.moments.length; M.ne = true;
+  return true;
 }
 // ----- 오퍼 / 졸업 -----
 function lvl(c) { if (c.kind==='youth' || c.kind==='univ') return 0; if (c.kind==='ext') return 2; if (c.tier===2) return 1; return DD.COUNTRIES[c.cc].l1.mean < 64 ? 2 : 3; }
@@ -2259,6 +2287,6 @@ function mgrReplan(min) {                                                  // �
 }
 
 const NATFLAG = (c) => DD.FLAG[c] || (WCN[c] && WCN[c][1]) || '';
-const API2 = { mgrAbil, wcKO, koTied, wcExtra, wcAutoPick, wcSquadCheck, wcSquadSet, mgrK, SP_SLOT, mgrSponsorGen, mgrSponsorSign, mgrPreGen, mgrCerPress, renamePlayer, renameClub, NATFLAG, mgrTrophy, mgrX, STAFF, mgrStaffUp, mgrStaffCost, mgrStaffLv, mgrWage, mgrFanText, mgrPressGen, mgrPressPick, plPressGen, plPressPick, rivalOf, wcStart, wcInfo, wcRank, WCN, Eng, isMgr, mgrWin, createMgr, mgrOffers, mgrJobs, mgrGoal, mgrSquad, mgrLineup, mgrSetXi, mgrSetRole, mgrSetFormation, mgrSetInstr, mgrAutoXi, mgrMarket, mgrBuy, mgrSell, mgrValue, mgrStanding, mgrTakeJob, mgrTalkInfo, mgrTalkPick, mgrSub, mgrReplan, talkInfo, talkPick, posKinds: (sub) => POSK[sub] || POSK.ST, optInfo, nextEvent, plansOf, normPlan, mvpOf, get G() { return G; }, newWorld, newWorldGen, createMe, me, clubOf, leagueOf, compById, step, stepBegin, stepEnd, neJobs, nePreview, prepareMine, momentOptions, resolveMoment, finishMine, autoMine, sortedTable, topList, ratingList, acceptOffer, declineOffer, acceptRenewal, serialize, load, fmtDate, dateOf, dayOf, POS_KO, PLANS, price, MEET, answerMeeting, scoutOf, marketInfo, coachOf, PREFS, PREF_POS, momentText, negotiate, cancelPending, inWindow, nextWindowDay, pitchOf, finOf, sponsorAccept, sponsorDecline, setInv, INV, normStats, BOOTS, GEAR, AGENTS, shopBuy, shopOf, adAccept, adDecline, TRAITS, STYLE_KO, STYLE_DESC, ROLES, roleOf, setCust, setRoleTraining, mentorOf, pickMentor, ACH, flushFinish, startersOf, stageOf, lvl, seasonLabel, COUNTRIES: DD.COUNTRIES, NAT_KO: DD.NAT_KO, FLAG: DD.FLAG, NAT_CODES: DD.NAT_CODES, CODES: DD.CODES, NATK, matchTitle, mineIn, NT_WIN };
+const API2 = { mgrAbil, wcKO, koTied, wcExtra, wcAutoPick, wcSquadCheck, wcSquadSet, mgrK, SP_SLOT, mgrSponsorGen, mgrSponsorSign, mgrPreGen, mgrCerPress, renamePlayer, renameClub, NATFLAG, mgrTrophy, mgrX, STAFF, mgrStaffUp, mgrStaffCost, mgrStaffLv, mgrWage, mgrFanText, mgrPressGen, mgrPressPick, plPressGen, plPressPick, rivalOf, wcStart, wcInfo, wcRank, WCN, Eng, isMgr, mgrWin, createMgr, mgrOffers, mgrJobs, mgrGoal, mgrSquad, mgrLineup, mgrSetXi, mgrSetRole, mgrSetFormation, mgrSetInstr, mgrAutoXi, mgrMarket, mgrBuy, mgrSell, mgrValue, mgrStanding, mgrTakeJob, mgrTalkInfo, mgrTalkPick, mgrSub, mgrReplan, talkInfo, talkPick, posKinds: (sub) => POSK[sub] || POSK.ST, optInfo, nextEvent, plansOf, normPlan, mvpOf, get G() { return G; }, newWorld, newWorldGen, createMe, me, clubOf, leagueOf, compById, step, stepBegin, stepEnd, neJobs, nePreview, prepareMine, momentOptions, resolveMoment, finishMine, autoMine, neMineJob, applyMineNE, setMineNE, sortedTable, topList, ratingList, acceptOffer, declineOffer, acceptRenewal, serialize, load, fmtDate, dateOf, dayOf, POS_KO, PLANS, price, MEET, answerMeeting, scoutOf, marketInfo, coachOf, PREFS, PREF_POS, momentText, negotiate, cancelPending, inWindow, nextWindowDay, pitchOf, finOf, sponsorAccept, sponsorDecline, setInv, INV, normStats, BOOTS, GEAR, AGENTS, shopBuy, shopOf, adAccept, adDecline, TRAITS, STYLE_KO, STYLE_DESC, ROLES, roleOf, setCust, setRoleTraining, mentorOf, pickMentor, ACH, flushFinish, startersOf, stageOf, lvl, seasonLabel, COUNTRIES: DD.COUNTRIES, NAT_KO: DD.NAT_KO, FLAG: DD.FLAG, NAT_CODES: DD.NAT_CODES, CODES: DD.CODES, NATK, matchTitle, mineIn, NT_WIN };
 Object.assign(API2, { rivalP, rivalInfo, agentNote, FAC, facLv, facCost, facUp, EVTS, evtInfo, evtPick, legendCheck, qTable, ntNext, confOf, NC_NAME, awayNT, offInfo, offStart, OFF_ACTS, tourPick, preDays, mePush, ORDERS, mgrSegment, OPT_N: (id) => (OPT[id] && OPT[id].n) || id, susOf, ovrSnap, hallList, careerOf, meRetire, retireOffers, meToMgr });
 if (typeof module !== 'undefined') module.exports = API2;
