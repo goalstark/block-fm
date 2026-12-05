@@ -108,12 +108,15 @@
     m.clockStr = () => { if (m.so) return '승부차기'; const base = halfBase(), hl = halfLen(), mn = Math.floor(m.clock / 60); return mn >= hl ? `${base + hl}+${mn - hl + 1}'` : `${base + mn + 1}'`; };
 
     // ---------- 배치 ----------
+    function koSpot(tm, q, kt) {                                       // 킥오프 자리: 모두 자기 진영, 상대 팀은 센터서클(9.15m) 밖(12/05 "시작 전에 상대가 공에 달려듦" 수정)
+      const s = q.slot; let u = Math.min(s.du * 0.85, 48), v = s.v; if (q.gk) u = 4;
+      if (tm.ti === kt && q.sub === 'ST') { u = 49.6; v = q === firstOf(tm, 'ST') ? 33 : 37; }
+      let x = X(tm, u), y = v; if (tm.ti !== kt && !q.gk) { const dx = x - L / 2, dy = y - W / 2, d = hyp(dx, dy); if (d < 10) { const k = 10 / (d || 1); x = L / 2 + dx * k; y = W / 2 + dy * k; if (U(tm, x) > 49.5) x = X(tm, 49.5); } }
+      return [x, y]; }
     function kickoffPos(kt) {
-      m.teams.forEach(tm => tm.ps.forEach(q => { const s = q.slot; let u = Math.min(s.du * 0.85, 48), v = s.v; if (q.gk) u = 4;
-        if (tm.ti === kt && (q.sub === 'ST')) { u = 51.5; v = q === firstOf(tm, 'ST') ? 33 : 37; }
-        q.x = X(tm, u); q.y = v; q.vx = q.vy = 0; q.run = null; })); pvAll();
-      const b = m.ball; b.x = L / 2; b.y = W / 2; b.z = b.vx = b.vy = b.vz = 0; b.pass = b.shot = null;
-      const kt0 = m.teams[kt], st = firstOf(kt0, 'ST') || kt0.ps[9]; st.x = L / 2 - kt0.dir * 0.6; st.y = W / 2; pvAll(); give(st, true); st.rs = 'ko'; m.kickTeam = kt; m.pause = 1.2;
+      m.teams.forEach(tm => tm.ps.forEach(q => { const [x, y] = koSpot(tm, q, kt); q.x = x; q.y = y; q.vx = q.vy = 0; q.run = null; })); pvAll();
+      m.restart = null; const b = m.ball; b.x = L / 2; b.y = W / 2; b.z = b.vx = b.vy = b.vz = 0; b.pass = b.shot = null;   /* 전반 끝에 남은 스로인 등 재개는 버림(후반 킥오프 때 상대가 공 옆에 와 있던 원인) */
+      const kt0 = m.teams[kt], st = firstOf(kt0, 'ST') || kt0.ps[9]; st.x = L / 2 - kt0.dir * 0.6; st.y = W / 2; pvAll(); give(st, true); st.rs = 'ko'; st.dec = 0.15; m.kickTeam = kt; m.pause = 1.2;   // 휘슬 뒤 바로 첫 패스(상대가 다가올 틈 없음)
     }
     function firstOf(tm, sub) { return tm.ps.find(q => q.sub === sub && !q.red); }
     function give(q, quiet, why) { const b = m.ball, pk0 = b.pass; give0(q, quiet, why); q.oneT = false; q.pressCut = false; if (quiet || !m.teams) return;
@@ -126,7 +129,7 @@
         if ((pk0.kind === 'cross' || pk0.kind === 'cutback') && u > 84) ot = 0.5; ot *= clamp(A(q.p, 'TEC') / 75, 0.5, 1.2);
         if (R() < ot) { q.oneT = true; d0 = 0.06 + R() * 0.06; } }
       q.dec = q.oneT ? d0 : d0 * tf; }
-    function give0(q, quiet, why) { const b = m.ball; q.rs = null; { const lp = m.lastP; if (lp && !lp.res && lp.kind !== 'clear') { lp.res = b.pass === lp ? (q.ti === lp.from.ti ? 'ok' : 'int') : (q.ti === lp.from.ti ? 'okLoose' : 'lostLoose'); m.dbg.pr = m.dbg.pr || {}; m.dbg.pr[lp.res] = (m.dbg.pr[lp.res] || 0) + 1; if (lp.res === 'int' || lp.res === 'lostLoose') { m.dbg.mH = m.dbg.mH || [0, 0]; m.dbg.mH[m.half >= 2 ? 1 : 0]++; } const kk = lp.res + ':' + (lp.pk2 || '?'); m.dbg.pr[kk] = (m.dbg.pr[kk] || 0) + 1; } } if (m.missOff && q.ti !== m.missOff.ti) m.missOff = null; q.gotBy = why || (b.pass ? (b.pass.from && b.pass.from.ti === q.ti ? (b.pass.to === q ? 'pass' : 'pass2') : 'int') : b.shot ? 'shotReb' : 'loose'); q.gotT = m.t; b.owner = q; b.last = q; b.lastTeam = q.ti; b.pass = null; b.shot = null; b.z = 0; b.vx = b.vy = b.vz = 0; b.cv = 0; q.dec = 0.9; q.ctrl = 0; q.held = 0; q.run = null; if (m.teams) opp(q.ti).ps.forEach(o => { o.run = null; }); }
+    function give0(q, quiet, why) { const b = m.ball; q.rs = null; { const lp = m.lastP; if (lp && !lp.res && lp.kind !== 'clear') { lp.res = b.pass === lp ? (q.ti === lp.from.ti ? 'ok' : 'int') : (q.ti === lp.from.ti ? 'okLoose' : 'lostLoose'); m.dbg.pr = m.dbg.pr || {}; m.dbg.pr[lp.res] = (m.dbg.pr[lp.res] || 0) + 1; if (lp.res === 'int' || lp.res === 'lostLoose') { m.dbg.mH = m.dbg.mH || [0, 0]; m.dbg.mH[m.half >= 2 ? 1 : 0]++; } const kk = lp.res + ':' + (lp.pk2 || '?'); m.dbg.pr[kk] = (m.dbg.pr[kk] || 0) + 1; } } if (m.missOff && q.ti !== m.missOff.ti) m.missOff = null; q.gotBy = why || (b.pass ? (b.pass.from && b.pass.from.ti === q.ti ? (b.pass.to === q ? 'pass' : 'pass2') : 'int') : b.shot ? 'shotReb' : 'loose'); q.gotT = m.t; b.owner = q; b.last = q; b.lastTeam = q.ti; b.pass = null; b.shot = null; b.z = 0; b.vx = b.vy = b.vz = 0; b.cv = 0; q.dec = 0.9; q.ctrl = 0; q.held = 0; q.run = null; q.qLook = false; q.qOp = null; if (m.teams) opp(q.ti).ps.forEach(o => { o.run = null; }); }
 
     // ---------- 판단 도구 ----------
     const goalOf = (tm) => ({ x: X(tm, L), y: W / 2 });               // tm이 공격하는 골문
@@ -253,7 +256,8 @@
         if (rk === 'throw') keep = (o2) => (o2.k === 'pass' || o2.k === 'through') && hyp(o2.tx - q.x, o2.ty - q.y) < 28;
         if (rk === 'gkHand') keep = (o2) => o2.k === 'pass' || o2.k === 'clear' || (o2.k === 'through' && o2.lofted);
         if (rk === 'ko') keep = (o2) => o2.k === 'pass' && U(tm, o2.tx) < 50 && o2.p > 0.75;
-        const f2 = opts2.filter(keep); if (f2.length) out = f2; }
+        let f2 = opts2.filter(keep); if (!f2.length && rk === 'ko') { f2 = opts2.filter(o2 => o2.k === 'pass' && U(tm, o2.tx) < 50); if (!f2.length) f2 = opts2.filter(o2 => o2.k === 'pass'); }   // 킥오프는 반드시 바로 패스(공을 들고 서 있지 않게)
+        if (f2.length) out = f2; }
       if (q.oneT) { const f3 = out.filter(o2 => o2.k !== 'hold' && o2.k !== 'dribble' && o2.k !== 'round' && o2.k !== 'chip' && (o2.p == null || o2.p >= 0.6 || o2.k === 'shot' || o2.k === 'power' || o2.k === 'curl')); if (f3.length && f3.some(o2 => o2.v > 0)) out = f3; else q.oneT = false; }   // 논스톱은 안전한 길이 있을 때만(없으면 한 번 잡고)   // 논스톱: 받자마자 패스·슛
       // 전술·역할·선호 가중
       const sweepGk = q.gk && (rf.sweep || build === 0), fat = fatOf(q.p);
@@ -667,7 +671,7 @@
       aiCoach(); if (m.meIn && !m.meIn.done && m.minute() >= m.meIn.from && (m.restart || m.goalPause)) meEnter();
       if (m.so) { soStep(); return; }
       const b = m.ball;
-      if (m.goalPause) { m.clock += DT; if (m.t < m.goalPause) { m.teams.forEach(t2 => t2.ps.forEach(q => { if (!q.red) { const [tx, ty] = targetOf(q); moveTo(q, tx, ty, false); } })); return; } m.goalPause = 0; kickoffPos(m.nextKick); return; }
+      if (m.goalPause) { m.clock += DT; if (m.t < m.goalPause) { m.teams.forEach(t2 => t2.ps.forEach(q => { if (!q.red) { const [tx, ty] = m.goalPause - m.t < 40 ? koSpot(t2, q, m.nextKick) : targetOf(q); moveTo(q, tx, ty, false); } })); return; } m.goalPause = 0; kickoffPos(m.nextKick); return; }   // 골 뒤: 남은 40초는 킥오프 자리로 걸어가서 섬(갑자기 순간 정렬하지 않게)
       m.clock += DT;
       if (m.clock >= halfLen() * 60 && !m.addN) { m.addN = clamp(Math.round((m.addT * 0.75 + (m.half === 2 ? 30 + R() * 45 : R() * 25)) / 60), m.half > 2 ? 0 : 1, m.half === 2 ? 10 : m.half > 2 ? 3 : 6); m.stopAt = halfLen() * 60 + m.addN * 60 + R() * 25; if (m.addN) say(`추가시간 ${m.addN}분`, 'add'); }   // 추가시간: 골·교체·부상·카드로 쌓인 시간
       if (m.half === 1 && m.clock >= m.stopAt && !b.shot) { m.addN = 0; m.addT = 20; m.half = 2; m.clock = 0; say(`전반 종료 ${m.score[0]} : ${m.score[1]}`, 'ht'); if (opts.onHalfTime) { m.htWait = true; opts.onHalfTime(m); } m.teams.forEach(t2 => t2.dir *= -1); m.stopAt = 1e9; kickoffPos(1); m.pause = 2; return; }
@@ -743,12 +747,14 @@
             const beat = beatP(q, o, !!q.drib);
             const r = R(); if (r < beat) { if (q.drib) stOf(q).drb++; o.beat = m.t + 0.9; o.vx *= 0.2; o.vy *= 0.2; if (q.drib) say(`${q.name} 드리블 돌파`, 'drib'); }
             else { tackle(o, q, true); } break; } }
+        if (b.owner === q && !q.qLook && !q.rs && !q.me && !q.oneT && q.dec > 0.3 && q.held >= 0.3 + (1 - A(q.p, 'DEC') / 100) * 0.3) { q.qLook = true; const op = choose(q, options(q));   // 공을 잡고 한 번 살핌: 열린 동료·슈팅이 보이면 바로 처리, 아니면 몰고 가며 기다림(12/05 "줄 때와 기다릴 때 구분")
+          if (op.k === 'pass' && !op.lofted && op.p > 0.78) { q.qOp = op; q.dec = 0; m.dbg.quick = (m.dbg.quick || 0) + 1; } }
         if (!q.pressCut && !q.rs && q.dec > 0.35) { const [, ndp] = nearestOpp(q); if (ndp < 1.8) { q.pressCut = true; q.dec = 0.12 + R() * 0.35 * (1.3 - A(q.p, 'COM') / 100); } }   // 수비가 붙으면 오래 끌지 않고 바로 처리
         q.dec -= DT; q.held = (q.held || 0) + DT; if (q.hands && q.hands < m.t + 0.3 && q.rs === 'gkHand') q.dec = Math.min(q.dec, 0);   // 6초 안에 손에서 놓기
         if (q.dec <= 0 && b.owner === q) { const ops = options(q);
           if (q.me && opts.onChoice) { const ch = meChoice(q, ops); if (ch) { m.choice = { q, list: ch }; opts.onChoice(m, ch); return; } }
           if (q.me && opts.autoMe) { const ch = meChoice(q, ops); if (ch) { const pick = opts.autoMe(ch); doOption(q, pick.op); return; } }
-          const op = choose(q, ops); const D0 = m.dbg.ch; D0[op.k] = (D0[op.k] || 0) + 1; if (m.dbg.sample.length < 40 && (opts.dbgPick ? opts.dbgPick.includes(op.k) : R() < 0.02)) m.dbg.sample.push({ u: Math.round(U(tm, q.x)), y: Math.round(q.y), sub: q.sub, nd: +nearestOpp(q)[1].toFixed(1), rs: q.rs || '', pick: op.k + (op.ck ? ':' + op.ck : ''), ops: ops.slice().sort((a, c) => c.v - a.v).slice(0, 5).map(o => o.k + (o.ck ? '.' + o.ck : '') + ':' + o.v.toFixed(3) + (o.p != null ? '/' + o.p.toFixed(2) : '')).join(' ') }); doOption(q, op); }
+          const op = q.qOp || choose(q, ops); q.qOp = null; const D0 = m.dbg.ch; D0[op.k] = (D0[op.k] || 0) + 1; if (m.dbg.sample.length < 40 && (opts.dbgPick ? opts.dbgPick.includes(op.k) : R() < 0.02)) m.dbg.sample.push({ u: Math.round(U(tm, q.x)), y: Math.round(q.y), sub: q.sub, nd: +nearestOpp(q)[1].toFixed(1), rs: q.rs || '', pick: op.k + (op.ck ? ':' + op.ck : ''), ops: ops.slice().sort((a, c) => c.v - a.v).slice(0, 5).map(o => o.k + (o.ck ? '.' + o.ck : '') + ':' + o.v.toFixed(3) + (o.p != null ? '/' + o.p.toFixed(2) : '')).join(' ') }); doOption(q, op); }
       }
       ballStep();
     };

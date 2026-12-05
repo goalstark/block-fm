@@ -2262,7 +2262,7 @@ function neMineWorker(j) {
 }
 // ----- 예전 경기 화면 + 피치 엔진(12/05 대표님 "기존 인터페이스·UI는 최대한 유지해야지, 엔진만 지금 버전이고") -----
 // 점수판·입장·경기 흐름·통계·전술·하프타임 지시·감독 패널·종료 카드·2D/3D는 예전 화면 그대로. 선수·공 위치, 점수·득점자·카드·교체·기록은 엔진(engine3)이 정함
-const NE_BASE = 0.5;   // 표기 1·1.5·2배 = 실제 1.5·2·2.5배(12/05 대표님 두 번째 지시: "1배를 1.5배로, 1.5를 2배, 2배를 2.5배, 표기는 그대로")
+const NE_BASE = 1;   // 표기 1·1.5·2배 = 실제 2·2.5·3배(12/05 대표님 세 번째 지시: "기본을 지금 1.5배 속도로, 표기는 1배")
 function neRate() { return (S.spd || 1) + NE_BASE; }
 function neOn() { return !!(MV && MV.ne); }
 function nePl(q) { let src = null; try { src = q.p.me ? Core.me() : G0().players[q.p.id]; } catch (e) {} return Object.assign({}, src || q.p, { sub: q.gk ? 'GK' : q.sub }); }   // 화면용 선수(외모·능력치는 원래 선수, 포지션은 엔진 자리)
@@ -2298,14 +2298,16 @@ function neCopy(M, rdt) {                                                       
   m.teams.forEach(t => { const k = pre(t.ti), arr = MV.pos[k], pk = N.pk[t.ti], st = k === 'm' ? MV.mst : MV.ost;
     t.ps.forEach((q, i) => { if (pk[i] !== q.p) { pk[i] = q.p; st[i] = nePl(q); subCh = true; }
       const tx = q.x * sx, ty = q.y * sy, c = arr[i] || (arr[i] = { x: tx, y: ty, vx: 0, vy: 0 }), dd = Math.hypot(tx - c.x, ty - c.y);
-      if (dd > 5) { const v = 18, stp = Math.min(dd, v * rdt); c.vx = (tx - c.x) / dd * v; c.vy = (ty - c.y) / dd * v; c.x += (tx - c.x) / dd * stp; c.y += (ty - c.y) / dd * stp; }   // 엔진이 자리를 옮겨 놓은 경우(하프타임 등) 화면에선 뛰어서 이동
-      else { c.x = tx; c.y = ty; c.vx = (q.vx || 0) * sx; c.vy = (q.vy || 0) * sy; }
+      if (dd > 5) { const v = Math.max(18, 9 * sx * neRate() * (m.restart ? 1 : 1.8)), stp = Math.min(dd, v * rdt); c.vx = (tx - c.x) / dd * v; c.vy = (ty - c.y) / dd * v; c.x += (tx - c.x) / dd * stp; c.y += (ty - c.y) / dd * stp; }   // 엔진이 자리를 옮겨 놓은 경우(하프타임 등) 화면에선 뛰어서 이동
+      else if (((N.rsx || 1) > 1 || c.lag) && dd > (c.cap = 9 * sx * neRate() * (m.restart ? 1 : 1.8) * rdt) && rdt > 0) { c.lag = true; c.vx = (tx - c.x) / dd * c.cap / rdt; c.vy = (ty - c.y) / dd * c.cap / rdt; c.x += (tx - c.x) / dd * c.cap; c.y += (ty - c.y) / dd * c.cap; }   // 세트피스 빨리 감기 중엔 화면 선수가 보통 전력질주 속도까지만 움직임(갑자기 휙 정렬되지 않게, 12/05)
+      else { c.lag = false; c.x = tx; c.y = ty; c.vx = (q.vx || 0) * sx; c.vy = (q.vy || 0) * sy; }
       if (q.red) MV.red[k + i] = true; else delete MV.red[k + i]; }); });
   if (subCh) { MV.myI = null; try { pitchRedraw(M); } catch (e) {} MV.els = null; }
   { const bx = b.x * sx, by = b.y * sy, gd = Math.hypot(bx - MV.ball.x, by - MV.ball.y);   // 세트피스로 엔진이 공을 지점에 옮겨 놓으면 화면에선 순간이동 대신 굴러가게(예전 화면처럼, 12/05)
     if (m.restart && !own && (N.bGl || gd > 4) && gd > 0.3 && rdt > 0) { N.bGl = true; const stp = Math.min(gd, Math.max(30, gd * 2.5) * rdt); MV.ball.x += (bx - MV.ball.x) / gd * stp; MV.ball.y += (by - MV.ball.y) / gd * stp; } else { N.bGl = false; MV.ball.x = bx; MV.ball.y = by; } }
   MV.bz = N.bGl ? 0 : Math.min(6, b.z || 0);
-  if (m.restart && m.restart !== N.rsSeen) { const rk = m.restart.kind; N.rsSeen = m.restart; if (!N.auto) { if (rk === 'fk') PX.ui.sfx('whistleFoul'); else if (rk === 'throw') lbl('스로인'); else if (rk === 'gk') lbl('골킥'); } }   // 예전 화면처럼 파울 휘슬·스로인·골킥 표시(코너킥·프리킥 표시는 엔진 기록으로 나옴) MV.min = Math.min(Math.max(1, m.minute()), 120); MV.etOn = m.half > 2; MV.tsl = N.auto ? 1 : neRate() * (N.rsx || 1); MV.tsc = 1;
+  if (m.restart && m.restart !== N.rsSeen) { const rk = m.restart.kind; N.rsSeen = m.restart; if (!N.auto) { if (rk === 'fk') PX.ui.sfx('whistleFoul'); else if (rk === 'throw') lbl('스로인'); else if (rk === 'gk') lbl('골킥'); } }   // 예전 화면처럼 파울 휘슬·스로인·골킥 표시(코너킥·프리킥 표시는 엔진 기록으로 나옴)
+  MV.min = Math.min(Math.max(1, m.minute()), 120); MV.etOn = m.half > 2; MV.tsl = N.auto ? 1 : neRate() * (N.rsx || 1); MV.tsc = 1;   // v45f에서 주석 뒤에 묻혀 안 돌던 줄(12/05 검토에서 발견)
   MV.poss = own ? pre(own.ti) : (b.lastTeam != null ? pre(b.lastTeam) : MV.poss); MV.gkHold = !!(own && own.gk && (own.hands || 0) > m.t);
   let kick = null; const P = b.pass, Sh = b.shot;
   if (Sh && Sh !== N.aS) { N.aS = Sh; const g = m.teams[Sh.by.ti].dir > 0 ? L : 0, tl = (g - b.x) / (b.vx || 1e-3), yl = b.y + b.vy * Math.max(0, tl), zl = (b.z || 0) + (b.vz || 0) * Math.max(0, tl) - 4.9 * Math.max(0, tl) * Math.max(0, tl);
@@ -2361,7 +2363,7 @@ function neFrame(M) {                                                           
   try {
     if (N.auto) { const t0 = performance.now(), h0 = m.half, so0 = !!m.so; let n = 0; while (!m.over && (n++ & 255 || performance.now() - t0 < 25)) { if (m.choice) m.pick(m.choice.list[0].id); if (m.htWait) m.resume(); m.step(); if (m.half !== h0 || !!m.so !== so0) break; } }   /* 연장·승부차기로 넘어가면 한 번 끊어 기록 순서를 맞춤 */   // 한 프레임 25ms까지만(폰에서 화면이 멈추지 않게)
     else if (!(MV.paused || MV.mgrPanel || MV.talk || MV.htWait || MV.momentOpen) && !m.over && !m.choice && !m.htWait) { const rs = m.restart;   // 파울·드로인·코너킥·골킥: 키커가 공 앞에 선 뒤 엔진이 기다리는 시간(10~30초)을 화면에선 약 1.2초로 빨리 감음(결과는 같음, 12/05)
-      if (rs && rs.taker && Math.hypot(rs.taker.x - m.ball.x, rs.taker.y - m.ball.y) < 1.6) { if (N.rsK !== rs) { N.rsK = rs; N.rsx = Math.max(1, Math.min(12, (rs.until - m.t) / (1.2 * neRate()))); } } else { N.rsK = null; N.rsx = 1; }
+      if (rs && rs.taker && Math.hypot(rs.taker.x - m.ball.x, rs.taker.y - m.ball.y) < 1.6) { if (N.rsK !== rs) { N.rsK = rs; N.rsx = Math.max(1, Math.min(6, (rs.until - m.t) / (1.2 * neRate()))); } } else { N.rsK = null; N.rsx = 1; }
       N.acc += rdt * neRate() * (N.rsx || 1); let n = 0; while (N.acc >= 0.05 && n++ < 400) { m.step(); N.acc -= 0.05; if (m.choice || m.over || m.htWait) { N.acc = 0; break; } } }
     MV.t += rdt * (N.auto ? 1 : neRate() * (N.rsx || 1)); neCopy(M, rdt); neEvents(M); neDraw2D(rdt);
   } catch (e) { N.err = String(e && e.message || e); N.errN = (N.errN || 0) + 1; if (N.errN === 30) toast('경기 진행 중 오류가 났어요 · 나가기 후 다시 시작해 주세요', 4000); }
