@@ -14,7 +14,7 @@ const V3D = (() => {
   const K = L / 35;                                                        // 시안(70×45)에서 커진 비율 — 경기장 주변 구조물 배치에 사용
   const wx = (g) => (g - 50) * (L / 49), wz = (g) => (g - 32) * (W / 31), WS = L / 49, WZ = W / 31;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const ADS = [{ t: '블록 풋볼 매니저', c: '#FFD23F', w: 600 }, { t: '딱알 솔루션', c: '#9fdcff', w: 460 }, { t: '딱펫', c: '#ff8fb1', w: 300 }, { t: 'BLOCK FOOTBALL MANAGER', c: '#ffffff', w: 688 }];   // 경기장 LED 광고판 문구(나중에 광고 자리로 사용)
+  const ADS = [{ t: '딱볼BFM', c: '#FFD23F', w: 420 }, { t: '딱알 솔루션', c: '#9fdcff', w: 460 }, { t: '딱펫', c: '#ff8fb1', w: 300 }, { t: 'BLOCK FOOTBALL MANAGER', c: '#ffffff', w: 688 }];   // 경기장 LED 광고판 문구(나중에 광고 자리로 사용)
   const col = (h) => new THREE.Color(h).convertSRGBToLinear();
   const lum = (h) => { const n = parseInt(String(h).slice(1, 7), 16); return ((n >> 16 & 255) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114) / 255; };
 
@@ -143,7 +143,7 @@ const V3D = (() => {
         x.strokeRect(Math.min(X(bx), X(bx - sx * sd)), Z(-sww / 2), sd * s, sww * s);
         dot(bx - sx * ps, 0);
         { const ar = 7.5 * WS, ha = Math.acos((bd - ps) / ar), c0 = sx > 0 ? Math.PI : 0; x.beginPath(); x.arc(X(bx - sx * ps), Z(0), ar * s, c0 - ha, c0 + ha); x.stroke(); }   // 페널티 아크: 박스 선에서 시작·끝(박스 안으로 들어오지 않게), 실제 비율에 가까운 반지름
-        for (const sz of [-1, 1]) { x.beginPath(); x.arc(X(bx), Z(sz * W), 1 * s, 0, Math.PI * 2); x.stroke(); }
+        for (const sz of [-1, 1]) { const mid = Math.atan2(-sz, -sx); x.beginPath(); x.arc(X(bx), Z(sz * W), 1 * s, mid - Math.PI / 4, mid + Math.PI / 4); x.stroke(); }   // 코너 아크: 경기장 안쪽 4분의 1만(온 원이면 코너에 동그라미처럼 보임, 12/06)
       }
       return toTex(c);
     });
@@ -601,7 +601,7 @@ const V3D = (() => {
   function hudMake(pw) {
     let h = pw.querySelector('.v3hud'); if (h) return h;
     h = document.createElement('div'); h.className = 'v3hud';
-    h.innerHTML = `<div class="v3sb"><i class="hc"></i><b class="hn"></b><span class="sc0"></span><b class="an"></b><i class="ac"></i><span class="mn"></span></div><div class="v3cap"><span class="cm"></span><span class="ct"></span></div><button type="button" class="v3gear" data-act="mset" aria-label="경기 설정">⚙</button><button type="button" class="v3full" data-act="mfull" aria-label="가로 전체화면">⛶</button>`;
+    h.innerHTML = `<div class="v3sb"><i class="hc"></i><b class="hn"></b><span class="sc0"></span><b class="an"></b><i class="ac"></i><span class="mn"></span><span class="addt" style="display:none"></span></div><div class="v3ff" style="display:none">빨리 감기</div><div class="v3cap"><span class="cm"></span><span class="ct"></span></div><button type="button" class="v3gear" data-act="mset" aria-label="경기 설정">⚙</button><button type="button" class="v3full" data-act="mfull" aria-label="가로 전체화면">⛶</button>`;
     pw.appendChild(h); return h;
   }
   function hudUpdate(dt) {
@@ -610,10 +610,10 @@ const V3D = (() => {
     let sh = 0, sa = 0; if (MV.nev) [sh, sa] = MV.sc; else try { [sh, sa] = typeof scoreShown === 'function' ? scoreShown() : scoreAt(MV.pg ? MV.min - 1 : MV.min); } catch (e) {}
     const short = (n) => { const s = String(n || '').replace(/\s*(FC|SC|CF|AFC|유나이티드)$/i, '').trim(); if (s.length <= 6) return s; const w = s.split(/\s+/)[0]; return w.length >= 2 && w.length <= 6 ? w : s.slice(0, 6); };   // 긴 이름은 첫 단어(예: 완산 모터스 → 그대로, 제물포 블루윙즈 → 제물포)
     const lg0 = MV.log && MV.log[0]; if (lg0 !== R.capL) { R.capL = lg0; R.capT = R.t; }
-    const lg = lg0 && R.t - (R.capT || 0) < 6 ? lg0 : null, key = [sh, sa, MV.min, R.cm, lg ? lg.min + lg.t : ''].join('|'); if (key === R.hudK) return; R.hudK = key;   // 중계 자막은 새 문구가 나온 뒤 6초만(옛 문구가 계속 떠 있지 않게)
+    const lg = lg0 && R.t - (R.capT || 0) < 6 ? lg0 : null, ck = MV.fclk, key = [sh, sa, MV.min, ck ? ck.m + ck.a : '', !!MV.hlFast, R.cm, lg ? lg.min + lg.t : ''].join('|'); if (key === R.hudK) return; R.hudK = key;   // 중계 자막은 새 문구가 나온 뒤 6초만(옛 문구가 계속 떠 있지 않게)
     h.querySelector('.hc').style.background = M.h.col || '#C8202F'; h.querySelector('.ac').style.background = M.a.col || '#2B5BD7';
     h.querySelector('.hn').textContent = short(M.h.name); h.querySelector('.an').textContent = short(M.a.name);
-    h.querySelector('.sc0').textContent = `${sh} : ${sa}`; h.querySelector('.mn').textContent = (MV.etOn ? '연장 ' : '') + MV.min + "'";
+    h.querySelector('.sc0').textContent = `${sh} : ${sa}`; h.querySelector('.mn').textContent = (MV.etOn ? '연장 ' : '') + (ck ? ck.m : MV.min + "'"); const at = h.querySelector('.addt'); at.textContent = ck && ck.a ? ck.a : ''; at.style.display = ck && ck.a ? '' : 'none'; h.querySelector('.v3ff').style.display = MV.hlFast ? '' : 'none';   // FM식 시계 67:23, 추가시간 +1:12 따로(12/06)
     const cap = h.querySelector('.v3cap'); cap.style.display = lg ? '' : 'none'; if (lg) { h.querySelector('.cm').textContent = lg.min + "'"; h.querySelector('.ct').innerHTML = lg.t; }
   }
   function resize() {

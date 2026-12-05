@@ -45,6 +45,7 @@ public class MainActivity extends BridgeActivity {
   @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) applyFs(); }
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); applyFs(); }
   private void applyFs() {
+    try { if (getBridge() != null && getBridge().getWebView() != null) getBridge().getWebView().getSettings().setTextZoom(100); } catch (Exception e) { }   // 폰 글자 크기 설정이 커도 게임 글자는 그대로(칸이 깨지지 않게, 12/06)
     try {
       boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
       View v = getWindow().getDecorView();
