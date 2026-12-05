@@ -5600,7 +5600,7 @@ function walkToKickoff(M, done, maxMs) {                                        
   MV.force = kickoffTargets(M); MV.introWalk = false; MV.paused = true; MV.regWalk = true; const t0 = nowR(), F0 = MV.force;
   const chk = () => { if (!MV || MV.over || MV.force !== F0) { if (MV) MV.regWalk = false; return; } let ok = true;
     for (const k in F0) { const c = MV.pos[k[0]][+k.slice(1)], F = F0[k]; if (c && !MV.red[k] && Math.hypot(c.x - F.x, c.y - F.y) > 1.6) { ok = false; break; } }
-    if (ok || nowR() - t0 > (maxMs || 8000)) { MV.force = null; MV.regWalk = false; resetPos(G0().mm || M, true); if (done) done(); else if (!MV.htWait && !MV.talk && !MV.momentOpen && !MV.pg && !MV.lead && !MV.sp && !MV.pen && !MV.so && !MV.mgrPanel && !MV.intro) MV.paused = false; } else later(chk, 200); };
+    if (ok || nowR() - t0 > (maxMs || 8000)) { MV.force = null; MV.regWalk = false; if (MV.ne) { for (const k in F0) { const c = MV.pos[k[0]][+k.slice(1)]; if (c) { c.x = F0[k].x; c.y = F0[k].y; c.vx = c.vy = 0; } } } else resetPos(G0().mm || M, true); if (done) done(); else if (!MV.htWait && !MV.talk && !MV.momentOpen && !MV.pg && !MV.lead && !MV.sp && !MV.pen && !MV.so && !MV.mgrPanel && !MV.intro) MV.paused = false; } else later(chk, 200); };
   later(chk, 400); }
 function swapEnds(M, walk) {                                                              // 진영 교체: 공격 방향을 뒤집고 킥오프 대형으로(walk면 걸어서 이동)
   if (!MV || !MV.pos) return; if (MV.act && MV.act.cnEv) cnUndo(MV.act.cnEv); MV.flip = !MV.flip; MV.act = null; MV.rs = null; MV.sp = null; MV.ln = null; MV.holder = null; MV.lbl = null;
@@ -7400,7 +7400,7 @@ function introSlots(M) { const homeP = M.mineHome ? 'm' : 'o', awayP = homeP ===
   L.ref = { a1: X0 + 11 * SP, m: X0 + 12 * SP, a2: X0 + 13 * SP };
   sideOf(awayP).forEach((p, i) => { L.pos[awayP + i] = { x: X0 + (14 + i) * SP, y: Y }; }); return L; }
 function introStart(M) {
-  const go = () => { if (!MV || MV.timer || MV.over) return; introClear(); MV.introRef = null; if (MV.ref) { delete MV.ref.a1y; delete MV.ref.a2y; } MV.force = null; MV.introWalk = false; resetPos(M, true); MV.ball.x = 50; MV.ball.y = 32; if (!MV.holder) MV.goalRes = M.mineHome ? 'm' : 'o'; MV.paused = false; PX.ui.sfx('whistle'); lbl('킥오프!'); if (MV.ne) { MV.ne.live = true; MV.goalRes = null; MV.holder = null; } else MV.timer = setInterval(tick, MV.speed); PX.ui.render(); PX.ui.move(); };
+  const go = () => { if (!MV || MV.timer || MV.over) return; introClear(); MV.introRef = null; if (MV.ref) { delete MV.ref.a1y; delete MV.ref.a2y; } MV.force = null; MV.introWalk = false; if (!MV.ne) resetPos(M, true); else if (MV.ne.ko) for (const k in MV.ne.ko) { const c = MV.pos[k[0]][+k.slice(1)]; if (c) { c.x = MV.ne.ko[k].x; c.y = MV.ne.ko[k].y; c.vx = c.vy = 0; } } MV.ball.x = 50; MV.ball.y = 32; if (!MV.holder) MV.goalRes = M.mineHome ? 'm' : 'o'; MV.paused = false; PX.ui.sfx('whistle'); lbl('킥오프!'); if (MV.ne) { MV.ne.live = true; MV.goalRes = null; MV.holder = null; } else MV.timer = setInterval(tick, MV.speed); PX.ui.render(); PX.ui.move(); };
   if (MV.fast || MV.hlFast || MV.skipping || !canStageLoose()) { go(); return; }
   const L = introSlots(M); MV.intro = { ph: 'walk', tm: [], go, L, wp: {} }; MV.paused = true; MV.introWalk = true; MV.force = {}; MV.holder = null; MV.act = null;   // 입장 중엔 공 없음·경기 정지
   [[L.homeP, 48.6], [L.awayP, 51.4]].forEach(([pre, fx]) => sideOf(pre).forEach((p, i) => { const c = MV.pos[pre][i]; if (c) { c.x = fx; c.y = 67 + (pre === L.awayP ? sideOf(pre).length - 1 - i : i) * 1.6; c.vx = c.vy = 0; } MV.force[pre + i] = Object.assign({}, L.pos[pre + i]); }));   // 터널에서 두 줄로
@@ -7419,7 +7419,7 @@ function introLine(M) {
 function introShake(M) { const I = MV && MV.intro; if (!I || I.ph !== 'line') return; I.ph = 'shake'; lbl('악수'); sideOf(I.L.awayP).forEach((p, i) => { I.wp[i] = 0; }); I.tm.push(later(() => introForm(M), 22000)); }
 function introForm(M) { const I = MV && MV.intro; if (!I || (I.ph !== 'shake' && I.ph !== 'line')) return; I.ph = 'form'; lbl('포메이션으로');
   MV.introRef = { mx: 50 - dM_(M) * 6, my: 40, a1x: 50, a1y: 64.2, a2x: 50, a2y: -.2 };
-  walkToKickoff(M, () => { if (MV && MV.intro === I) later(() => { if (MV && MV.intro === I) I.go(); }, 500); }, 10000); }
+  walkToKickoff(M, () => { if (MV && MV.intro === I && MV.ne && MV.ne.ko) MV.force = Object.assign({}, MV.ne.ko); if (MV && MV.intro === I) later(() => { if (MV && MV.intro === I) I.go(); }, MV.ne ? 900 : 500); }, MV.ne ? 30000 : 10000); }   // 피치 엔진: 모두 자리에 설 때까지 기다린 뒤(최대 30초) 잠깐 멈췄다 휘슬(12/05 "정렬 중에 갑자기 킥오프")
 function introSpd(pre, i) { const I = MV.intro; if (!I) return 1; if (I.ph === 'walk') { const p = sideOf(pre)[i]; return .45 * 15 / (8 + PA(p, 'PAC') / 9); } if (I.ph === 'shake') return pre === I.L.awayP ? ((I.wp[i] || 0) < 2 ? .55 : .75) : 1; if (I.ph === 'form') return .7; return 1; }   // 입장 걸음 속도
 function introTick(M, dt) { const I = MV.intro; if (!I) return;                                // 매 프레임: 심판 이동·입장 도착 확인·악수 행렬
   if (MV.introRef && MV.ref) { const R = MV.ref, T = MV.introRef, v = 5 * dt, mv = (a, b) => a + clampN(b - a, -v, v); R.x = mv(R.x, T.mx); R.y = mv(R.y, T.my); R.a1 = mv(R.a1, T.a1x); R.a1y = mv(R.a1y != null ? R.a1y : 64.2, T.a1y); R.a2 = mv(R.a2, T.a2x); R.a2y = mv(R.a2y != null ? R.a2y : -.2, T.a2y); }
