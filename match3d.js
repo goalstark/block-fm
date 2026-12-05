@@ -473,7 +473,7 @@ const V3D = (() => {
     { const ga = MV.gkAct; if (ga && ga !== R.lastGa) { R.lastGa = ga; const r = R.pl[ga.s] && R.pl[ga.s][0]; if (r) { if (ga.k === 'tip') r.st.tip = .6; else if (ga.k === 'punch') r.st.punch = .5; } } }
     R.lastLbl = MV.lbl; R.lastAct = act; if (MV.holder) R.lastHolder = MV.holder;
     const recv = act && act.k === 'pass' && act.to ? act.to : null;
-    let meR = null; const cele = MV.cele, hold = !act && !rpA && MV.holder ? MV.holder : null, sp0 = MV.sp, thr = sp0 && sp0.type === 'th' ? sp0 : null;
+    let meR = null; const cele = MV.cele, hold = !act && !rpA && MV.holder ? MV.holder : null, sp0 = MV.sp, thr = sp0 && sp0.type === 'th' ? sp0 : (MV.ne && MV.neTh) || null;   // 피치 엔진 경기의 드로인 자세(12/05)
     const ballW = { x: wx(bx), z: wz(by) };
     for (const pre of ['m', 'o']) R.pl[pre].forEach((r, i) => {
       if (!r) return; let c = MV.pos[pre] && MV.pos[pre][i];

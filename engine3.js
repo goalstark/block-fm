@@ -773,14 +773,15 @@
   // 내 경기 결과만 계산(웹 워커·장기 시뮬 공용): 내 선택 장면은 엔진이 가장 좋게 보는 선택으로. 기록에 필요한 것만 돌려줌
   function runMine(home, away, o) {
     o = o || {}; const auto = (list) => list.slice().sort((a, b) => ((b.op && b.op.v) || b.p) - ((a.op && a.op.v) || a.p))[0];
-    let m = create(home, away, { seed: o.seed, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd();
+    let m = create(home, away, { seed: o.seed, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null, ko: o.ko, agg: o.agg }); m.runToEnd();
     if (o.fav === 0 || o.fav === 1) { const up = o.fav === 0 ? m.score[1] > m.score[0] : m.score[0] > m.score[1], h = (Math.imul(o.seed >>> 0, 2654435761) >>> 0) % 1000;   /* 국가대항전 토너먼트 강팀 보정(core koFav와 같은 규칙): 약팀이 이기면 30% 확률로 한 번 더 */
-      if (up && h < 300) { m = create(home, away, { seed: (o.seed + 7919) >>> 0, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null }); m.runToEnd(); } }
+      if (up && h < 300) { m = create(home, away, { seed: (o.seed + 7919) >>> 0, neutral: o.neutral, meFrom: o.meFrom, autoMe: o.meIn ? auto : null, ko: o.ko, agg: o.agg }); m.runToEnd(); } }
     return resultOf(m);
   }
   function resultOf(m) {                                               // 끝난 경기 → 기록용 결과(결과만 보기·실시간 관전 공용)
     const rt = m.ratings().map(x => ({ ti: x.ti, id: x.id, start: x.start, me: x.me, mins: x.mins, rating: x.rating, g: x.st.g, as: x.st.as, sh: x.st.sh, kp: x.st.kp })), mv = m.mvp();
-    return { score: m.score.slice(), ev: m.ev.filter(e => e.k === 'goal' || e.k === 'yc' || e.k === 'red' || e.k === 'sub'), rt, mvp: mv ? { id: mv.id, ti: mv.ti, me: mv.me } : null, poss: m.poss(), stats: m.stats.map(st => ({ sh: st.sh, sot: st.sot, xg: +st.xg.toFixed(2), co: st.co, fo: st.fo, yc: st.yc })) };
+    return { score: m.score.slice(), ev: m.ev.filter(e => e.k === 'goal' || e.k === 'yc' || e.k === 'red' || e.k === 'sub'), rt, mvp: mv ? { id: mv.id, ti: mv.ti, me: mv.me } : null, poss: m.poss(), stats: m.stats.map(st => ({ sh: st.sh, sot: st.sot, xg: +st.xg.toFixed(2), co: st.co, fo: st.fo, yc: st.yc })),
+      et: m.half > 2, so: m.so ? { g: m.so.g.slice(), n: m.so.n.slice(), w: m.soWin, first: m.so.first, hist: m.so.hist.map(h => h.slice()) } : null };   // 토너먼트: 연장전 여부·승부차기 결과(12/05)
   }
   const NE = { create, runMine, resultOf, L, W, PREF_KO };
   if (typeof module !== 'undefined') module.exports = NE; else root.NE = NE;

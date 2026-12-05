@@ -2113,9 +2113,10 @@ function fullTime(M, skip) {
     if (!skip) { MV.goalRes = 'o'; MV.regroup = 2; fxShow(`<div class="endt">연장전</div><div class="ends">${h} : ${a} · 30분</div>`, 'end', 2400, true); PX.ui.render(); }
     return false; }
   if (MV.etOn && (Core.koTied ? Core.koTied(M, h, a) : h === a) && !MV.so) {                                                    // 연장 120분에도 무승부 → 승부차기
-    if (!skip) { startShootout(M); return false; }
-    const plan = soPlan(MV.mst, MV.ost, M.xt.mineWins); M.xt.so = plan; MV.so = { plan, i: plan.seq.length, sm: plan.sm, so: plan.so };
-    MV.log.unshift({ min: 120, ic: '🏆', cls: '', t: `<b>승부차기 ${plan.sm} : ${plan.so}</b> — ${esc(plan.sm > plan.so ? M.mine.name : M.opp.name)} 승리` }); }
+    const xs = M.xt && M.xt.ne && M.xt.so;   // 피치 엔진이 이미 치른 승부차기(12/05): 그 점수 그대로
+    if (!skip && !xs) { startShootout(M); return false; }
+    const plan = xs ? null : soPlan(MV.mst, MV.ost, M.xt.mineWins); if (plan) M.xt.so = plan; MV.so = { plan, i: plan ? plan.seq.length : 0, sm: xs ? xs.sm : plan.sm, so: xs ? xs.so : plan.so };
+    MV.log.unshift({ min: 120, ic: '🏆', cls: '', t: `<b>승부차기 ${M.mineHome ? MV.so.sm : MV.so.so} : ${M.mineHome ? MV.so.so : MV.so.sm}</b> — ${esc(MV.so.sm > MV.so.so ? M.mine.name : M.opp.name)} 승리` }); }
   clearInterval(MV.timer); MV.over = true; PX.ui.sfx('whistleEnd'); finishLog(M); return true;
 }
 function offScreen(M, s, i) {                                                               // 화면에서 생긴 오프사이드(이른 침투에 패스): 깃발·기록·상대 프리킥. 엔진 골·결과와는 무관
@@ -2261,17 +2262,17 @@ function neMineWorker(j) {
 }
 // ----- 예전 경기 화면 + 피치 엔진(12/05 대표님 "기존 인터페이스·UI는 최대한 유지해야지, 엔진만 지금 버전이고") -----
 // 점수판·입장·경기 흐름·통계·전술·하프타임 지시·감독 패널·종료 카드·2D/3D는 예전 화면 그대로. 선수·공 위치, 점수·득점자·카드·교체·기록은 엔진(engine3)이 정함
-const NE_BASE = 1.5;   // 1배속 = 실제 시간의 1.5배(90분을 60분에). 12/05 대표님 "1배가 너무 느려, 1.5배가 1배여야"
-function neRate() { return (S.spd || 1) * NE_BASE; }
+const NE_BASE = 0.5;   // 표기 1·1.5·2배 = 실제 1.5·2·2.5배(12/05 대표님 두 번째 지시: "1배를 1.5배로, 1.5를 2배, 2배를 2.5배, 표기는 그대로")
+function neRate() { return (S.spd || 1) + NE_BASE; }
 function neOn() { return !!(MV && MV.ne); }
 function nePl(q) { let src = null; try { src = q.p.me ? Core.me() : G0().players[q.p.id]; } catch (e) {} return Object.assign({}, src || q.p, { sub: q.gk ? 'GK' : q.sub }); }   // 화면용 선수(외모·능력치는 원래 선수, 포지션은 엔진 자리)
 function nePid(id) { if (id == null) return null; try { const m0 = Core.me(); if (m0 && m0.id === id) return m0; } catch (e) {} return G0().players[id] || null; }
 function neAttach(M, md) {
   const NEm = neMain(); let j = null; try { j = Core.neMineJob(); } catch (e) {} if (!NEm || !j) return false;
   const mi = M.mineHome ? 0 : 1, pl = md === 'p' && j.meIn; let m = null;
-  try { m = NEm.create(j.home, j.away, { seed: j.seed, neutral: j.neutral, meFrom: j.meFrom, onChoice: pl ? neChoice : null, onHalfTime: neHalf, userTeam: md === 'm' ? mi : undefined }); } catch (e) { return false; }   /* 감독 모드: 내 팀 교체·지시는 사람이 */
+  try { m = NEm.create(j.home, j.away, { seed: j.seed, neutral: j.neutral, meFrom: j.meFrom, onChoice: pl ? neChoice : null, onHalfTime: neHalf, userTeam: md === 'm' ? mi : undefined, ko: j.ko, agg: j.agg }); } catch (e) { return false; }   /* ko: 토너먼트 동점이면 엔진이 연장전·승부차기(12/05) */   /* 감독 모드: 내 팀 교체·지시는 사람이 */
   m.teams.forEach(t => { const k = t.ti === mi ? 'm' : 'o'; t.col = MV.kit[k][0]; t.col2 = MV.kit[k][1]; t.gkc = MV.kit.gk[k]; });
-  const N = MV.ne = { m, mi, md, sx: 100 / (m.L || 105), sy: 64 / (m.W || 68), acc: 0, logN: m.log.length, evN: m.ev.length, pk: [m.teams[0].ps.map(q => q.p), m.teams[1].ps.map(q => q.p)], live: false, auto: false, done: false, evM: [], evO: [], evX: [] };
+  const N = MV.ne = { m, mi, md, sx: 100 / (m.L || 105), sy: 64 / (m.W || 68), acc: 0, logN: m.log.length, evN: m.ev.length, pk: [m.teams[0].ps.map(q => q.p), m.teams[1].ps.map(q => q.p)], live: false, auto: false, done: false, evM: [], evO: [], evX: [], half: 1, so: false };
   MV.mst = m.teams[mi].ps.map(nePl); MV.ost = m.teams[1 - mi].ps.map(nePl); MV.myI = null;
   N.ko = {}; ['m', 'o'].forEach(pre => m.teams[pre === 'm' ? mi : 1 - mi].ps.forEach((q, i) => { N.ko[pre + i] = { x: q.x * N.sx, y: q.y * N.sy }; }));   // 입장 뒤 걸어갈 킥오프 자리
   M.evMine = N.evM; M.evOpp = N.evO; M.evx = N.evX; MV.keys = []; MV.hl = MV.hlFast = MV.fast = false; MV.speed = spdMs(); MV.tsl = 1;   // 점수·카드는 엔진 사건으로 채움(예전 엔진이 미리 만든 결과는 쓰지 않음)
@@ -2301,7 +2302,7 @@ function neCopy(M, rdt) {                                                       
       else { c.x = tx; c.y = ty; c.vx = (q.vx || 0) * sx; c.vy = (q.vy || 0) * sy; }
       if (q.red) MV.red[k + i] = true; else delete MV.red[k + i]; }); });
   if (subCh) { MV.myI = null; try { pitchRedraw(M); } catch (e) {} MV.els = null; }
-  MV.ball.x = b.x * sx; MV.ball.y = b.y * sy; MV.bz = Math.min(6, b.z || 0); MV.min = Math.min(Math.max(1, m.minute()), 120); MV.etOn = m.half > 2; MV.tsl = N.auto ? 1 : neRate(); MV.tsc = 1;
+  MV.ball.x = b.x * sx; MV.ball.y = b.y * sy; MV.bz = Math.min(6, b.z || 0); MV.min = Math.min(Math.max(1, m.minute()), 120); MV.etOn = m.half > 2; MV.tsl = N.auto ? 1 : neRate() * (N.rsx || 1); MV.tsc = 1;
   MV.poss = own ? pre(own.ti) : (b.lastTeam != null ? pre(b.lastTeam) : MV.poss); MV.gkHold = !!(own && own.gk && (own.hands || 0) > m.t);
   let kick = null; const P = b.pass, Sh = b.shot;
   if (Sh && Sh !== N.aS) { N.aS = Sh; const g = m.teams[Sh.by.ti].dir > 0 ? L : 0, tl = (g - b.x) / (b.vx || 1e-3), yl = b.y + b.vy * Math.max(0, tl), zl = (b.z || 0) + (b.vz || 0) * Math.max(0, tl) - 4.9 * Math.max(0, tl) * Math.max(0, tl);
@@ -2309,6 +2310,10 @@ function neCopy(M, rdt) {                                                       
   else if (P && P !== N.aP) { N.aP = P; const r = P.to, tx = P.tx != null ? P.tx : r ? r.x : null, ty = P.ty != null ? P.ty : r ? r.y : null;
     MV.act = { k: 'pass', s: pre(P.from.ti), from: pre(P.from.ti), to: r ? { s: pre(r.ti), i: idx(r) } : null, d0: tx != null ? Math.hypot(tx - P.ox, ty - P.oy) * sx : 10, cross: !!P.ck, hi: !!P.lofted, px: tx != null ? tx * sx : null, py: ty != null ? ty * sy : null }; kick = P.from; }
   else if (!P && !Sh) MV.act = null;
+  { const rs = m.restart, D = 1.5;   // 드로인: 예전 화면처럼 두 손으로 머리 위에 들었다가 던짐(3D 자세는 MV.neTh)
+    if (rs && rs.kind === 'throw' && rs.taker && Math.hypot(rs.taker.x - b.x, rs.taker.y - b.y) < 1.6) MV.neTh = { type: 'th', s: pre(rs.ti), tk: idx(rs.taker), t: 0, dur: D };
+    else if (P && P.kind === 'throw' && m.t - P.t < 0.6) MV.neTh = { type: 'th', s: pre(P.from.ti), tk: idx(P.from), t: D * (0.8 + (m.t - P.t) / 0.6 * 0.2), dur: D };
+    else MV.neTh = null; }
   MV.holder = kick ? { s: pre(kick.ti), i: idx(kick) } : own ? { s: pre(own.ti), i: idx(own) } : null;
   if (MV.cele && (own || m.t > MV.cele.until)) MV.cele = null;
   { const A = MV.st.m, B = MV.st.o, s0 = m.stats[mi], s1 = m.stats[1 - mi], ps = m.poss(); [[A, s0, ps[mi]], [B, s1, ps[1 - mi]]].forEach(([d, s2, pp]) => { d.pt = pp; d.sh = s2.sh || 0; d.sot = s2.sot || 0; d.xg = s2.xg || 0; d.pa = s2.pa || 0; d.pm = Math.max(0, (s2.pa || 0) - (s2.pc || 0)); }); }   // 통계 탭: 엔진 기록
@@ -2325,8 +2330,16 @@ function neEvents(M) {                                                          
     else if (e.k === 'yc' || e.k === 'red') { const p = nePid(e.pid); if (!p) continue; const x = { min: Math.min(e.min, 120), t: e.k === 'red' ? 'rc' : 'yc', ms, p, second: !!e.second, shown: true }; N.evX.push(x); MV.log.unshift(cardLine(M, x, e.min)); }
     else if (e.k === 'sub' && !(N.md === 'm' && ms)) MV.log.unshift({ min: e.min, ic: IC.swap, cls: '', t: `교체 — ${esc(e.inn)} IN / ${esc(e.out)} OUT <span class="dim">${esc(team.name)}</span>` });
   }
+  if (m.half !== N.half) { const [h, a] = m.score; N.half = m.half;   // 연장전(엔진이 직접 치름): 예전 화면과 같은 문구·안내
+    if (m.half === 3) { MV.log.unshift({ min: 90, ic: '⏱️', cls: '', t: `<b>90분 종료 ${h} : ${a} — 연장전 돌입</b>` }); if (!quiet) fxShow(`<div class="endt">연장전</div><div class="ends">${h} : ${a} · 30분</div>`, 'end', 2400, false); }
+    else if (m.half === 4) MV.log.unshift({ min: 105, ic: '⏸️', cls: '', t: '<b>연장 전반 종료</b> — 연장 후반' }); }
+  if (m.so) { const fs0 = m.so.first === mi ? M.mine : M.opp;   // 승부차기: 점수판·기록·한 명씩 결과
+    if (!N.so) { N.so = true; MV.so = { plan: null, i: 0, sm: 0, so: 0, ne: true }; const [h, a] = m.score; MV.log.unshift({ min: 120, ic: '🥅', cls: '', t: `<b>연장 종료 ${h} : ${a} — 승부차기</b> <span class="dim">${esc(fs0.name)} 선축</span>` }); if (!quiet) fxShow(`<div class="endt">승부차기</div><div class="ends">${esc(fs0.name)} 선축</div>`, 'end', 1700, false); }
+    if (MV.so) { MV.so.sm = m.so.g[mi]; MV.so.so = m.so.g[1 - mi]; } }
   const nL = m.log.length - N.logN; N.logN = m.log.length;
-  for (let k = Math.min(nL, 30) - 1; k >= 0; k--) { const l = m.log[k]; if (!l || !l.k || NV_QUIET.includes(l.k) || ['goal', 'sub', 'ht', 'ft', 'ko', 'tac'].includes(l.k) || (l.k === 'ft' && /첫 터치/.test(l.t))) continue;
+  for (let k = Math.min(nL, 30) - 1; k >= 0; k--) { const l = m.log[k]; if (l && m.so && /^승부차기 \d+번째/.test(l.t)) { const ok = l.k === 'goal', tx = String(l.t).replace(/^승부차기 /, '');   // 승부차기 한 번 찰 때마다
+      MV.log.unshift({ min: 120, ic: ok ? '✅' : '❌', cls: '', t: `승부차기 ${esc(tx)}` }); if (!quiet) { PX.ui.sfx(ok ? 'goal' : 'whistle'); fxShow(`<div class="gb">${ok ? '✅' : '❌'}</div><div class="gs">${esc(tx.split(' (')[0])}<br><span class="gsa">승부차기 ${M.mineHome ? MV.so.sm : MV.so.so} : ${M.mineHome ? MV.so.so : MV.so.sm}</span></div>`, ok ? 'goal' : 'save', 1200, false); } continue; }
+    if (!l || !l.k || NV_QUIET.includes(l.k) || ['goal', 'sub', 'ht', 'ft', 'ko', 'tac'].includes(l.k) || (l.k === 'ft' && /첫 터치/.test(l.t))) continue;
     MV.log.unshift({ min: l.min, ic: '', cls: '', t: esc(l.t) }); if (!quiet && NE_LBL.includes(l.k)) lbl(String(l.t).replace(/[!.]+$/, '').slice(0, 22)); }
   if (MV.log.length > 160) MV.log.length = 160;
 }
@@ -2344,8 +2357,10 @@ function neFrame(M) {                                                           
   if (m.htWait && !MV.htWait) m.resume(); if (MV.goalRes) MV.goalRes = null;   // 예전 화면의 킥오프 대기 표시는 쓰지 않음
   try {
     if (N.auto) { const t0 = performance.now(); let n = 0; while (!m.over && (n++ & 255 || performance.now() - t0 < 25)) { if (m.choice) m.pick(m.choice.list[0].id); if (m.htWait) m.resume(); m.step(); } }   // 한 프레임 25ms까지만(폰에서 화면이 멈추지 않게)
-    else if (!(MV.paused || MV.mgrPanel || MV.talk || MV.htWait || MV.momentOpen) && !m.over && !m.choice && !m.htWait) { N.acc += rdt * neRate(); let n = 0; while (N.acc >= 0.05 && n++ < 400) { m.step(); N.acc -= 0.05; if (m.choice || m.over || m.htWait) { N.acc = 0; break; } } }
-    MV.t += rdt * (N.auto ? 1 : neRate()); neCopy(M, rdt); neEvents(M); neDraw2D(rdt);
+    else if (!(MV.paused || MV.mgrPanel || MV.talk || MV.htWait || MV.momentOpen) && !m.over && !m.choice && !m.htWait) { const rs = m.restart;   // 파울·드로인·코너킥·골킥: 키커가 공 앞에 선 뒤 엔진이 기다리는 시간(10~30초)을 화면에선 약 1.2초로 빨리 감음(결과는 같음, 12/05)
+      if (rs && rs.taker && Math.hypot(rs.taker.x - m.ball.x, rs.taker.y - m.ball.y) < 1.6) { if (N.rsK !== rs) { N.rsK = rs; N.rsx = Math.max(1, Math.min(12, (rs.until - m.t) / (1.2 * neRate()))); } } else { N.rsK = null; N.rsx = 1; }
+      N.acc += rdt * neRate() * (N.rsx || 1); let n = 0; while (N.acc >= 0.05 && n++ < 400) { m.step(); N.acc -= 0.05; if (m.choice || m.over || m.htWait) { N.acc = 0; break; } } }
+    MV.t += rdt * (N.auto ? 1 : neRate() * (N.rsx || 1)); neCopy(M, rdt); neEvents(M); neDraw2D(rdt);
   } catch (e) { N.err = String(e && e.message || e); N.errN = (N.errN || 0) + 1; if (N.errN === 30) toast('경기 진행 중 오류가 났어요 · 나가기 후 다시 시작해 주세요', 4000); }
   try { refStep(M, rdt); } catch (e) {}
   if (MV.cele) MV.cele.t += rdt;
@@ -2354,11 +2369,13 @@ function neFrame(M) {                                                           
   if (m.over && !N.done) { N.done = true; neFinish(M); return; }
   const key = MV.min + '|' + N.logN + '|' + N.evN + '|' + !!MV.momentOpen + '|' + !!MV.talk; if (key !== N.rk) { N.rk = key; PX.ui.render(); }   // 점수판·시간·기록은 바뀔 때만 다시 그림
 }
-function neFinish(M) {                                                                         // 경기 끝: 엔진 결과를 기록(득점자·도움·카드·평점·MVP) → 예전 종료 화면(토너먼트 연장·승부차기는 예전 방식)
+function neFinish(M) {                                                                         // 경기 끝: 엔진 결과를 기록(득점자·도움·카드·평점·MVP) → 예전 종료 화면(토너먼트 연장·승부차기도 엔진 결과)
   const N = MV.ne, m = N.m; N.live = false; MV.tsl = 1; let r = null; try { r = neMain().resultOf(m); } catch (e) { r = null; }
   if (!r || !Core.applyMineNE(r)) { toast('경기 결과를 정리하지 못했어요 · 경기 전으로 돌아갑니다', 3500); exitMatch(); return; }
   [M.evMine, M.evOpp, M.evx].forEach(l => (l || []).forEach(e => { e.shown = true; })); N.evM = M.evMine; N.evO = M.evOpp; N.evX = M.evx;
-  MV.momentOpen = null; MV.talk = null; MV.htWait = false; MV.cele = null; MV.act = null; MV.min = Math.min(MV.min, 90); MV.etOn = false; MV.skipping = true;
+  MV.momentOpen = null; MV.talk = null; MV.htWait = false; MV.cele = null; MV.act = null; MV.etOn = m.half > 2; MV.min = MV.etOn ? 120 : Math.min(MV.min, 90); MV.skipping = true;   /* 연장을 엔진이 치렀으면 120분 그대로(예전 무작위 연장을 다시 하지 않음) */
+  const xs = M.xt && M.xt.ne && M.xt.so; MV.so = xs ? { plan: null, i: 0, sm: xs.sm, so: xs.so, ne: true } : null;
+  if (xs) MV.log.unshift({ min: 120, ic: '🏆', cls: '', t: `<b>승부차기 ${M.mineHome ? xs.sm : xs.so} : ${M.mineHome ? xs.so : xs.sm}</b> — ${esc(xs.sm > xs.so ? M.mine.name : M.opp.name)} 승리` });
   skipMatch(); PX.ui.render();
 }
 // ----- 실시간 관전: 피치 엔진(engine3) 상태를 그대로 그림 (12/04 "엔진 3으로 가" 3단계) — 결과는 화면이 아니라 엔진이 정함 -----
@@ -2713,7 +2730,7 @@ function renderMatch0() {
   else if (MV.over) { const st = M.role==='start'?'선발':M.role==='sub'?'교체':M.role==='inj'?'부상 결장':M.role==='sus'?'출전 정지':M.role==='away'?'대표팀 차출':'벤치(결장)'; const mv = M.mvp || Core.mvpOf(M), [fh, fa] = scoreAt(MV.etOn ? 120 : 90), won = (M.mineHome ? fh - fa : fa - fh) || (MV.so ? (MV.so.sm > MV.so.so ? 1 : -1) : 0), res = won > 0 ? '승리' : won < 0 ? '패배' : '무승부';
     dec = `<div class="card mom"><div class="momt">경기 종료 · ${res}</div><div class="momsc">${fh} : ${fa}</div>${MV.so ? `<div class="dim">승부차기 ${M.mineHome ? MV.so.sm : MV.so.so} : ${M.mineHome ? MV.so.so : MV.so.sm}</div>` : MV.etOn ? '<div class="dim">연장전 종료</div>' : ''}${mv ? `<div class="momch">${sprH(mv.p, MV.kc[mv.mine ? 'm' : 'o'], 64, mv.me ? 'jump' : 'idle')}${mv.me ? '<i class="crown">' + IC.crown + '</i>' : ''}</div><div class="momn ${mv.me ? 'me' : ''}">${IC.crown} MVP ${esc(mv.p.name)}${mv.me ? ' (나!)' : ''}</div>` : ''}<div class="dim">${M.role==='mgr' ? '감독 모드' : '내 역할: ' + st}</div><div class="row g8 wrapx" style="justify-content:center">${M.myGoals ? `<span class="tag">${IC.ball} ${M.myGoals}골</span>` : ''}${M.myAssists ? `<span class="tag">${IC.boot} ${M.myAssists}도움</span>` : ''}</div><div class="row g8"><button class="btn sec grow" data-act="mtab" data-id="ana">📊 경기 분석</button><button class="btn grow" data-act="mend">결과 확인</button></div></div>`; }
   const roleTxt = M.role==='mgr' ? '감독석' : M.role==='start' ? '선발 출전' : M.role==='sub' ? (MV && MV.min >= M.from ? `${M.from}분 교체 투입` : `벤치 → ${M.from}분 투입 예정`) : M.role==='inj' ? '부상으로 결장' : M.role==='sus' ? '출전 정지 (징계)' : M.role==='away' ? '대표팀 차출로 결장' : '벤치 (출전 명단 제외)';
-  $('#mh').innerHTML = `<div class="dim">${esc(M.title)} · ${Core.fmtDate(G.day)}</div><div class="sc"><div>${crest(M.h,18)} ${esc(M.h.name)}</div><b>${sh} : ${sa}</b><div>${esc(M.a.name)} ${crest(M.a,18)}</div></div><div class="dim">${MV.so ? '승부차기 ' + MV.so.sm + ' : ' + MV.so.so : (MV.etOn ? '연장 ' : '') + MV.min + "'"} · ${roleTxt}</div><div class="bar"><i style="width:${Math.min(100, MV.min / (MV.etOn ? 120 : 90) * 100)}%"></i></div>`;
+  $('#mh').innerHTML = `<div class="dim">${esc(M.title)} · ${Core.fmtDate(G.day)}</div><div class="sc"><div>${crest(M.h,18)} ${esc(M.h.name)}</div><b>${sh} : ${sa}</b><div>${esc(M.a.name)} ${crest(M.a,18)}</div></div><div class="dim">${MV.so ? '승부차기 ' + (M.mineHome ? MV.so.sm + ' : ' + MV.so.so : MV.so.so + ' : ' + MV.so.sm) : (MV.etOn ? '연장 ' : '') + MV.min + "'"} · ${roleTxt}</div><div class="bar"><i style="width:${Math.min(100, MV.min / (MV.etOn ? 120 : 90) * 100)}%"></i></div>`;
   $('#mb').className = 'mb' + (MV.momentOpen || MV.talk ? ' hasdec' : MV.over ? ' isover' : ''); $('#mb').innerHTML = `${MV.momentOpen || MV.talk ? dec : mtabs() + ((S.mtab || 'flow') === 'flow' || !MV.over ? dec : '<button class="btn wide" data-act="mend" style="margin:4px 0">결과 확인</button>')}${MV.momentOpen || MV.talk || (S.mtab || 'flow') === 'flow' ? `<div class="sec">경기 흐름</div>${MV.log.map(x => `<div class="li ev ${x.cls||''}"><span class="mn">${x.min}'</span><span class="ico">${x.ic}</span><span class="et">${x.t}</span></div>`).join('') || '<div class="dim">킥오프!</div>'}` : S.mtab === 'ana' && MV.over ? anaView(M) : S.mtab === 'stat' ? statView(M) : S.mtab === 'tac' ? tacView(M) : matchMeView(M)}`;
   $('#mf').innerHTML = MV.over ? '' : `<div class="spd">${S.mfOpen ? (neOn() ? [] : [['full', '풀'], ['hl', '하이라이트'], ['mine', '내 장면만']]).map(([k, n]) => `<button class="chip ${(S.vm || 'full') === k ? 'on' : ''}" data-act="mvm" data-id="${k}">${n}</button>`).join('') + ['hy', 'lp'].map(k => `<button class="chip ${viewNow() === k ? 'on' : ''}" data-act="mview" data-id="${k}">${VIEW_S[k]}</button>`).join('') + SPD.map(v => `<button class="chip ${(S.spd||1)===v?'on':''}" data-act="mspd" data-id="${v}">${v}배속</button>`).join('') + '<button class="chip on" data-act="mfold">닫기 ✕</button>' : `<button class="chip vset" data-act="mset">⚙ 설정 · ${neOn() ? '' : VM_N[S.vm || 'full'] + ' · '}${S.spd || 1}배속</button>`}${MV.momentOpen || MV.mgrPanel ? '' : (M.role==='mgr' ? `<div class="seg qm">${['수비적', '균형', '공격적'].map((n, v) => `<button class="${((M.mine.tactic || {}).ment == null ? 1 : M.mine.tactic.ment) === v ? 'on' : ''}" data-act="mment" data-id="${v}">${n}</button>`).join('')}</div>` + '<button class="btn sec" data-act="mpopen">전술·교체</button>' : '<button class="btn sec" data-act="mpopen">전술·교체 보기</button>') + '<button class="btn sec" data-act="mskip">자동 진행</button>'}<button class="btn sec" data-act="mexit">나가기</button></div>`;
   if (MV.mgrPanel) { $('#mb').className = 'mb'; $('#mb').innerHTML = M.role === 'mgr' ? mgrPanelHTML(M) : playerPanelHTML(M); $('#mf').innerHTML = '<div class="spd"><button class="btn wide" data-act="mpclose" style="flex:2">경기 재개 ▶</button><button class="btn sec" data-act="mexit" style="flex:1">나가기</button></div>'; }

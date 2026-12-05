@@ -1389,6 +1389,10 @@ function wcKO(M) {                                                              
   if (!(M && M.ctx && M.ctx.ti !== undefined && M.ctx.g === undefined)) return false; const k = M.ctx.t;
   if (k === 'wc' || k === 'nc') return true; if (k !== 'cup' && k !== 'cont') return false;
   const comp = compById(M.ctx.id), t = comp && comp.ties && comp.ties[M.ctx.ti]; if (!t) return false; return (M.ctx.leg || 0) === (t.n || 1) - 1; }
+function koAgg(M) {                                                                  // 이 경기 전 다른 경기(1차전) 득점 [홈팀, 원정팀] — 피치 엔진 연장 판단용(koTied와 같은 합산)
+  const comp = M && M.ctx && compById(M.ctx.id), t = comp && comp.ties && comp.ties[M.ctx.ti]; if (!t) return [0, 0];
+  let sa = 0, sb = 0; (t.legs || []).forEach((L, i) => { if (!L || i === M.ctx.leg) return; if (L.h === t.a) { sa += L.gh; sb += L.ga; } else { sb += L.gh; sa += L.ga; } });
+  return M.h.id === t.a ? [sa, sb] : [sb, sa]; }
 function koTied(M, gh, ga) {                                                          // 이 경기 점수를 더했을 때 합산 동점인가(단판이면 그 경기 점수)
   const comp = M && M.ctx && compById(M.ctx.id), t = comp && comp.ties && comp.ties[M.ctx.ti]; if (!t) return gh === ga;
   let sa = 0, sb = 0; (t.legs || []).forEach((L, i) => { if (!L || i === M.ctx.leg) return; if (L.h === t.a) { sa += L.gh; sb += L.ga; } else { sb += L.gh; sa += L.ga; } });
@@ -1734,18 +1738,24 @@ function neMineJob() {
     else { mp.slot = m.sub; mt.bench.unshift(mp); meFrom = M.from; }
     meIn = true; }
   const cx = M.ctx, dS = (M.h.strength || 60) - (M.a.strength || 60), fav = cx && (cx.t === 'wc' || cx.t === 'nc') && cx.ti !== undefined && cx.g === undefined && Math.abs(dS) >= 5 ? (dS > 0 ? 0 : 1) : null;   // koFav와 같은 조건
-  return { home, away, seed: neSeed(G.day, M.h.id, M.a.id), neutral: !!M.neutral, meIn, meFrom, mineHome: M.mineHome, fav };
+  const ko = wcKO(M);   // 토너먼트 승부가 갈리는 경기: 동점이면 엔진이 연장전·승부차기까지(12/05)
+  return { home, away, seed: neSeed(G.day, M.h.id, M.a.id), neutral: !!M.neutral, meIn, meFrom, mineHome: M.mineHome, fav, ko, agg: ko ? koAgg(M) : null };
 }
 function applyMineNE(r) {                                                                          // 피치 엔진 결과 → 내 경기 기록(득점자·도움·카드·평점·MVP)
   const M = G.mm; if (!M || !r || !r.score) return false; const mi = M.mineHome ? 0 : 1, mp0 = G.me !== null ? me() : null, P = (id) => id == null ? null : (mp0 && id === mp0.id ? mp0 : G.players[id] || null);   // 내 선수는 선수 목록과 따로 있음
   const sideOf = (ti) => (ti === 0 ? M.h : M.a).id;
-  const toEv = (e) => { const sc = P(e.pid), og = !sc; return { min: Math.min(e.min, 120), side: sideOf(e.ti), sc: sc || P(e.ogid), as: og ? null : P(e.aid), pen: !!e.pen, og, ne: true }; };
+  const fb = (ti) => { const x = r.rt.find(z => z.ti === ti && P(z.id)); return x ? P(x.id) : null; };   // 득점자를 못 찾은 골도 빠지지 않게(빠지면 토너먼트 결과가 뒤집힘, 12/05 검토)
+  const toEv = (e) => { const sc = P(e.pid), og = !sc; return { min: Math.min(e.min, 120), side: sideOf(e.ti), sc: sc || P(e.ogid) || fb(1 - e.ti), as: og ? null : P(e.aid), pen: !!e.pen, og, ne: true }; };
   const goals = r.ev.filter(e => e.k === 'goal'); M.evMine = goals.filter(e => e.ti === mi).map(toEv).filter(e => e.sc); M.evOpp = goals.filter(e => e.ti !== mi).map(toEv).filter(e => e.sc);
   M.evx = r.ev.filter(e => (e.k === 'yc' || e.k === 'red') && P(e.pid)).map(e => ({ min: Math.min(e.min, 120), t: e.k === 'red' ? 'rc' : 'yc', ms: e.ti === mi, p: P(e.pid), second: !!e.second, shown: false }));
   const myR = r.rt.find(x => x.me); M.myGoals = myR ? myR.g : 0; M.myAssists = myR ? myR.as : 0; if (myR) M.myRate = myR.rating;
   M.neR = {}; r.rt.forEach(x => { if (x.id != null) M.neR[x.id] = { r: x.rating, mins: x.mins, start: x.start }; });
   if (r.mvp) { const p = P(r.mvp.id); if (p) M.mvp = { p, me: !!r.mvp.me, mine: r.mvp.ti === mi }; }   /* mine: MVP 팀 표시(빠지면 상대 팀으로 나왔음, 12/05) */
   M.neStat = { poss: r.poss, stats: r.stats, score: r.score }; M.mi = M.moments.length; M.ne = true;
+  if (r.et) { const gm = goals.filter(e => e.ti === mi && e.min > 90).length, go = goals.filter(e => e.ti !== mi && e.min > 90).length, so = r.so ? { sm: r.so.g[mi], so: r.so.g[1 - mi], first: r.so.first === mi ? 'm' : 'o' } : null;   /* 엔진이 연장전·승부차기를 직접 치름 → 기록은 이 결과로(예전 무작위 연장·승부차기를 쓰지 않음, 12/05) */
+    const mineWins = so ? so.sm > so.so : gm > go;   // 연장은 합산 동점에서 시작하므로 연장 득점으로 승자
+    M.xt = { gm, go, eh: M.mineHome ? gm : go, ea: M.mineHome ? go : gm, mineWins, w: mineWins ? M.mine.id : M.opp.id, ne: true, so }; M.ctx.xt = M.xt; }
+  else { delete M.xt; if (M.ctx) delete M.ctx.xt; }   // 연장 없이 끝남: 전에 보다 나간 경기의 연장 기록(ctx.xt)이 남지 않게
   return true;
 }
 // ----- 오퍼 / 졸업 -----
