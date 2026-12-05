@@ -1929,7 +1929,7 @@ function benchSub(M) { if (!MV || !MV.pos || !MV.pos.m.length) return;
     pitchRedraw(M); if (!MV.hlFast) lbl('선수 교체'); } }
 // 교체로 경기 화면을 다시 그릴 때: 전체화면(서랍 안의 경기 흐름·버튼)이 같이 날아가지 않게 상태를 살려 둠
 function pitchRedraw(M) { const pb = typeof $ === 'function' && $('#pitchbox'); if (!pb) return; const ow = pb.querySelector('.pwrap'), fs = !!(ow && ow.classList.contains('vfull')), rot = !!(ow && ow.classList.contains('rot')), dr = document.getElementById('vdrawer'), op = !!(dr && dr.classList.contains('open')), au = dr ? dr.dataset.auto || '' : '';
-  if (fs) vfullDrawer(false); pb.innerHTML = pitchHTML(M); MV.els = null; MV.refEl = null;
+  if (fs) vfullDrawer(false); pb.innerHTML = pitchHTML(M); MV.els = null; MV.refEl = null; try { if (typeof V3D !== 'undefined') V3D.sync(); } catch (e) {}   /* 교체로 경기장을 다시 그린 즉시 3D 화면을 다시 붙임(자동 진행 때 예전 2D 화면이 깜빡이던 문제, 12/05) */
   if (fs) { const w = pb.querySelector('.pwrap'); if (w) { w.classList.add('vfull'); if (rot) w.classList.add('rot'); } vfullDrawer(true); const d2 = document.getElementById('vdrawer'), tb = document.getElementById('vmtab'); if (op && d2) { d2.classList.add('open'); d2.dataset.auto = au; if (tb) { tb.textContent = '▶ 닫기'; tb.classList.add('open'); } } } }
 function offPlan(pg, st, sd) {                                                             // VAR 오프사이드로 취소될 골: 오프사이드가 될 수 있는 장면(미드필더의 스루패스 → 득점자 침투)으로
   const si = pg.si; let as = pg.as; if (!(as > 0) || as === si || MV.red[sd + as] || !MV.pos[sd][as]) { let b = -1, bs = -1e9; st.forEach((p, j) => { if (j === 0 || j === si || MV.red[sd + j] || !MV.pos[sd][j]) return; const sc = PA(p, 'PAS') + PA(p, 'VIS') + (['CM', 'AM', 'DM'].includes(p.sub) ? 20 : 0); if (sc > bs) { bs = sc; b = j; } }); as = b; }
