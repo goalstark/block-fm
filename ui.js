@@ -2096,13 +2096,13 @@ function soNext(M) {
   fxShow(`<div class="gs">${x.nm}<br><span class="gsa">${x.tm}</span></div>`, 'card', 900, false);
   penScene(M, { s: k.sd, ki: k.ki, res: k.ok ? 'goal' : k.kind, so: true, done: () => {
     MV.pg = null; if (k.ok) { k.sd === 'm' ? S0.sm++ : S0.so++; }
-    MV.log.unshift({ min: 120, ic: k.ok ? '✅' : '❌', cls: '', t: `<b>${x.nm}</b> <span class="dim">${x.tm} · ${x.r}</span> — 승부차기 ${S0.sm} : ${S0.so}` });
-    fxShow(`<div class="gb">${k.ok ? '✅' : k.kind === 'save' ? '🧤' : '❌'}</div><div class="gs">${x.nm} · ${x.r}<br><span class="gsa">승부차기 ${S0.sm} : ${S0.so}</span></div>`, k.ok ? 'goal' : 'save', 1200, false);
+    MV.log.unshift({ min: 120, ic: k.ok ? '✅' : '❌', cls: '', t: `<b>${x.nm}</b> <span class="dim">${x.tm} · ${x.r}</span> — 승부차기 ${M.mineHome ? S0.sm : S0.so} : ${M.mineHome ? S0.so : S0.sm}` });
+    fxShow(`<div class="gb">${k.ok ? '✅' : k.kind === 'save' ? '🧤' : '❌'}</div><div class="gs">${x.nm} · ${x.r}<br><span class="gsa">승부차기 ${M.mineHome ? S0.sm : S0.so} : ${M.mineHome ? S0.so : S0.sm}</span></div>`, k.ok ? 'goal' : 'save', 1200, false);
     S0.i++; PX.ui.render(); later(() => soNext(M), 1300); } });
 }
 function soEnd(M) {
   const S0 = MV.so; MV.pen = null; MV.pg = null; MV.paused = false; clearInterval(MV.timer); MV.over = true; PX.ui.sfx('whistleEnd');
-  MV.log.unshift({ min: 120, ic: '🏆', cls: '', t: `<b>승부차기 ${S0.sm} : ${S0.so}</b> — ${esc(S0.sm > S0.so ? M.mine.name : M.opp.name)} 승리` }); finishLog(M); PX.ui.move(); PX.ui.render();
+  MV.log.unshift({ min: 120, ic: '🏆', cls: '', t: `<b>승부차기 ${M.mineHome ? S0.sm : S0.so} : ${M.mineHome ? S0.so : S0.sm}</b> — ${esc(S0.sm > S0.so ? M.mine.name : M.opp.name)} 승리` }); finishLog(M); PX.ui.move(); PX.ui.render();
 }
 // 90분(또는 120분) 종료 처리. true = 경기 완전 종료
 function fullTime(M, skip) {
@@ -2247,7 +2247,7 @@ function placeMe(M) {
 let NE_SUM = false;   // 계산 중 두 번 누름 방지
 async function neSumGo(md) {
   if (NE_SUM || S.matchOpen) return; NE_SUM = true;
-  try { if (engGet() === 'ne') { const g0 = G0(), M = (g0.mm && g0.mm.pm === g0.pendingMine) ? g0.mm : Core.prepareMine(); if (M && !M.ne) { const j = Core.neMineJob(); if (j) { const pm0 = g0.pendingMine; S.modalKind = 'nebusy'; S.modal = '<div class="ttl">경기 계산 중</div><div class="dim">피치 엔진이 22명의 90분을 계산하고 있습니다.</div>'; render(); const t0 = Date.now(), r = await neMineWorker(j); if (r) { try { localStorage.setItem('bfm_netime', String(Date.now() - t0)); } catch (er) {} }   /* 폰에서 걸린 시간(설정 화면에 표시) */ if (S.modalKind === 'nebusy') { S.modal = null; S.modalKind = null; }
+  try { if (engGet() === 'ne') { const g0 = G0(), M = (g0.mm && g0.mm.pm === g0.pendingMine) ? g0.mm : Core.prepareMine(); if (M && !M.ne) { const j = Core.neMineJob(); if (j) { const pm0 = g0.pendingMine; S.modalKind = 'nebusy'; S.modal = '<div class="ttl">경기 계산 중</div><div class="dim">피치 엔진이 22명의 90분을 계산하고 있습니다.' + (j.ko ? ' 비기면 연장전·승부차기까지 계산해 조금 더 걸립니다.' : '') + '</div>'; render(); const t0 = Date.now(), r = await neMineWorker(j); if (r) { try { localStorage.setItem('bfm_netime', String(Date.now() - t0)); } catch (er) {} }   /* 폰에서 걸린 시간(설정 화면에 표시) */ if (S.modalKind === 'nebusy') { S.modal = null; S.modalKind = null; }
       if (G0().mm !== M || G0().pendingMine !== pm0 || S.matchOpen) { NE_SUM = false; render(); return; }   /* 계산하는 동안 다른 경기가 열렸거나 바뀌었으면 결과를 쓰지 않음 */
       if (r) Core.applyMineNE(r); } } } } catch (e) { if (S.modalKind === 'nebusy') { S.modal = null; S.modalKind = null; } }
   NE_SUM = false; if (S.matchOpen) return;
@@ -2257,7 +2257,7 @@ function neMineWorker(j) {
   return new Promise(res => { let w = null, done = false; const fin = (v) => { if (done) return; done = true; try { w && w.terminate(); } catch (e) {} res(v); };
     try { const el = document.getElementById('ne-src'), src = el && el.textContent; if (!src || typeof Worker === 'undefined' || typeof Blob === 'undefined') return fin(null);
       const url = URL.createObjectURL(new Blob([src + '\n;self.onmessage=function(e){var j=e.data;try{self.postMessage({r:NE.runMine(j.home,j.away,j)});}catch(err){self.postMessage({err:String(err&&err.message||err)});}};'], { type: 'application/javascript' }));
-      w = new Worker(url); w.onmessage = (e) => fin(e.data && e.data.r ? e.data.r : null); w.onerror = (e) => { try { e.preventDefault(); } catch (er) {} fin(null); }; w.postMessage(j); setTimeout(() => fin(null), 90000);
+      w = new Worker(url); w.onmessage = (e) => fin(e.data && e.data.r ? e.data.r : null); w.onerror = (e) => { try { e.preventDefault(); } catch (er) {} fin(null); }; w.postMessage(j); setTimeout(() => fin(null), j.ko ? 150000 : 90000);   /* 토너먼트는 연장(최대 30분+승부차기)까지 계산하므로 더 기다림 */
     } catch (e) { fin(null); } });
 }
 // ----- 예전 경기 화면 + 피치 엔진(12/05 대표님 "기존 인터페이스·UI는 최대한 유지해야지, 엔진만 지금 버전이고") -----
@@ -2302,7 +2302,10 @@ function neCopy(M, rdt) {                                                       
       else { c.x = tx; c.y = ty; c.vx = (q.vx || 0) * sx; c.vy = (q.vy || 0) * sy; }
       if (q.red) MV.red[k + i] = true; else delete MV.red[k + i]; }); });
   if (subCh) { MV.myI = null; try { pitchRedraw(M); } catch (e) {} MV.els = null; }
-  MV.ball.x = b.x * sx; MV.ball.y = b.y * sy; MV.bz = Math.min(6, b.z || 0); MV.min = Math.min(Math.max(1, m.minute()), 120); MV.etOn = m.half > 2; MV.tsl = N.auto ? 1 : neRate() * (N.rsx || 1); MV.tsc = 1;
+  { const bx = b.x * sx, by = b.y * sy, gd = Math.hypot(bx - MV.ball.x, by - MV.ball.y);   // 세트피스로 엔진이 공을 지점에 옮겨 놓으면 화면에선 순간이동 대신 굴러가게(예전 화면처럼, 12/05)
+    if (m.restart && !own && (N.bGl || gd > 4) && gd > 0.3 && rdt > 0) { N.bGl = true; const stp = Math.min(gd, Math.max(30, gd * 2.5) * rdt); MV.ball.x += (bx - MV.ball.x) / gd * stp; MV.ball.y += (by - MV.ball.y) / gd * stp; } else { N.bGl = false; MV.ball.x = bx; MV.ball.y = by; } }
+  MV.bz = N.bGl ? 0 : Math.min(6, b.z || 0);
+  if (m.restart && m.restart !== N.rsSeen) { const rk = m.restart.kind; N.rsSeen = m.restart; if (!N.auto) { if (rk === 'fk') PX.ui.sfx('whistleFoul'); else if (rk === 'throw') lbl('스로인'); else if (rk === 'gk') lbl('골킥'); } }   // 예전 화면처럼 파울 휘슬·스로인·골킥 표시(코너킥·프리킥 표시는 엔진 기록으로 나옴) MV.min = Math.min(Math.max(1, m.minute()), 120); MV.etOn = m.half > 2; MV.tsl = N.auto ? 1 : neRate() * (N.rsx || 1); MV.tsc = 1;
   MV.poss = own ? pre(own.ti) : (b.lastTeam != null ? pre(b.lastTeam) : MV.poss); MV.gkHold = !!(own && own.gk && (own.hands || 0) > m.t);
   let kick = null; const P = b.pass, Sh = b.shot;
   if (Sh && Sh !== N.aS) { N.aS = Sh; const g = m.teams[Sh.by.ti].dir > 0 ? L : 0, tl = (g - b.x) / (b.vx || 1e-3), yl = b.y + b.vy * Math.max(0, tl), zl = (b.z || 0) + (b.vz || 0) * Math.max(0, tl) - 4.9 * Math.max(0, tl) * Math.max(0, tl);
@@ -2356,7 +2359,7 @@ function neFrame(M) {                                                           
   if (M.evMine !== N.evM) M.evMine = N.evM; if (M.evOpp !== N.evO) M.evOpp = N.evO; if (M.evx !== N.evX) M.evx = N.evX;   // 예전 감독 기능이 결과를 다시 계산해 바꿔 놓아도 엔진 기록 유지
   if (m.htWait && !MV.htWait) m.resume(); if (MV.goalRes) MV.goalRes = null;   // 예전 화면의 킥오프 대기 표시는 쓰지 않음
   try {
-    if (N.auto) { const t0 = performance.now(); let n = 0; while (!m.over && (n++ & 255 || performance.now() - t0 < 25)) { if (m.choice) m.pick(m.choice.list[0].id); if (m.htWait) m.resume(); m.step(); } }   // 한 프레임 25ms까지만(폰에서 화면이 멈추지 않게)
+    if (N.auto) { const t0 = performance.now(), h0 = m.half, so0 = !!m.so; let n = 0; while (!m.over && (n++ & 255 || performance.now() - t0 < 25)) { if (m.choice) m.pick(m.choice.list[0].id); if (m.htWait) m.resume(); m.step(); if (m.half !== h0 || !!m.so !== so0) break; } }   /* 연장·승부차기로 넘어가면 한 번 끊어 기록 순서를 맞춤 */   // 한 프레임 25ms까지만(폰에서 화면이 멈추지 않게)
     else if (!(MV.paused || MV.mgrPanel || MV.talk || MV.htWait || MV.momentOpen) && !m.over && !m.choice && !m.htWait) { const rs = m.restart;   // 파울·드로인·코너킥·골킥: 키커가 공 앞에 선 뒤 엔진이 기다리는 시간(10~30초)을 화면에선 약 1.2초로 빨리 감음(결과는 같음, 12/05)
       if (rs && rs.taker && Math.hypot(rs.taker.x - m.ball.x, rs.taker.y - m.ball.y) < 1.6) { if (N.rsK !== rs) { N.rsK = rs; N.rsx = Math.max(1, Math.min(12, (rs.until - m.t) / (1.2 * neRate()))); } } else { N.rsK = null; N.rsx = 1; }
       N.acc += rdt * neRate() * (N.rsx || 1); let n = 0; while (N.acc >= 0.05 && n++ < 400) { m.step(); N.acc -= 0.05; if (m.choice || m.over || m.htWait) { N.acc = 0; break; } } }
