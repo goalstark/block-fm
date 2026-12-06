@@ -338,7 +338,7 @@ const V3D = (() => {
     r.legL.rotation.z = side * .25 * Math.max(0, s); r.legR.rotation.z = -side * .25 * Math.max(0, -s);
     r.armL.rotation.z = .07 + (1 - amp) * .03; r.armR.rotation.z = -.07 - (1 - amp) * .03;
     r.upper.rotation.x = (a.back ? -.08 : .16) * amp + (1 - amp) * Math.sin(t * 2.1 + (a.seed || 0)) * .015; r.upper.rotation.z = 0; r.upper.rotation.y = 0; r.head.rotation.y = (1 - amp) * Math.sin(t * .7 + (a.seed || 0)) * .25; r.head.rotation.x = 0;
-    r.body.position.y = Math.abs(Math.cos(a.phase || 0)) * .09 * amp; r.body.rotation.z = 0; r.body.rotation.x = 0;
+    r.body.position.y = Math.abs(Math.cos(a.phase || 0)) * .09 * amp; r.body.position.z = 0; r.body.rotation.z = 0; r.body.rotation.x = 0;
     if (a.ready) { r.body.position.y = -.1; r.upper.rotation.x = .3; r.armL.rotation.z = .55; r.armR.rotation.z = -.55; r.armL.rotation.x = r.armR.rotation.x = -.35; r.legL.rotation.z = .12; r.legR.rotation.z = -.12; }
     if (a.touch > 0) { const k = Math.sin(clamp(a.touch / .28, 0, 1) * Math.PI); r.legR.rotation.x = -.55 * k; r.upper.rotation.x = .18; }
     if (a.kick > 0) {                                                      // 디딤발을 딛고 차는 발을 뒤로 뺐다가 휘두름. 슛·롱킥·걷어내기는 더 크게, 몸을 뒤로 젖힘
@@ -359,9 +359,27 @@ const V3D = (() => {
     if (a.tip > 0) { const k = Math.sin(clamp((.6 - a.tip) / .6, 0, 1) * Math.PI); r.armR.rotation.x = -2.9 * k; r.armR.rotation.z = -.3; r.body.position.y = .8 * k; r.body.rotation.z = -.5 * k; }
     if (a.catchHi > 0) { const k = Math.sin(clamp((.6 - a.catchHi) / .6, 0, 1) * Math.PI); r.armL.rotation.x = r.armR.rotation.x = -2.7 * k; r.body.position.y = .5 * k; }
     if (a.throw) { r.armL.rotation.x = r.armR.rotation.x = -2.9 + (a.throwT || 0) * 1.6; r.armL.rotation.z = .15; r.armR.rotation.z = -.15; r.upper.rotation.x = -.15 + (a.throwT || 0) * .5; }
-    if (a.celeb) { r.armL.rotation.x = r.armR.rotation.x = -2.75 + Math.sin(t * 10) * .15; r.armL.rotation.z = .4; r.armR.rotation.z = -.4; r.body.position.y = Math.abs(Math.sin(t * 7 + (a.seed || 0))) * .55; r.head.rotation.y = 0; r.upper.rotation.x = -.12; }
+    if (a.celeb) celebPose(r, a, t);
     if (a.dive > 0) { const k = Math.sin(clamp((.7 - a.dive) / .7, 0, 1) * Math.PI); r.body.rotation.z = (a.diveSide || 1) * 1.25 * k; r.body.position.y = (.2 + (a.diveH == null ? 1.4 : a.diveH) * .32) * k; r.armL.rotation.z = .4 + 2.4 * k; r.armR.rotation.z = -.4 - 2.4 * k; r.armL.rotation.x = r.armR.rotation.x = 0; }
     if (a.down) { r.body.rotation.x = -1.45; r.body.position.y = .25; }
+  }
+  // 골 세레머니(12/06 대표님 "골세레머니 다양하게"): 득점자는 골마다 한 가지(두 팔 번쩍·비행기·무릎 슬라이딩·주먹 점프·하늘 가리키기·공중제비·춤·쉿), 동료는 달려와 함께 뛰고, 실점한 팀은 머리를 감싸거나 주저앉음
+  function celebPose(r, a, t) {
+    const ty = a.celeb === true ? 'arms' : a.celeb, sd = a.seed || 0, run = Math.min((a.speed || 0) / 6.5, 1), ct = a.ct || 0;
+    const kneel = () => { r.body.position.y = -.5; r.legL.rotation.x = r.legR.rotation.x = 1.25; r.legL.rotation.z = r.legR.rotation.z = 0; };
+    if (ty === 'arms') { r.armL.rotation.x = r.armR.rotation.x = -2.75 + Math.sin(t * 10) * .15; r.armL.rotation.z = .4; r.armR.rotation.z = -.4; r.body.position.y = Math.abs(Math.sin(t * 7 + sd)) * .55; r.head.rotation.y = 0; r.upper.rotation.x = -.12; }
+    else if (ty === 'mate') { r.armL.rotation.x = r.armR.rotation.x = -2.3 + Math.sin(t * 9 + sd) * .35; r.armL.rotation.z = .3; r.armR.rotation.z = -.3; r.body.position.y = Math.abs(Math.sin(t * 6.5 + sd)) * .42; r.upper.rotation.x = -.1; }
+    else if (ty === 'plane') { const w = Math.sin(t * 2.4 + sd); r.armL.rotation.x = r.armR.rotation.x = -.15; r.armL.rotation.z = 1.5; r.armR.rotation.z = -1.5; r.upper.rotation.z = w * .38; r.body.rotation.z = w * .12; r.head.rotation.y = 0; }   // 두 팔을 날개처럼 펴고 기울이며 달림
+    else if (ty === 'knee') { if (a.sl) { kneel(); r.upper.rotation.x = -.5; r.head.rotation.x = -.35; r.armL.rotation.x = r.armR.rotation.x = -2.6; r.armL.rotation.z = .75; r.armR.rotation.z = -.75; } else { r.armL.rotation.z = .55; r.armR.rotation.z = -.55; } }   // 달려가 무릎으로 미끄러지며 두 팔을 벌림
+    else if (ty === 'jump') { const k = Math.abs(Math.sin(t * 5 + sd)); r.armR.rotation.x = -1.5 - 1.4 * k; r.armR.rotation.z = -.12; r.armL.rotation.x = -.5; r.armL.rotation.z = .55; if (run < .35) { r.body.position.y = k * .8; r.legL.rotation.x = r.legR.rotation.x = .35 * k; } }   // 주먹을 하늘로 찌르며 점프
+    else if (ty === 'point') { r.armL.rotation.x = r.armR.rotation.x = -2.5 + Math.sin(t * 1.5) * .06; r.armL.rotation.z = .14; r.armR.rotation.z = -.14; r.head.rotation.x = -.55; r.head.rotation.y = 0; r.upper.rotation.x = -.22; }   // 두 손가락으로 하늘을 가리킴
+    else if (ty === 'flip') { const P = 2.4, q = (ct % P) / .95;   // 공중제비(몸 가운데를 축으로 한 바퀴)
+      if (q < 1 && run < .35) { const e = q * q * (3 - 2 * q), th = -Math.PI * 2 * e, j = Math.sin(q * Math.PI) * 1.15; r.body.rotation.x = th; r.body.position.y = 1 + j - Math.cos(th); r.body.position.z = -Math.sin(th); r.armL.rotation.x = r.armR.rotation.x = -1.3; r.legL.rotation.x = r.legR.rotation.x = -.6; }
+      else { r.armL.rotation.x = r.armR.rotation.x = -2.7; r.armL.rotation.z = .45; r.armR.rotation.z = -.45; } }
+    else if (ty === 'dance') { const w = Math.sin(t * 6 + sd); r.body.rotation.z = w * .16; r.upper.rotation.y = Math.sin(t * 3 + sd) * .5; r.armL.rotation.x = -1.6 - w * 1.0; r.armR.rotation.x = -1.6 + w * 1.0; r.armL.rotation.z = .5; r.armR.rotation.z = -.5; r.body.position.y = Math.abs(w) * .12; if (run < .35) { r.legL.rotation.z = Math.max(0, w) * .3; r.legR.rotation.z = -Math.max(0, -w) * .3; } }   // 엉덩이를 흔들며 춤
+    else if (ty === 'shh') { r.armR.rotation.x = -2.2; r.armR.rotation.z = .62; r.armL.rotation.x = -.35; r.armL.rotation.z = .9; r.upper.rotation.x = -.08; r.head.rotation.y = 0; }   // 손가락을 입에 대고 "쉿"
+    else if (ty === 'sad') { r.armL.rotation.x = r.armR.rotation.x = -2.75; r.armL.rotation.z = -.55; r.armR.rotation.z = .55; r.head.rotation.x = .3; r.upper.rotation.x = .12; }   // 실점: 두 손으로 머리를 감쌈
+    else if (ty === 'kneel') { kneel(); r.upper.rotation.x = .55; r.head.rotation.x = .5; r.armL.rotation.x = r.armR.rotation.x = .25; r.armL.rotation.z = .15; r.armR.rotation.z = -.15; }   // 실점한 골키퍼: 주저앉음
   }
   const HAIR_MAP = { short: 'crop', sidepart: 'crop', curly: 'bowl', long: 'bowl', buzz: 'buzz', mohawk: 'mohawk', bun: 'bun' }, BOOTS = ['#111317', '#f4f4f4', '#ff5a36', '#2f7bff', '#ffd23f'];
   function lookFor(p) {
@@ -480,10 +498,13 @@ const V3D = (() => {
       if (rpA) { const p = rpA[pre][i], q = (rpB[pre] && rpB[pre][i]) || p; if (p) c = { x: Lp(p[0], q[0]), y: Lp(p[1], q[1]), vx: (q[0] - p[0]) * 7.5, vy: (q[1] - p[1]) * 7.5 }; }
       if (!c) { r.root.visible = false; return; }
       const red = MV.red && MV.red[pre + i]; r.root.visible = !red; if (red) return;
-      const down = !!(MV.frz && MV.frz[pre + i] > MV.t), celeb = !!(cele && pre === cele.s && i > 0 && Math.hypot(c.vx || 0, c.vy || 0) < 4);
+      const down = !!(MV.frz && MV.frz[pre + i] > MV.t), spd0 = Math.hypot(c.vx || 0, c.vy || 0); let celeb = !!(cele && !rpA && pre === cele.s && i > 0 && spd0 < 4);
+      if (cele && cele.typ && !rpA) { const RUNOK = cele.typ === 'plane' || cele.typ === 'knee' || cele.typ === 'arms';   // 피치 엔진 경기의 세레머니(득점자 한 가지 + 동료·상대 반응)
+        if (pre === cele.s) celeb = i === cele.si ? (spd0 < 4 || RUNOK ? cele.typ : false) : i > 0 && spd0 < 4 ? 'mate' : i === 0 && spd0 < 2 ? 'jump' : false;
+        else celeb = cele.t < (cele.hold || 0) && spd0 < 2 ? (i === 0 ? 'kneel' : ((i * 7 + (cele.si || 0)) % 3 === 0 ? 'sad' : false)) : false; }
       const x = wx(c.x), z = wz(c.y), d = atkDir(pre), goalYaw = d > 0 ? Math.PI / 2 : -Math.PI / 2, toBall = angTo(x, z, ballW.x, ballW.z), sp = Math.hypot((c.vx || 0) * WS, (c.vy || 0) * WZ), moveYaw = Math.atan2((c.vx || 0) * WS, (c.vy || 0) * WZ);
       const isRecv = recv && recv.s === pre && recv.i === i, isHold = hold && hold.s === pre && hold.i === i, gk = i === 0;
-      let want = null; const extra = { down, celeb };
+      let want = null; const extra = { down, celeb, ct: cele ? cele.t : 0, sl: !!(cele && cele.sl && i === cele.si && pre === cele.s) };
       r.st.keepT = Math.max(0, (r.st.keepT || 0) - dt);
       if (isRecv) {                                                        // 받기 직전: 받는 자세대로 몸 방향
         const m = R.rmode && R.rmode.s === pre && R.rmode.i === i ? R.rmode.m : 'open', inYaw = angTo(x, z, x, 0);
@@ -503,6 +524,7 @@ const V3D = (() => {
       if (MV.intro && (MV.intro.ph === 'line' || MV.intro.ph === 'shake') && sp < 1) want = 0;                // 줄 서서 입장한 쪽을 봄
       if (MV.intro && MV.intro.ph === 'shake') { const op = pre === 'm' ? 'o' : 'm'; let bj = null, bd = 1.7; (MV.pos[op] || []).forEach((q, j) => { if (!q) return; const dd = Math.hypot(q.x - c.x, q.y - c.y); if (dd < bd) { bd = dd; bj = q; } });   // 악수: 지나가는 상대를 보고 손을 내밂
         if (bj) { want = angTo(x, z, wx(bj.x), wz(bj.y)); extra.shake = 1; } }
+      if (celeb && cele && cele.typ && spd0 < 2 && pre === cele.s) { const sr = R.pl[cele.s] && R.pl[cele.s][cele.si]; want = i === cele.si ? angTo(x, z, x * .55, z * .35) : sr ? angTo(x, z, sr.root.position.x, sr.root.position.z) : want; }   // 득점자는 경기장 안(중계 카메라) 쪽, 동료는 득점자를 봄
       extra.key = pre + i; try { extra.agi = typeof nA === 'function' ? nA(playerOf(pre, i), 'AGI') : 0; } catch (e) { extra.agi = 0; }
       { const A = MV.aim; if (isHold && A && A.s === pre && A.i === i) { want = angTo(x, z, wx(A.x), wz(A.y)); extra.quick = 1; } }                // B3 차기 전: 차는 방향으로 몸 정렬
       if (!isHold && MV.jk && MV.jk[pre + i] > MV.t) { const sg = (wz(by) - z) * (atkDir(pre) > 0 ? 1 : -1) > 0 ? 1 : -1; want = toBall + sg * Math.PI / 4; extra.jockey = 1; }   // B6 옆으로 선 지연 자세(터치라인 쪽을 열어 줌)
@@ -539,11 +561,11 @@ const V3D = (() => {
     const rc = MV.refCard, on = !!(rc && rc.until > MV.t); R.card.visible = on;
     if (on) { const p = R.ref[0].root.position; R.card.position.set(p.x + .45, 2.45, p.z); R.card.material.color.copy(col(rc.c === 'r' ? '#E0262F' : '#F2D21B')); R.ref[0].armR.rotation.x = -2.9; }
     // 관중: 평소 살짝 들썩, 골이면 그 팀 관중이 점프
-    const C = R.crowd, mh = G0() && G0().mm && G0().mm.mineHome, celT = cele ? ((cele.s === 'm') === !!mh ? 0 : 1) : -1;
-    if (C && C.bodies.visible && (!R.lp || celT >= 0 || R.crowdJ)) { const d = C.dummy, cr = C.crowd;
-      for (let i = 0; i < cr.length; i++) { const c = cr[i]; let j = R.lp ? 0 : Math.max(0, Math.sin(R.t * 1.3 + c.ph)) * .03; if (celT >= 0 && c.team === celT) j = Math.abs(Math.sin(R.t * 9 + c.ph)) * .5;
+    const C = R.crowd, mh = G0() && G0().mm && G0().mm.mineHome, celT = cele && !rpA ? ((cele.s === 'm') === !!mh ? 0 : 1) : -1, inC = !!(MV.intro && (MV.intro.ph === 'drone' || MV.intro.ph === 'walk'));   // 입장 땐 관중 모두 들썩
+    if (C && C.bodies.visible && (!R.lp || celT >= 0 || inC || R.crowdJ)) { const d = C.dummy, cr = C.crowd;
+      for (let i = 0; i < cr.length; i++) { const c = cr[i]; let j = R.lp ? 0 : Math.max(0, Math.sin(R.t * 1.3 + c.ph)) * .03; if (celT >= 0 && c.team === celT) j = Math.abs(Math.sin(R.t * 9 + c.ph)) * .5; else if (inC && c.team < 2) j = Math.max(0, Math.sin(R.t * 4 + c.ph * 3)) * .22;
         d.position.set(c.x, c.y + .39 + j, c.z); d.scale.setScalar(c.sc); d.updateMatrix(); C.bodies.setMatrixAt(i, d.matrix); d.position.y += .6 * c.sc; d.updateMatrix(); C.heads.setMatrixAt(i, d.matrix); }
-      C.bodies.instanceMatrix.needsUpdate = true; C.heads.instanceMatrix.needsUpdate = true; R.crowdJ = celT >= 0; }
+      C.bodies.instanceMatrix.needsUpdate = true; C.heads.instanceMatrix.needsUpdate = true; R.crowdJ = celT >= 0 || inC; }
     R.boards.forEach(t => { t.offset.x = (t.offset.x + dt * .035) % 1; });
     camUpdate(bx, by, dt); hudUpdate(dt);
   }
@@ -569,7 +591,8 @@ const V3D = (() => {
   function camUpdate(gbx, gby, dt) {
     const m = R.cm || (R.cm = camMode()), asp = R.cam.aspect, b = { x: wx(gbx), z: wz(gby) }, pos = new THREE.Vector3(), look = new THREE.Vector3(); let fov = 34, rate = 3;
     const cele = MV.cele, cr = cele && R.pl[cele.s] && R.pl[cele.s][cele.si], narrow = asp < 1.4;
-    const IN = MV.intro && (MV.intro.ph === 'walk' || MV.intro.ph === 'line' || MV.intro.ph === 'shake');
+    const IN = MV.intro && (MV.intro.ph === 'drone' || MV.intro.ph === 'walk' || MV.intro.ph === 'line' || MV.intro.ph === 'shake');
+    const RP = MV.rp && MV.rp.goal && !MV.rp.vx && MV.rp.f && MV.rp.f.length ? MV.rp : null; let cut = false;
     const VR = MV.rp && MV.rp.vx && MV.rp.ph === '3d' ? MV.rp.vx : null;
     const VF = MV.rp && MV.rp.vx && MV.rp.ph === 'freeze' ? MV.rp.vx : null, VD = MV.rp && MV.rp.vx && MV.rp.ph === 'verdict' ? MV.rp.vx : null;
     if (VD) { const mx = (wx(VD.ofx) + wx(VD.atx)) / 2, az = wz(VD.aty); const sd = az > 0 ? -1 : 1; pos.set(mx, 2.6, az + sd * 7.5); look.set(mx, .7, az); fov = narrow ? 40 : 30; rate = 2.4; }   // VAR 판정: 실제 선수 발밑과 두 선을 가까이 위에서
@@ -579,13 +602,32 @@ const V3D = (() => {
       let cx = 0, cz = 0, nn = 0; for (const pre of ['m', 'o']) (R.pl[pre] || []).forEach(r => { if (r && r.root.visible) { cx += r.root.position.x; cz += r.root.position.z; nn++; } }); if (nn) { cx /= nn; cz /= nn; }
       const ln = MV.intro.ph === 'line' || MV.intro.ph === 'shake';   // 카메라는 관중석(W+6) 안·밖으로 나가지 않음
       let fz = 99; for (const pre of ['m', 'o']) (R.pl[pre] || []).forEach(r => { if (r && r.root.visible) fz = Math.min(fz, r.root.position.z); });
-      if (R.inI !== MV.intro) { R.inI = MV.intro; R.inShot = 0; R.camInit = false; }        // 입장 시작은 컷으로
-      const sh = ln ? 2 : (R.inShot || fz < W - 9) ? 1 : 0; if (sh !== R.inShot) { R.inShot = sh; if (sh === 1) R.camInit = false; }
-      if (sh === 0) { pos.set(.6, 3.2, W - 13); look.set(0, 1.9, W + 4); fov = narrow ? 62 : 50; }                     // ① 경기장에서 터널을 정면으로: 선수들이 걸어 나옴
+      if (R.inI !== MV.intro) { R.inI = MV.intro; R.inShot = 0; R.camInit = false; R.drT = 0; }        // 입장 시작은 컷으로
+      if (R.inPh !== MV.intro.ph) { if (R.inPh === 'drone') R.camInit = false; R.inPh = MV.intro.ph; }   // 드론 → 터널 정면은 컷
+      const sh = ln ? 2 : (R.inShot || fz < W - 9) ? 1 : 0; if (MV.intro.ph !== 'drone' && sh !== R.inShot) { R.inShot = sh; if (sh === 1) R.camInit = false; }
+      if (MV.intro.ph === 'drone') {                                                                // 드론 중계(12/06 대표님 "드론도 날려서 관중석도 비춰주고"): ① 하늘에서 경기장 전체를 돌며 ② 맞은편 관중석을 낮게 훑고 ③ 경기장 위를 날아 터널 앞으로 내려옴
+        const T = MV.intro.t0 != null ? (MV.clk || 0) - MV.intro.t0 : (R.drT = (R.drT || 0) + dt); cut = true;   // 걷기 시작 타이머와 같은 시계(장면 시계)로 셈
+        if (T < 3.8) { const p = T / 3.8, an = -2.25 + p * .95, r0 = (narrow ? 150 : 128) - p * 18; pos.set(Math.cos(an) * r0, 74 - p * 18, Math.sin(an) * r0); look.set(0, 0, 0); fov = narrow ? 50 : 44; }
+        else if (T < 7.6) { const p = (T - 3.8) / 3.8, x = -L * .85 + p * L * 1.7; pos.set(x, 6.5 + p * 2.5, -(W - 2.5)); look.set(x + 9, 4.2, -(W + 14)); fov = narrow ? 62 : 52; }
+        else { const p = Math.min(1, (T - 7.6) / 3), e = p * p * (3 - 2 * p); pos.set(e * .6, 36 - e * 27, -14 + e * (W - 1)); look.set(0, 2 - e * .1, W + 5); fov = narrow ? 64 : 54; } }
+      else if (sh === 0) { pos.set(.6, 3.2, W - 13); look.set(0, 1.9, W + 4); fov = narrow ? 62 : 50; }                     // ① 경기장에서 터널을 정면으로: 선수들이 걸어 나옴
       else if (sh === 1) { pos.set(0, 4.6, W + 2.4); look.set(cx * .35, .6, Math.min(cz, W - 8) - 6); fov = narrow ? 70 : 58; }   // ② 터널 입구 뒤에서: 선수들 뒷모습 너머 라인 서는 모습
       else { pos.set(cx * .4, 11, W + 4.2); look.set(cx * .4, 2.2, Math.min(cz, W - 6)); fov = narrow ? 78 : 66; }      // ③ 줄 서기·악수: 광고판 바로 뒤에서 줄 전체
       rate = 1.6; }
-    else if (cele && cr && m !== 'far') { const s = cr.root.position, d = s.x > 0 ? 1 : -1; pos.set(s.x - d * 8, 2.8, s.z * .85 + (s.z > 0 ? -4.5 : 4.5)); look.set(s.x, 1.3, s.z); fov = 34; rate = 2.2; }
+    else if (RP) {                                                                                  // 골 리플레이(12/06): 골마다 번갈아 ① 골대 뒤 높은 곳 ② 옆에서 낮게 따라가는 카메라
+      if (R.rpO !== RP) { R.rpO = RP; R.camInit = false; const lf = RP.f[RP.f.length - 1]; R.rpGx = (wx(lf.b[0]) >= 0 ? 1 : -1) * L;   // 12/06 "리플레이는 각도 다양하게": 6가지 각도 중 앞부분·마지막 느린 장면에 서로 다른 둘(직전 리플레이와 겹치지 않게)
+        const pool = [0, 1, 2, 3, 4, 5].filter(k => k !== R.rpLast), a0 = pool[Math.floor(Math.random() * pool.length)], p2 = [0, 1, 3, 5].filter(k => k !== a0); R.rpA = [a0, p2[Math.floor(Math.random() * p2.length)]]; R.rpLast = R.rpA[1]; R.rpLk = false; }
+      const out = Math.sign(R.rpGx) || 1, lateK = RP.t > RP.f.length - 26; if (lateK !== R.rpLk) { R.rpLk = lateK; R.camInit = false; }   // 느린 장면으로 넘어갈 때 컷
+      const ang = R.rpA[lateK ? 1 : 0], gz = clamp(b.z, -GW * 3, GW * 3);
+      if (ang === 0) { pos.set(R.rpGx + out * (lateK ? 8 : 11), lateK ? 5 : 7, clamp(b.z * .35, -8, 8)); look.set(b.x, .8, b.z); fov = narrow ? 52 : 42; rate = 3; }                     // 골대 뒤 높은 곳
+      else if (ang === 1) { pos.set(clamp(b.x - out * 7, -L - 2, L + 2), 3, b.z + (b.z > 6 ? -12 : 12)); look.set(b.x + out * 2.5, .9, b.z); fov = narrow ? 50 : 40; rate = 3.5; }  // 옆에서 낮게 따라감
+      else if (ang === 2) { pos.set(clamp(b.x * .7, -L, L), 26, b.z + 30); look.set(b.x + out * 4, 0, b.z * .8); fov = narrow ? 44 : 36; rate = 2.6; }                                 // 본부석 높은 곳 전술 카메라
+      else if (ang === 3) { const dx = R.rpGx - b.x, dz = -b.z, dl = Math.hypot(dx, dz) || 1; pos.set(b.x - dx / dl * 7, 2.4, b.z - dz / dl * 7); look.set(R.rpGx, 1.2, 0); fov = narrow ? 54 : 46; rate = 4; }   // 슈팅하는 선수 뒤에서 골문을 봄
+      else if (ang === 4) { pos.set(clamp(b.x - out * 4, -L, L), 4.5, -(W + 1.5)); look.set(b.x, .9, b.z); fov = narrow ? 50 : 40; rate = 3; }                                       // 맞은편 관중석 쪽 반대 각도
+      else { pos.set(R.rpGx - out * .6, .9, (gz >= 0 ? 1 : -1) * (GW + 2.2)); look.set(b.x, .7, b.z); fov = narrow ? 56 : 48; rate = 4; } }                                          // 골포스트 옆 낮은 골라인 카메라
+    else if (cele && cr && m !== 'far') { const s = cr.root.position, d = s.x > 0 ? 1 : -1, ct = cele.t || 0, low = cele.typ === 'knee' || cele.typ === 'flip';   // 세레머니: 득점자 가까이에서 천천히 돌며 비춤
+      const ox = -d * (cele.typ ? 7 : 8), oz = (s.z > 0 ? -4.5 : 4.5) - s.z * .15, an = cele.typ ? Math.sin(ct * .45) * .55 : 0, ca = Math.cos(an), sa = Math.sin(an);
+      pos.set(s.x + ox * ca - oz * sa, low ? 2.1 : 2.8, s.z + ox * sa + oz * ca); look.set(s.x, low ? 1 : 1.3, s.z); fov = 34; rate = 2.2; }
     else if (m === 'far') { const zf = narrow ? 1.35 : 1; pos.set(b.x * .12, 88 * zf, 72 * zf + b.z * .05); look.set(b.x * .12, 0, 2); fov = 38; rate = 2; }
     else if (m === 'near') { const zf = narrow ? 1.2 : 1; pos.set(clamp(b.x * .96, -L, L), 11 * zf, b.z + 19 * zf); look.set(clamp(b.x, -L, L), .5, b.z - 1); fov = 40; rate = 3.2; }
     else if (m === 'gh' || m === 'ga') {
@@ -593,7 +635,7 @@ const V3D = (() => {
       pos.set(gx + out * 5.6, 3.9, clamp(b.z * .25, -6, 6)); look.set(gx - out * 34, 1.2, b.z * .45); fov = narrow ? 64 : 56; rate = 2.4; }
     else { const zf = narrow ? 1.25 : 1; pos.set(clamp(b.x * .8, -L * .78, L * .78), 34 * zf, (43 + b.z * .2) * zf); look.set(clamp(b.x * .9, -L * .9, L * .9), 0, b.z * .7); fov = 34; }   // 중계: 공을 위아래로도 따라가 아래쪽 사이드라인(스로인)까지 보이게
     if (R.nearTop) { const hide = m === 'bc' && !IN && !(cele && cr); if (R.nearTopH !== hide) { R.nearTopH = hide; R.nearTop.forEach(o => { o.visible = !hide; }); } }   // 중계 카메라 앞을 가리는 본부석 지붕은 그 카메라에서만 숨김
-    const k = R.camInit ? 1 - Math.exp(-rate * dt) : 1; R.camInit = true;
+    const k = R.camInit && !cut ? 1 - Math.exp(-rate * dt) : 1; R.camInit = true;
     R.camPos.lerp(pos, k); R.camLook.lerp(look, k); R.fov += (fov - R.fov) * k;
     R.cam.position.copy(R.camPos); R.cam.lookAt(R.camLook); if (Math.abs(R.cam.fov - R.fov) > .01) { R.cam.fov = R.fov; R.cam.updateProjectionMatrix(); }
   }

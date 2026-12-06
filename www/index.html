@@ -598,6 +598,19 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 @media (orientation:landscape) and (max-height:420px){.dayp{padding:8px}.dayp-box{height:96%;padding:10px 12px;gap:6px}.dayp-date{font-size:18px}.dayp-dd{font-size:16px}.dayp-nx{padding:6px;gap:2px}#dayp-x{min-height:34px}}
 /* 12/06 좁은 칸에서 표 글자가 한 글자씩 세로로 쪼개지지 않게: 칸은 한 줄, 넘치면 표 안에서 옆으로 스크롤(.tbw) */
 .tbw table.tb th,.tbw table.tb td{white-space:nowrap}
+/* 드론 중계 자막·리플레이 띠(12/06) */
+#bcast{position:absolute;inset:0;z-index:7;pointer-events:none}
+#bcast .bclive{position:absolute;right:92px;top:10px;display:flex;align-items:center;gap:6px;background:rgba(8,12,20,.72);border-radius:6px;padding:4px 9px 4px 4px;color:#fff;font-size:12px;font-weight:700}
+#bcast .bclive b{background:#E23B2A;color:#fff;border-radius:4px;padding:2px 6px;font-size:11px;letter-spacing:1px;animation:rplP 1.2s ease-in-out infinite}
+#bcast .bclow{position:absolute;left:50%;bottom:clamp(58px,15vh,90px);transform:translateX(-50%);max-width:92%;background:linear-gradient(90deg,rgba(10,16,30,.92),rgba(20,32,58,.92));border-left:4px solid #FFD23F;border-radius:6px;padding:7px 16px;color:#fff;text-align:center;animation:bcIn .6s ease-out both}
+#bcast .bct{font-size:clamp(14px,2.4vw,19px);font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;justify-content:center;gap:8px}
+#bcast .bct i{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+#bcast .bct em{font-style:normal;color:#FFD23F}
+#bcast .bcs{font-size:12px;color:#c9d4e6;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes bcIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.rpwipe{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(100deg,transparent 0 20%,#E23B2A 20% 80%,transparent 80%);background-size:300% 100%;animation:rpWp .75s ease-in-out forwards;color:#fff;font-weight:900;font-size:clamp(18px,4vw,30px);letter-spacing:3px}
+.rpwipe b{background:#fff;color:#E23B2A;border-radius:6px;padding:0 8px}
+@keyframes rpWp{0%{background-position:100% 0;opacity:1}50%{background-position:50% 0;opacity:1}100%{background-position:0 0;opacity:0}}
 </style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -6097,7 +6110,7 @@ function goalFx(M) {
 function rpTag(R) {                                                                        // 리플레이 중 글자(3D 화면에도 보이게 HTML로)
   let el = document.getElementById('rpl3'); if (!R) { if (el) el.remove(); return; }
   if (!el) { const host = document.querySelector('#match .pwrap') || document.querySelector('#match'); if (!host) return; el = document.createElement('div'); el.id = 'rpl3'; el.className = 'rpl3'; host.appendChild(el); }
-  const tx = R.var ? `📺 VAR 리플레이${R.ofx != null ? ' · 오프사이드 라인' : ''}` : '⏪ 골 리플레이 · 탭하면 넘김'; if (el.textContent !== tx) el.textContent = tx; }
+  const tx = R.var ? `📺 VAR 리플레이${R.ofx != null ? ' · 오프사이드 라인' : ''}` : 'REPLAY · 누르면 넘김'; if (el.textContent !== tx) el.textContent = tx; }
 function varSetup(M, F0, s, si, want, kN) {                                                   // VAR 오프사이드 판독: 패스 순간 프레임·수비 선·공격수 선·차이(cm). want: 'off'(취소) / 'on'(인정). 화면 연출만(결과는 엔진)
   if (!F0 || F0.length < 8 || !(si > 0)) return null; const F = F0.map(f => ({ b: f.b.slice(), m: f.m.map(c => c ? c.slice() : null), o: f.o.map(c => c ? c.slice() : null) }));
   const d = s === 'm' ? dM_(M) : -dM_(M), os = s === 'm' ? 'o' : 'm', near = (c, f) => c && Math.hypot(c[0] - f.b[0], c[1] - f.b[1]) < 1.7;
@@ -6146,7 +6159,7 @@ function rpStep(M, realDt) {                                                    
   if (ofl) { if (R.ofx != null) { ofl.setAttribute('x1', R.ofx.toFixed(2)); ofl.setAttribute('x2', R.ofx.toFixed(2)); ofl.setAttribute('opacity', '1'); ofl.setAttribute('stroke', V ? '#3FD0FF' : '#FF3355'); } else ofl.setAttribute('opacity', '0'); }
   if (ofl2) { if (V && R.ph !== 'play') { ofl2.setAttribute('x1', V.atx.toFixed(2)); ofl2.setAttribute('x2', V.atx.toFixed(2)); ofl2.setAttribute('stroke', '#FF3B4E'); ofl2.setAttribute('opacity', '1'); } else ofl2.setAttribute('opacity', '0'); }   // 공격수 선(2D)
   if (i >= F.length - 1 || R.skip || MV.over || R.ph === 'end') { MV.rp = null; rpTag(null); varOv(null); if (ofl) ofl.setAttribute('opacity', '0'); if (ofl2) ofl2.setAttribute('opacity', '0'); if (lab) lab.setAttribute('opacity', '0'); if (R.done) { R.done(); return false; } if (!MV.talk && !MV.momentOpen && !MV.mgrPanel && !MV.pg && !MV.lead && !MV.sp) MV.paused = false; MV.rb = []; return false; }
-  const a = F[i], b2 = F[i + 1], k = R.t - i, L = (p, q) => p + (q - p) * k; if (lab) lab.setAttribute('opacity', (0.75 + 0.25 * Math.sin(R.t)).toFixed(2));
+  const a = F[i], b2 = F[i + 1], k = R.t - i, L = (p, q) => p + (q - p) * k; if (lab) lab.setAttribute('opacity', typeof V3D !== 'undefined' && V3D.active() ? '0' : (0.75 + 0.25 * Math.sin(R.t)).toFixed(2));   // 3D 화면에선 2D 글자를 숨김(위 HTML 표시와 겹침, 12/06)
   const els = MV.els || (MV.els = { m: MV.mst.map((_, j) => document.getElementById('m' + j)), o: MV.ost.map((_, j) => document.getElementById('o' + j)) });
   for (const pre of ['m', 'o']) els[pre].forEach((el, j) => { const p = a[pre][j], q = b2[pre][j] || p; if (!el || !p) return; el.setAttribute('transform', `translate(${L(p[0], q[0]).toFixed(2)} ${L(p[1], q[1]).toFixed(2)})`); });
   const be = document.getElementById('ball'), sh = document.getElementById('bsh'), bx = L(a.b[0], b2.b[0]), by = L(a.b[1], b2.b[1]), bz = L(a.b[2], b2.b[2]);
@@ -6173,7 +6186,7 @@ function frame(ts) {
   const M = G0().mm; if (!M || !MV.pos) return;
   if (MV.pzUntil && MV.paused && !MV.intro && !MV.regWalk && !MV.over && !MV.talk && !MV.momentOpen && !MV.pen && !MV.so && !MV.lead && !MV.pg && !MV.sp && !MV.mgrPanel && !MV.wantPanel && MV.min > 0) {       // 창을 닫은 직후 12초 동안: 이유 없이 멈춘 경기를 자동으로 재개(안전장치)
     const nw = nowR(); if (nw > (MV.fxUntil || 0) + 1200) { MV.paused = false; MV.pzUntil = 0; } else if (nw > MV.pzUntil) MV.pzUntil = 0; }
-  if (MV.wantPanel && !MV.over && !MV.pg && !MV.lead && !MV.sp && !MV.momentOpen && !MV.pen && !MV.so && !MV.cele && !MV.mgrPanel) { MV.wantPanel = false; mgrPanelOpen(); }
+  if (MV.wantPanel && !MV.rp && !MV.over && !MV.pg && !MV.lead && !MV.sp && !MV.momentOpen && !MV.pen && !MV.so && !MV.cele && !MV.mgrPanel) { MV.wantPanel = false; mgrPanelOpen(); }
   if (MV.ne && MV.ne.live && !MV.over) { neFrame(M); return; }   // 피치 엔진 경기: 선수·공·점수·기록은 엔진에서(화면 연출·판단 코드는 쓰지 않음)
   if (MV.over && MV.rp) { MV.rp = null; rpTag(null); varOv(null); ['ofl', 'ofl2'].forEach(k => { const e = document.getElementById(k); if (e) e.setAttribute('opacity', '0'); }); }   // 리플레이 중 경기가 끝나면(자동 진행) VAR 판독 화면 정리
   if (MV.over) {                                                                          // 경기 종료: 선수·공 정지 + 가운데 종료 표시
@@ -6911,7 +6924,9 @@ function neEvents(M) {                                                          
     if (e.k === 'goal') { const sc = nePid(e.og ? e.ogid : e.pid), as = e.og ? null : nePid(e.aid), nm = sc ? sc.name : e.who; (ms ? N.evM : N.evO).push({ min: Math.min(e.min, 120), side: (e.ti === 0 ? M.h : M.a).id, sc, as, pen: !!e.pen, og: !!e.og, ne: true, shown: true });
       MV.log.unshift({ min: e.min, ic: IC.ball, cls: 'g ' + (ms ? 'mine' : 'opp'), t: `<b>골! ${esc(nm)}</b>${e.pen ? ' <span class="tag">PK</span>' : ''}${e.og ? ' <span class="tag">자책골</span>' : ''} <span class="dim">${esc(team.name)}</span>` });
       if (as) MV.log.unshift({ min: e.min, ic: IC.boot, cls: 'a ' + (ms ? 'mine' : 'opp'), t: `도움 ${esc(as.name)}` });
-      if (!quiet) { const si = m.teams[e.ti].ps.findIndex(q => q.name === e.who); MV.cele = { s: ms ? 'm' : 'o', si: si > 0 ? si : 9, t: 0, until: m.t + 20 }; PX.ui.sfx('goal'); fxShow(`<div class="gs">골! ${esc(nm)}</div><div class="dim">${esc(team.name)} · ${e.min}분</div>`, 'save', 1800, false); } }
+      if (!quiet) { const pr = ms ? 'm' : 'o', ps0 = m.teams[e.ti].ps; let si = e.og ? -1 : ps0.findIndex(q => q.p && q.p.id === e.pid); if (si < 0 && !e.og) si = ps0.findIndex(q => q.name === e.who);   // 득점자는 선수 번호로 찾음
+        if (!(si > 0) || MV.red[pr + si]) { let bd = 1e9; si = -1; (MV.pos[pr] || []).forEach((c, j) => { if (!c || !j || MV.red[pr + j]) return; const d = Math.hypot(c.x - MV.ball.x, c.y - MV.ball.y); if (d < bd) { bd = d; si = j; } }); }   // 자책골·키퍼 골·못 찾음: 공에 가장 가까운 필드 선수가 세레머니
+        if (si > 0) neCeleStart(N, pr, si, m); PX.ui.sfx('goal'); fxShow(`<div class="gs">골! ${esc(nm)}</div><div class="dim">${esc(team.name)} · ${e.min}분</div>`, 'save', 1800, false); } }
     else if (e.k === 'yc' || e.k === 'red') { const p = nePid(e.pid); if (!p) continue; const x = { min: Math.min(e.min, 120), t: e.k === 'red' ? 'rc' : 'yc', ms, p, second: !!e.second, shown: true }; N.evX.push(x); MV.log.unshift(cardLine(M, x, e.min)); }
     else if (e.k === 'sub' && !(N.md === 'm' && ms)) MV.log.unshift({ min: e.min, ic: IC.swap, cls: '', t: `교체 — ${esc(e.inn)} IN / ${esc(e.out)} OUT <span class="dim">${esc(team.name)}</span>` });
   }
@@ -6989,6 +7004,28 @@ function neHl(M, rdt) { const N = MV.ne, m = N.m, vm = S.vm || 'full';
   if (m.t < (N.impUntil || 0)) N.hlx = 1; else N.hlx = Math.min(NE_HLX, (N.hlx || 1) + rdt * NE_HLX * 1.5);   // 볼 장면은 바로 보통 속도, 빨리 감기는 0.7초에 걸쳐 올림
   MV.hlFast = N.hlx > 1.5; if (MV.hlFast) N.rsx = 1;   // 빨리 감는 동안엔 세트피스 배수를 겹치지 않음(최대 10배)
 }
+// 골 세레머니·리플레이(12/06 대표님 "골세레머니 다양하게", "골 넣고 골 장면 다시 리플레이"): 화면만 바꿈(엔진 결과·시간은 그대로)
+//  골이 나면 엔진을 약 6초 멈추고 득점자는 코너·관중석 쪽으로 달려가 골마다 다른 세레머니, 동료는 달려와 함께 기뻐하고 상대는 멈춰 섬
+//  → 골 직전 약 6초를 다시 보여 줌(앞부분은 보통, 마지막 슈팅은 느리게, 화면을 누르면 넘김) → 엔진 다시 진행. 자동 진행 중엔 둘 다 안 함
+const NE_CELE = ['arms', 'plane', 'knee', 'jump', 'point', 'flip', 'dance', 'shh'], NE_CELE_T = 6;
+function neCeleStart(N, s, si, m) {
+  let typ = NE_CELE[Math.floor(Math.random() * NE_CELE.length)]; if (typ === MV.celeLast) typ = NE_CELE[(NE_CELE.indexOf(typ) + 1 + Math.floor(Math.random() * (NE_CELE.length - 1))) % NE_CELE.length]; MV.celeLast = typ;   // 바로 전 골과 같은 세레머니는 피함
+  const c = MV.pos[s] && MV.pos[s][si], cx = MV.ball.x > 50 ? 96.5 : 3.5, cy = c && c.y < 32 ? 2.5 : 61.5, far = typ === 'plane' || typ === 'knee' || typ === 'arms';
+  let tx = cx, ty = cy; if (c) { const k = far ? 1 : 0.55, dx = (cx - c.x) * k, dy = (cy - c.y) * k, d = Math.hypot(dx, dy), lim = d > 36 ? 36 / d : 1; tx = c.x + dx * lim; ty = c.y + dy * lim; }   // 너무 멀면 36칸(약 4초)까지만 달림
+  MV.cele = { s, si, t: 0, until: m.t + 20, typ, tx, ty, ne: true, hold: NE_CELE_T + (typ === 'knee' || typ === 'flip' ? 0.6 : 0) }; MV.act = null; MV.holder = null;
+  const F = N.rb || []; N.rpF = F.length > 20 ? F.slice(-58).map(f => ({ b: f.b.slice(), m: f.m.map(q => q && q.slice()), o: f.o.map(q => q && q.slice()) })) : null; }
+function neCeleStep(rdt) { const C = MV.cele, sc = MV.pos[C.s] && MV.pos[C.s][C.si], os = C.s === 'm' ? 'o' : 'm';
+  const mv = (c, tx, ty, v) => { tx = clampN(tx, -1.5, 101.5); ty = clampN(ty, -1.5, 65.5); const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy); if (d < 0.25) { c.vx = c.vy = 0; return; } const st = Math.min(d, v * rdt); c.vx = dx / d * v; c.vy = dy / d * v; c.x += dx / d * st; c.y += dy / d * st; };
+  if (sc) { const d = Math.hypot(C.tx - sc.x, C.ty - sc.y), sl = C.typ === 'knee' && d < 7; if (sl) C.sl = true; mv(sc, C.tx, C.ty, C.sl ? Math.max(1.5, d * 1.4) : 8.5); }   // 슬라이딩은 마지막 7칸을 미끄러지며 멈춤
+  (MV.pos[C.s] || []).forEach((c, i) => { if (!c || i === C.si || MV.red[C.s + i]) return;
+    if (i === 0 || !sc || Math.hypot(sc.x - c.x, sc.y - c.y) > 50 || C.t < 0.4 + i * 0.06) { c.vx *= Math.max(0, 1 - rdt * 3); c.vy *= Math.max(0, 1 - rdt * 3); c.x += c.vx * rdt; c.y += c.vy * rdt; return; }   // 골키퍼·먼 선수는 제자리에서
+    const an = i * 0.9 + 0.4, r0 = 1.5 + (i % 3) * 0.55; mv(c, sc.x + Math.cos(an) * r0, sc.y + Math.sin(an) * r0, 7.8); });   // 동료: 득점자 둘레로 달려옴
+  (MV.pos[os] || []).forEach(c => { if (!c) return; c.vx *= Math.max(0, 1 - rdt * 2.5); c.vy *= Math.max(0, 1 - rdt * 2.5); c.x += c.vx * rdt; c.y += c.vy * rdt; }); }   // 상대: 천천히 멈춰 섬
+function neRec(N, gdt) {                                                                       // 리플레이용 기록: 경기 시간 0.1초마다 공·선수 위치(최근 9초)
+  N.rbT = (N.rbT || 0) + gdt; if (N.rbT < 0.1) return; N.rbT = Math.min(0.1, N.rbT - 0.1);
+  const rb = N.rb || (N.rb = []); rb.push({ b: [MV.ball.x, MV.ball.y, MV.bz || 0], m: MV.pos.m.map(c => c ? [c.x, c.y] : null), o: MV.pos.o.map(c => c ? [c.x, c.y] : null) }); if (rb.length > 90) rb.shift(); }
+function rpWipe() {                                                                            // 리플레이 시작·끝: 중계처럼 띠가 화면을 한 번 쓸고 지나감
+  const host = document.querySelector('#match .pwrap') || document.querySelector('#match'); if (!host) return; const w = document.createElement('div'); w.className = 'rpwipe'; w.innerHTML = '<b>딱볼</b><span>REPLAY</span>'; host.appendChild(w); setTimeout(() => { w.remove(); }, 750); }
 // 경기 시계(12/06 대표님 "풋볼매니저 시계처럼"): 67:23 처럼 분:초, 추가시간은 45:00 옆에 +1:12
 function clkTxt() { const c = MV && MV.fclk; return c ? c.m + (c.a ? ' ' + c.a : '') + (MV.hlFast ? ' · 빨리 감기' : '') : (MV ? MV.min : 0) + "'"; }
 function neClk(m) { const f2 = (v) => String(v).padStart(2, '0');
@@ -7000,12 +7037,18 @@ function neFrame(M) {                                                           
   if (M.evMine !== N.evM) M.evMine = N.evM; if (M.evOpp !== N.evO) M.evOpp = N.evO; if (M.evx !== N.evX) M.evx = N.evX;   // 예전 감독 기능이 결과를 다시 계산해 바꿔 놓아도 엔진 기록 유지
   if (m.htWait && !MV.htWait) m.resume(); if (MV.goalRes) MV.goalRes = null;   // 예전 화면의 킥오프 대기 표시는 쓰지 않음
   try { neHl(M, rdt); } catch (e) { N.hlx = 1; MV.hlFast = false; }   // 빨리 감기 계산이 잘못돼도 경기 진행은 그대로
+  if (MV.rp && !MV.rp.vx) { const R2 = MV.rp; if (N.auto || MV.over) R2.skip = true; R2.sp = R2.t < R2.f.length - 26 ? 0.9 : 0.4; let on = false; try { on = rpStep(M, rdt); } catch (e) { MV.rp = null; rpTag(null); }   // 골 리플레이 중엔 엔진 멈춤
+    if (on) return; MV.paused = !!N.rpPz; MV.rp = null; rpWipe(); }
+  if (MV.cele && MV.cele.ne && (N.auto || MV.cele.t >= MV.cele.hold) && !MV.cele.done) { MV.cele.done = true; const F = N.rpF; N.rpF = null; MV.cele = null;   // 세레머니 끝 → 리플레이
+    if (F && !N.auto && !MV.over) { const lf = F[F.length - 1]; for (let k = 0; k < 6; k++) F.push(lf); N.rpPz = MV.paused; MV.rp = { f: F, t: 0, sp: 0.9, goal: 1 }; rpWipe(); return; } }
+  const celeH = !!(MV.cele && MV.cele.ne && !MV.cele.done);
   try {
     if (N.auto) { const t0 = performance.now(), h0 = m.half, so0 = !!m.so; let n = 0; while (!m.over && (n++ & 255 || performance.now() - t0 < 25)) { if (m.choice) m.pick(m.choice.list[0].id); if (m.htWait) m.resume(); m.step(); if (m.half !== h0 || !!m.so !== so0) break; } }   /* 연장·승부차기로 넘어가면 한 번 끊어 기록 순서를 맞춤 */   // 한 프레임 25ms까지만(폰에서 화면이 멈추지 않게)
-    else if (!(MV.paused || MV.mgrPanel || MV.talk || MV.htWait || MV.momentOpen) && !m.over && !m.choice && !m.htWait) { const rs = m.restart;   // 파울·드로인·코너킥·골킥: 키커가 공 앞에 선 뒤 엔진이 기다리는 시간(10~30초)을 화면에선 약 1.2초로 빨리 감음(결과는 같음, 12/05)
+    N.stp = false;
+    if (N.auto) {} else if (!(MV.paused || MV.mgrPanel || MV.talk || MV.htWait || MV.momentOpen || celeH) && !m.over && !m.choice && !m.htWait) { const rs = m.restart; N.stp = true;   // 파울·드로인·코너킥·골킥: 키커가 공 앞에 선 뒤 엔진이 기다리는 시간(10~30초)을 화면에선 약 1.2초로 빨리 감음(결과는 같음, 12/05)
       if (rs && rs.taker && Math.hypot(rs.taker.x - m.ball.x, rs.taker.y - m.ball.y) < 1.6) { if (N.rsK !== rs) { N.rsK = rs; N.rsx = Math.max(1, Math.min(6, (rs.until - m.t) / (1.2 * neRate()))); } } else { N.rsK = null; N.rsx = 1; }
       N.acc += rdt * neRate() * (N.rsx || 1); let n = 0; while (N.acc >= 0.05 && n++ < 400) { m.step(); N.acc -= 0.05; if (m.choice || m.over || m.htWait) { N.acc = 0; break; } } }
-    MV.t += rdt * (N.auto ? 1 : neRate() * (N.rsx || 1)); neCopy(M, rdt); neEvents(M); neDraw2D(rdt); { const ce = document.getElementById('mclk'), ct = clkTxt(); if (ce && ce.textContent !== ct) ce.textContent = ct; }   // 경기 시계는 초 단위로 바로 고침
+    const gdt = rdt * (N.auto ? 1 : neRate() * (N.rsx || 1)); MV.t += gdt; if (celeH) neCeleStep(rdt); else { neCopy(M, rdt); if (N.stp) neRec(N, gdt); } neEvents(M); neDraw2D(rdt); { const ce = document.getElementById('mclk'), ct = clkTxt(); if (ce && ce.textContent !== ct) ce.textContent = ct; }   // 경기 시계는 초 단위로 바로 고침
   } catch (e) { N.err = String(e && e.message || e); N.errN = (N.errN || 0) + 1; if (N.errN === 30) toast('경기 진행 중 오류가 났어요 · 나가기 후 다시 시작해 주세요', 4000); }
   try { refStep(M, rdt); } catch (e) {}
   if (MV.cele) MV.cele.t += rdt;
@@ -7484,13 +7527,22 @@ function introSlots(M) { const homeP = M.mineHome ? 'm' : 'o', awayP = homeP ===
 function introStart(M) {
   const go = () => { if (!MV || MV.timer || MV.over) return; introClear(); MV.introRef = null; if (MV.ref) { delete MV.ref.a1y; delete MV.ref.a2y; } MV.force = null; MV.introWalk = false; if (!MV.ne) resetPos(M, true); else if (MV.ne.ko) for (const k in MV.ne.ko) { const c = MV.pos[k[0]][+k.slice(1)]; if (c) { c.x = MV.ne.ko[k].x; c.y = MV.ne.ko[k].y; c.vx = c.vy = 0; } } MV.ball.x = 50; MV.ball.y = 32; if (!MV.holder) MV.goalRes = M.mineHome ? 'm' : 'o'; MV.paused = false; PX.ui.sfx('whistle'); lbl('킥오프!'); if (MV.ne) { MV.ne.live = true; MV.goalRes = null; MV.holder = null; } else MV.timer = setInterval(tick, MV.speed); PX.ui.render(); PX.ui.move(); };
   if (MV.fast || MV.hlFast || MV.skipping || !canStageLoose()) { go(); return; }
-  const L = introSlots(M); MV.intro = { ph: 'walk', tm: [], go, L, wp: {} }; MV.paused = true; MV.introWalk = true; MV.force = {}; MV.holder = null; MV.act = null;   // 입장 중엔 공 없음·경기 정지
-  [[L.homeP, 48.6], [L.awayP, 51.4]].forEach(([pre, fx]) => sideOf(pre).forEach((p, i) => { const c = MV.pos[pre][i]; if (c) { c.x = fx; c.y = 67 + (pre === L.awayP ? sideOf(pre).length - 1 - i : i) * 1.6; c.vx = c.vy = 0; } MV.force[pre + i] = Object.assign({}, L.pos[pre + i]); }));   // 터널에서 두 줄로
+  const drone = typeof V3D !== 'undefined' && V3D.active();   // 3D 화면이면 입장 전에 드론 중계(약 10초, 12/06)
+  const L = introSlots(M); MV.intro = { ph: drone ? 'drone' : 'walk', tm: [], go, L, wp: {} }; MV.paused = true; MV.introWalk = true; MV.force = {}; MV.holder = null; MV.act = null;   // 입장 중엔 공 없음·경기 정지
+  [[L.homeP, 48.6], [L.awayP, 51.4]].forEach(([pre, fx]) => sideOf(pre).forEach((p, i) => { const c = MV.pos[pre][i]; if (c) { c.x = fx; c.y = 67 + (pre === L.awayP ? sideOf(pre).length - 1 - i : i) * 1.6; c.vx = c.vy = 0; } MV.force[pre + i] = drone && c ? { x: c.x, y: c.y } : Object.assign({}, L.pos[pre + i]); }));   // 터널에서 두 줄로(드론 중엔 터널 안에서 대기)
   if (!MV.ref) MV.ref = { x: 50, y: 40, a1: 50, a2: 50 }; Object.assign(MV.ref, { x: 50, y: 65.4, a1: 49.2, a1y: 65.2, a2: 50.8, a2y: 65.2 });            // 심판 3명이 앞장서서
-  MV.introRef = { mx: L.ref.m, my: L.Y, a1x: L.ref.a1, a1y: L.Y, a2x: L.ref.a2, a2y: L.Y };
-  MV.ball.x = 50; MV.ball.y = 32; lbl('선수 입장'); introSkipBtn(true);
-  MV.intro.tm.push(later(() => introLine(M), 26000));                                     // 늦어도 14초에 정렬
+  const walk = () => { const I = MV && MV.intro; if (!I || I.ph === 'line' || I.ph === 'shake' || I.ph === 'form') return; I.ph = 'walk'; bcastBar(M, false);
+    for (const k in I.L.pos) if (MV.force[k]) MV.force[k] = Object.assign({}, I.L.pos[k]);
+    MV.introRef = { mx: L.ref.m, my: L.Y, a1x: L.ref.a1, a1y: L.Y, a2x: L.ref.a2, a2y: L.Y }; lbl('선수 입장');
+    I.tm.push(later(() => introLine(M), 26000)); };                                     // 늦어도 26초에 정렬
+  MV.ball.x = 50; MV.ball.y = 32; introSkipBtn(true);
+  if (drone) { MV.introRef = { mx: 50, my: 65.4, a1x: 49.2, a1y: 65.2, a2x: 50.8, a2y: 65.2 }; MV.intro.t0 = MV.clk || 0; bcastBar(M, true); MV.intro.tm.push(later(walk, 10600)); } else walk();
 }
+function bcastBar(M, on) {                                                                    // 드론 중계 자막: LIVE 표시 + 두 팀 + 대회 이름(중계 화면처럼)
+  let el = document.getElementById('bcast'); if (!on) { if (el) el.remove(); return; }
+  const host = document.querySelector('#match .pwrap') || document.querySelector('#match'); if (!host) return;
+  if (!el) { el = document.createElement('div'); el.id = 'bcast'; host.appendChild(el); }
+  el.innerHTML = `<div class="bclive"><b>LIVE</b><span>딱볼 중계</span></div><div class="bclow"><div class="bct"><i style="background:${esc(M.h.col || '#C8202F')}"></i>${esc(M.h.name)} <em>VS</em> ${esc(M.a.name)}<i style="background:${esc(M.a.col || '#2B5BD7')}"></i></div><div class="bcs">${esc(M.title || '친선 경기')}${MV.refName ? ' · 주심 ' + esc(MV.refName) : ''}</div></div>`; }
 function introLine(M) {
   const I = MV && MV.intro; if (!I || I.ph !== 'walk') return; I.ph = 'line'; MV.introWalk = false; for (const k in I.L.pos) if (MV.force && MV.force[k]) MV.force[k] = { x: I.L.pos[k].x, y: I.L.pos[k].y };
   for (const k in (MV.force || {})) { const c = MV.pos[k[0]][+k.slice(1)], F = MV.force[k]; if (c && Math.hypot(c.x - F.x, c.y - F.y) > 4) { c.x = F.x; c.y = F.y; c.vx = c.vy = 0; } }
@@ -7519,7 +7571,7 @@ function introTick(M, dt) { const I = MV.intro; if (!I) return;                 
       MV.force[A + i] = st === 0 ? { x: slot.x, y: yF } : st === 1 ? { x: pq ? Math.max(14, pq.x + 2.5) : 14, y: yF } : KT[A + i]; if (st < 2) all = false; });
     if (all) introForm(M); } }
 function introSkip() { const M = G0() && G0().mm, I = MV && MV.intro; if (!M || !I) return; I.tm.forEach(laterClear); I.tm = []; MV.introRef = null; if (MV.ref) { delete MV.ref.a1y; delete MV.ref.a2y; MV.ref.x = 50 - dM_(M) * 6; MV.ref.y = 40; } I.go(); }   // 건너뛰기: 어느 단계든 바로 킥오프
-function introClear() { const I = MV && MV.intro; if (I) I.tm.forEach(laterClear); if (MV) MV.intro = null; introSkipBtn(false); }
+function introClear() { const I = MV && MV.intro; if (I) I.tm.forEach(laterClear); if (MV) MV.intro = null; introSkipBtn(false); bcastBar(null, false); }
 function introSkipBtn(on) { let b = document.getElementById('introSkip'); if (!on) { if (b) b.remove(); return; } if (!b) { b = document.createElement('button'); b.id = 'introSkip'; b.className = 'btn sec'; b.dataset.act = 'mintro'; b.textContent = '입장 건너뛰기 ▸'; $('#match').appendChild(b); } }
 function exitAskClose() { const el = document.getElementById('exitq'); if (el) el.remove(); if (MV) { MV.exitAsk = false; MV.last = 0; } }
 function exitMatch() { try { vfullToggle(true); } catch (e) {}                                                                              // 경기 폐기: 결과·기록 없이 경기 전 상태로 복귀(경기일은 그대로 남아 다시 진행)
@@ -7784,7 +7836,7 @@ function mgrPanelHTML(M) {
 }
 function mgrPanelOpen() {
   if (!MV || MV.over || !G0().mm || MV.mgrPanel) return;
-  if (MV.pg || MV.lead || MV.sp || MV.momentOpen || MV.pen || MV.so || MV.cele) { MV.wantPanel = true; toast('장면이 끝나면 바로 열립니다'); return; }      // 연출 중이면 예약해 두었다가 끝나는 즉시 연다
+  if (MV.pg || MV.lead || MV.sp || MV.momentOpen || MV.pen || MV.so || MV.cele || MV.rp) { MV.wantPanel = true; toast('장면이 끝나면 바로 열립니다'); return; }      // 연출 중이면 예약해 두었다가 끝나는 즉시 연다
   MV.wantPanel = false;
   MV.mgrPanel = true; MV.mgrPrev = MV.paused; MV.paused = true; MV.mgrDirty = false; S.mpout = null; PX.ui.render();
 }
@@ -8588,7 +8640,7 @@ const V3D = (() => {
     r.legL.rotation.z = side * .25 * Math.max(0, s); r.legR.rotation.z = -side * .25 * Math.max(0, -s);
     r.armL.rotation.z = .07 + (1 - amp) * .03; r.armR.rotation.z = -.07 - (1 - amp) * .03;
     r.upper.rotation.x = (a.back ? -.08 : .16) * amp + (1 - amp) * Math.sin(t * 2.1 + (a.seed || 0)) * .015; r.upper.rotation.z = 0; r.upper.rotation.y = 0; r.head.rotation.y = (1 - amp) * Math.sin(t * .7 + (a.seed || 0)) * .25; r.head.rotation.x = 0;
-    r.body.position.y = Math.abs(Math.cos(a.phase || 0)) * .09 * amp; r.body.rotation.z = 0; r.body.rotation.x = 0;
+    r.body.position.y = Math.abs(Math.cos(a.phase || 0)) * .09 * amp; r.body.position.z = 0; r.body.rotation.z = 0; r.body.rotation.x = 0;
     if (a.ready) { r.body.position.y = -.1; r.upper.rotation.x = .3; r.armL.rotation.z = .55; r.armR.rotation.z = -.55; r.armL.rotation.x = r.armR.rotation.x = -.35; r.legL.rotation.z = .12; r.legR.rotation.z = -.12; }
     if (a.touch > 0) { const k = Math.sin(clamp(a.touch / .28, 0, 1) * Math.PI); r.legR.rotation.x = -.55 * k; r.upper.rotation.x = .18; }
     if (a.kick > 0) {                                                      // 디딤발을 딛고 차는 발을 뒤로 뺐다가 휘두름. 슛·롱킥·걷어내기는 더 크게, 몸을 뒤로 젖힘
@@ -8609,9 +8661,27 @@ const V3D = (() => {
     if (a.tip > 0) { const k = Math.sin(clamp((.6 - a.tip) / .6, 0, 1) * Math.PI); r.armR.rotation.x = -2.9 * k; r.armR.rotation.z = -.3; r.body.position.y = .8 * k; r.body.rotation.z = -.5 * k; }
     if (a.catchHi > 0) { const k = Math.sin(clamp((.6 - a.catchHi) / .6, 0, 1) * Math.PI); r.armL.rotation.x = r.armR.rotation.x = -2.7 * k; r.body.position.y = .5 * k; }
     if (a.throw) { r.armL.rotation.x = r.armR.rotation.x = -2.9 + (a.throwT || 0) * 1.6; r.armL.rotation.z = .15; r.armR.rotation.z = -.15; r.upper.rotation.x = -.15 + (a.throwT || 0) * .5; }
-    if (a.celeb) { r.armL.rotation.x = r.armR.rotation.x = -2.75 + Math.sin(t * 10) * .15; r.armL.rotation.z = .4; r.armR.rotation.z = -.4; r.body.position.y = Math.abs(Math.sin(t * 7 + (a.seed || 0))) * .55; r.head.rotation.y = 0; r.upper.rotation.x = -.12; }
+    if (a.celeb) celebPose(r, a, t);
     if (a.dive > 0) { const k = Math.sin(clamp((.7 - a.dive) / .7, 0, 1) * Math.PI); r.body.rotation.z = (a.diveSide || 1) * 1.25 * k; r.body.position.y = (.2 + (a.diveH == null ? 1.4 : a.diveH) * .32) * k; r.armL.rotation.z = .4 + 2.4 * k; r.armR.rotation.z = -.4 - 2.4 * k; r.armL.rotation.x = r.armR.rotation.x = 0; }
     if (a.down) { r.body.rotation.x = -1.45; r.body.position.y = .25; }
+  }
+  // 골 세레머니(12/06 대표님 "골세레머니 다양하게"): 득점자는 골마다 한 가지(두 팔 번쩍·비행기·무릎 슬라이딩·주먹 점프·하늘 가리키기·공중제비·춤·쉿), 동료는 달려와 함께 뛰고, 실점한 팀은 머리를 감싸거나 주저앉음
+  function celebPose(r, a, t) {
+    const ty = a.celeb === true ? 'arms' : a.celeb, sd = a.seed || 0, run = Math.min((a.speed || 0) / 6.5, 1), ct = a.ct || 0;
+    const kneel = () => { r.body.position.y = -.5; r.legL.rotation.x = r.legR.rotation.x = 1.25; r.legL.rotation.z = r.legR.rotation.z = 0; };
+    if (ty === 'arms') { r.armL.rotation.x = r.armR.rotation.x = -2.75 + Math.sin(t * 10) * .15; r.armL.rotation.z = .4; r.armR.rotation.z = -.4; r.body.position.y = Math.abs(Math.sin(t * 7 + sd)) * .55; r.head.rotation.y = 0; r.upper.rotation.x = -.12; }
+    else if (ty === 'mate') { r.armL.rotation.x = r.armR.rotation.x = -2.3 + Math.sin(t * 9 + sd) * .35; r.armL.rotation.z = .3; r.armR.rotation.z = -.3; r.body.position.y = Math.abs(Math.sin(t * 6.5 + sd)) * .42; r.upper.rotation.x = -.1; }
+    else if (ty === 'plane') { const w = Math.sin(t * 2.4 + sd); r.armL.rotation.x = r.armR.rotation.x = -.15; r.armL.rotation.z = 1.5; r.armR.rotation.z = -1.5; r.upper.rotation.z = w * .38; r.body.rotation.z = w * .12; r.head.rotation.y = 0; }   // 두 팔을 날개처럼 펴고 기울이며 달림
+    else if (ty === 'knee') { if (a.sl) { kneel(); r.upper.rotation.x = -.5; r.head.rotation.x = -.35; r.armL.rotation.x = r.armR.rotation.x = -2.6; r.armL.rotation.z = .75; r.armR.rotation.z = -.75; } else { r.armL.rotation.z = .55; r.armR.rotation.z = -.55; } }   // 달려가 무릎으로 미끄러지며 두 팔을 벌림
+    else if (ty === 'jump') { const k = Math.abs(Math.sin(t * 5 + sd)); r.armR.rotation.x = -1.5 - 1.4 * k; r.armR.rotation.z = -.12; r.armL.rotation.x = -.5; r.armL.rotation.z = .55; if (run < .35) { r.body.position.y = k * .8; r.legL.rotation.x = r.legR.rotation.x = .35 * k; } }   // 주먹을 하늘로 찌르며 점프
+    else if (ty === 'point') { r.armL.rotation.x = r.armR.rotation.x = -2.5 + Math.sin(t * 1.5) * .06; r.armL.rotation.z = .14; r.armR.rotation.z = -.14; r.head.rotation.x = -.55; r.head.rotation.y = 0; r.upper.rotation.x = -.22; }   // 두 손가락으로 하늘을 가리킴
+    else if (ty === 'flip') { const P = 2.4, q = (ct % P) / .95;   // 공중제비(몸 가운데를 축으로 한 바퀴)
+      if (q < 1 && run < .35) { const e = q * q * (3 - 2 * q), th = -Math.PI * 2 * e, j = Math.sin(q * Math.PI) * 1.15; r.body.rotation.x = th; r.body.position.y = 1 + j - Math.cos(th); r.body.position.z = -Math.sin(th); r.armL.rotation.x = r.armR.rotation.x = -1.3; r.legL.rotation.x = r.legR.rotation.x = -.6; }
+      else { r.armL.rotation.x = r.armR.rotation.x = -2.7; r.armL.rotation.z = .45; r.armR.rotation.z = -.45; } }
+    else if (ty === 'dance') { const w = Math.sin(t * 6 + sd); r.body.rotation.z = w * .16; r.upper.rotation.y = Math.sin(t * 3 + sd) * .5; r.armL.rotation.x = -1.6 - w * 1.0; r.armR.rotation.x = -1.6 + w * 1.0; r.armL.rotation.z = .5; r.armR.rotation.z = -.5; r.body.position.y = Math.abs(w) * .12; if (run < .35) { r.legL.rotation.z = Math.max(0, w) * .3; r.legR.rotation.z = -Math.max(0, -w) * .3; } }   // 엉덩이를 흔들며 춤
+    else if (ty === 'shh') { r.armR.rotation.x = -2.2; r.armR.rotation.z = .62; r.armL.rotation.x = -.35; r.armL.rotation.z = .9; r.upper.rotation.x = -.08; r.head.rotation.y = 0; }   // 손가락을 입에 대고 "쉿"
+    else if (ty === 'sad') { r.armL.rotation.x = r.armR.rotation.x = -2.75; r.armL.rotation.z = -.55; r.armR.rotation.z = .55; r.head.rotation.x = .3; r.upper.rotation.x = .12; }   // 실점: 두 손으로 머리를 감쌈
+    else if (ty === 'kneel') { kneel(); r.upper.rotation.x = .55; r.head.rotation.x = .5; r.armL.rotation.x = r.armR.rotation.x = .25; r.armL.rotation.z = .15; r.armR.rotation.z = -.15; }   // 실점한 골키퍼: 주저앉음
   }
   const HAIR_MAP = { short: 'crop', sidepart: 'crop', curly: 'bowl', long: 'bowl', buzz: 'buzz', mohawk: 'mohawk', bun: 'bun' }, BOOTS = ['#111317', '#f4f4f4', '#ff5a36', '#2f7bff', '#ffd23f'];
   function lookFor(p) {
@@ -8730,10 +8800,13 @@ const V3D = (() => {
       if (rpA) { const p = rpA[pre][i], q = (rpB[pre] && rpB[pre][i]) || p; if (p) c = { x: Lp(p[0], q[0]), y: Lp(p[1], q[1]), vx: (q[0] - p[0]) * 7.5, vy: (q[1] - p[1]) * 7.5 }; }
       if (!c) { r.root.visible = false; return; }
       const red = MV.red && MV.red[pre + i]; r.root.visible = !red; if (red) return;
-      const down = !!(MV.frz && MV.frz[pre + i] > MV.t), celeb = !!(cele && pre === cele.s && i > 0 && Math.hypot(c.vx || 0, c.vy || 0) < 4);
+      const down = !!(MV.frz && MV.frz[pre + i] > MV.t), spd0 = Math.hypot(c.vx || 0, c.vy || 0); let celeb = !!(cele && !rpA && pre === cele.s && i > 0 && spd0 < 4);
+      if (cele && cele.typ && !rpA) { const RUNOK = cele.typ === 'plane' || cele.typ === 'knee' || cele.typ === 'arms';   // 피치 엔진 경기의 세레머니(득점자 한 가지 + 동료·상대 반응)
+        if (pre === cele.s) celeb = i === cele.si ? (spd0 < 4 || RUNOK ? cele.typ : false) : i > 0 && spd0 < 4 ? 'mate' : i === 0 && spd0 < 2 ? 'jump' : false;
+        else celeb = cele.t < (cele.hold || 0) && spd0 < 2 ? (i === 0 ? 'kneel' : ((i * 7 + (cele.si || 0)) % 3 === 0 ? 'sad' : false)) : false; }
       const x = wx(c.x), z = wz(c.y), d = atkDir(pre), goalYaw = d > 0 ? Math.PI / 2 : -Math.PI / 2, toBall = angTo(x, z, ballW.x, ballW.z), sp = Math.hypot((c.vx || 0) * WS, (c.vy || 0) * WZ), moveYaw = Math.atan2((c.vx || 0) * WS, (c.vy || 0) * WZ);
       const isRecv = recv && recv.s === pre && recv.i === i, isHold = hold && hold.s === pre && hold.i === i, gk = i === 0;
-      let want = null; const extra = { down, celeb };
+      let want = null; const extra = { down, celeb, ct: cele ? cele.t : 0, sl: !!(cele && cele.sl && i === cele.si && pre === cele.s) };
       r.st.keepT = Math.max(0, (r.st.keepT || 0) - dt);
       if (isRecv) {                                                        // 받기 직전: 받는 자세대로 몸 방향
         const m = R.rmode && R.rmode.s === pre && R.rmode.i === i ? R.rmode.m : 'open', inYaw = angTo(x, z, x, 0);
@@ -8753,6 +8826,7 @@ const V3D = (() => {
       if (MV.intro && (MV.intro.ph === 'line' || MV.intro.ph === 'shake') && sp < 1) want = 0;                // 줄 서서 입장한 쪽을 봄
       if (MV.intro && MV.intro.ph === 'shake') { const op = pre === 'm' ? 'o' : 'm'; let bj = null, bd = 1.7; (MV.pos[op] || []).forEach((q, j) => { if (!q) return; const dd = Math.hypot(q.x - c.x, q.y - c.y); if (dd < bd) { bd = dd; bj = q; } });   // 악수: 지나가는 상대를 보고 손을 내밂
         if (bj) { want = angTo(x, z, wx(bj.x), wz(bj.y)); extra.shake = 1; } }
+      if (celeb && cele && cele.typ && spd0 < 2 && pre === cele.s) { const sr = R.pl[cele.s] && R.pl[cele.s][cele.si]; want = i === cele.si ? angTo(x, z, x * .55, z * .35) : sr ? angTo(x, z, sr.root.position.x, sr.root.position.z) : want; }   // 득점자는 경기장 안(중계 카메라) 쪽, 동료는 득점자를 봄
       extra.key = pre + i; try { extra.agi = typeof nA === 'function' ? nA(playerOf(pre, i), 'AGI') : 0; } catch (e) { extra.agi = 0; }
       { const A = MV.aim; if (isHold && A && A.s === pre && A.i === i) { want = angTo(x, z, wx(A.x), wz(A.y)); extra.quick = 1; } }                // B3 차기 전: 차는 방향으로 몸 정렬
       if (!isHold && MV.jk && MV.jk[pre + i] > MV.t) { const sg = (wz(by) - z) * (atkDir(pre) > 0 ? 1 : -1) > 0 ? 1 : -1; want = toBall + sg * Math.PI / 4; extra.jockey = 1; }   // B6 옆으로 선 지연 자세(터치라인 쪽을 열어 줌)
@@ -8789,11 +8863,11 @@ const V3D = (() => {
     const rc = MV.refCard, on = !!(rc && rc.until > MV.t); R.card.visible = on;
     if (on) { const p = R.ref[0].root.position; R.card.position.set(p.x + .45, 2.45, p.z); R.card.material.color.copy(col(rc.c === 'r' ? '#E0262F' : '#F2D21B')); R.ref[0].armR.rotation.x = -2.9; }
     // 관중: 평소 살짝 들썩, 골이면 그 팀 관중이 점프
-    const C = R.crowd, mh = G0() && G0().mm && G0().mm.mineHome, celT = cele ? ((cele.s === 'm') === !!mh ? 0 : 1) : -1;
-    if (C && C.bodies.visible && (!R.lp || celT >= 0 || R.crowdJ)) { const d = C.dummy, cr = C.crowd;
-      for (let i = 0; i < cr.length; i++) { const c = cr[i]; let j = R.lp ? 0 : Math.max(0, Math.sin(R.t * 1.3 + c.ph)) * .03; if (celT >= 0 && c.team === celT) j = Math.abs(Math.sin(R.t * 9 + c.ph)) * .5;
+    const C = R.crowd, mh = G0() && G0().mm && G0().mm.mineHome, celT = cele && !rpA ? ((cele.s === 'm') === !!mh ? 0 : 1) : -1, inC = !!(MV.intro && (MV.intro.ph === 'drone' || MV.intro.ph === 'walk'));   // 입장 땐 관중 모두 들썩
+    if (C && C.bodies.visible && (!R.lp || celT >= 0 || inC || R.crowdJ)) { const d = C.dummy, cr = C.crowd;
+      for (let i = 0; i < cr.length; i++) { const c = cr[i]; let j = R.lp ? 0 : Math.max(0, Math.sin(R.t * 1.3 + c.ph)) * .03; if (celT >= 0 && c.team === celT) j = Math.abs(Math.sin(R.t * 9 + c.ph)) * .5; else if (inC && c.team < 2) j = Math.max(0, Math.sin(R.t * 4 + c.ph * 3)) * .22;
         d.position.set(c.x, c.y + .39 + j, c.z); d.scale.setScalar(c.sc); d.updateMatrix(); C.bodies.setMatrixAt(i, d.matrix); d.position.y += .6 * c.sc; d.updateMatrix(); C.heads.setMatrixAt(i, d.matrix); }
-      C.bodies.instanceMatrix.needsUpdate = true; C.heads.instanceMatrix.needsUpdate = true; R.crowdJ = celT >= 0; }
+      C.bodies.instanceMatrix.needsUpdate = true; C.heads.instanceMatrix.needsUpdate = true; R.crowdJ = celT >= 0 || inC; }
     R.boards.forEach(t => { t.offset.x = (t.offset.x + dt * .035) % 1; });
     camUpdate(bx, by, dt); hudUpdate(dt);
   }
@@ -8819,7 +8893,8 @@ const V3D = (() => {
   function camUpdate(gbx, gby, dt) {
     const m = R.cm || (R.cm = camMode()), asp = R.cam.aspect, b = { x: wx(gbx), z: wz(gby) }, pos = new THREE.Vector3(), look = new THREE.Vector3(); let fov = 34, rate = 3;
     const cele = MV.cele, cr = cele && R.pl[cele.s] && R.pl[cele.s][cele.si], narrow = asp < 1.4;
-    const IN = MV.intro && (MV.intro.ph === 'walk' || MV.intro.ph === 'line' || MV.intro.ph === 'shake');
+    const IN = MV.intro && (MV.intro.ph === 'drone' || MV.intro.ph === 'walk' || MV.intro.ph === 'line' || MV.intro.ph === 'shake');
+    const RP = MV.rp && MV.rp.goal && !MV.rp.vx && MV.rp.f && MV.rp.f.length ? MV.rp : null; let cut = false;
     const VR = MV.rp && MV.rp.vx && MV.rp.ph === '3d' ? MV.rp.vx : null;
     const VF = MV.rp && MV.rp.vx && MV.rp.ph === 'freeze' ? MV.rp.vx : null, VD = MV.rp && MV.rp.vx && MV.rp.ph === 'verdict' ? MV.rp.vx : null;
     if (VD) { const mx = (wx(VD.ofx) + wx(VD.atx)) / 2, az = wz(VD.aty); const sd = az > 0 ? -1 : 1; pos.set(mx, 2.6, az + sd * 7.5); look.set(mx, .7, az); fov = narrow ? 40 : 30; rate = 2.4; }   // VAR 판정: 실제 선수 발밑과 두 선을 가까이 위에서
@@ -8829,13 +8904,32 @@ const V3D = (() => {
       let cx = 0, cz = 0, nn = 0; for (const pre of ['m', 'o']) (R.pl[pre] || []).forEach(r => { if (r && r.root.visible) { cx += r.root.position.x; cz += r.root.position.z; nn++; } }); if (nn) { cx /= nn; cz /= nn; }
       const ln = MV.intro.ph === 'line' || MV.intro.ph === 'shake';   // 카메라는 관중석(W+6) 안·밖으로 나가지 않음
       let fz = 99; for (const pre of ['m', 'o']) (R.pl[pre] || []).forEach(r => { if (r && r.root.visible) fz = Math.min(fz, r.root.position.z); });
-      if (R.inI !== MV.intro) { R.inI = MV.intro; R.inShot = 0; R.camInit = false; }        // 입장 시작은 컷으로
-      const sh = ln ? 2 : (R.inShot || fz < W - 9) ? 1 : 0; if (sh !== R.inShot) { R.inShot = sh; if (sh === 1) R.camInit = false; }
-      if (sh === 0) { pos.set(.6, 3.2, W - 13); look.set(0, 1.9, W + 4); fov = narrow ? 62 : 50; }                     // ① 경기장에서 터널을 정면으로: 선수들이 걸어 나옴
+      if (R.inI !== MV.intro) { R.inI = MV.intro; R.inShot = 0; R.camInit = false; R.drT = 0; }        // 입장 시작은 컷으로
+      if (R.inPh !== MV.intro.ph) { if (R.inPh === 'drone') R.camInit = false; R.inPh = MV.intro.ph; }   // 드론 → 터널 정면은 컷
+      const sh = ln ? 2 : (R.inShot || fz < W - 9) ? 1 : 0; if (MV.intro.ph !== 'drone' && sh !== R.inShot) { R.inShot = sh; if (sh === 1) R.camInit = false; }
+      if (MV.intro.ph === 'drone') {                                                                // 드론 중계(12/06 대표님 "드론도 날려서 관중석도 비춰주고"): ① 하늘에서 경기장 전체를 돌며 ② 맞은편 관중석을 낮게 훑고 ③ 경기장 위를 날아 터널 앞으로 내려옴
+        const T = MV.intro.t0 != null ? (MV.clk || 0) - MV.intro.t0 : (R.drT = (R.drT || 0) + dt); cut = true;   // 걷기 시작 타이머와 같은 시계(장면 시계)로 셈
+        if (T < 3.8) { const p = T / 3.8, an = -2.25 + p * .95, r0 = (narrow ? 150 : 128) - p * 18; pos.set(Math.cos(an) * r0, 74 - p * 18, Math.sin(an) * r0); look.set(0, 0, 0); fov = narrow ? 50 : 44; }
+        else if (T < 7.6) { const p = (T - 3.8) / 3.8, x = -L * .85 + p * L * 1.7; pos.set(x, 6.5 + p * 2.5, -(W - 2.5)); look.set(x + 9, 4.2, -(W + 14)); fov = narrow ? 62 : 52; }
+        else { const p = Math.min(1, (T - 7.6) / 3), e = p * p * (3 - 2 * p); pos.set(e * .6, 36 - e * 27, -14 + e * (W - 1)); look.set(0, 2 - e * .1, W + 5); fov = narrow ? 64 : 54; } }
+      else if (sh === 0) { pos.set(.6, 3.2, W - 13); look.set(0, 1.9, W + 4); fov = narrow ? 62 : 50; }                     // ① 경기장에서 터널을 정면으로: 선수들이 걸어 나옴
       else if (sh === 1) { pos.set(0, 4.6, W + 2.4); look.set(cx * .35, .6, Math.min(cz, W - 8) - 6); fov = narrow ? 70 : 58; }   // ② 터널 입구 뒤에서: 선수들 뒷모습 너머 라인 서는 모습
       else { pos.set(cx * .4, 11, W + 4.2); look.set(cx * .4, 2.2, Math.min(cz, W - 6)); fov = narrow ? 78 : 66; }      // ③ 줄 서기·악수: 광고판 바로 뒤에서 줄 전체
       rate = 1.6; }
-    else if (cele && cr && m !== 'far') { const s = cr.root.position, d = s.x > 0 ? 1 : -1; pos.set(s.x - d * 8, 2.8, s.z * .85 + (s.z > 0 ? -4.5 : 4.5)); look.set(s.x, 1.3, s.z); fov = 34; rate = 2.2; }
+    else if (RP) {                                                                                  // 골 리플레이(12/06): 골마다 번갈아 ① 골대 뒤 높은 곳 ② 옆에서 낮게 따라가는 카메라
+      if (R.rpO !== RP) { R.rpO = RP; R.camInit = false; const lf = RP.f[RP.f.length - 1]; R.rpGx = (wx(lf.b[0]) >= 0 ? 1 : -1) * L;   // 12/06 "리플레이는 각도 다양하게": 6가지 각도 중 앞부분·마지막 느린 장면에 서로 다른 둘(직전 리플레이와 겹치지 않게)
+        const pool = [0, 1, 2, 3, 4, 5].filter(k => k !== R.rpLast), a0 = pool[Math.floor(Math.random() * pool.length)], p2 = [0, 1, 3, 5].filter(k => k !== a0); R.rpA = [a0, p2[Math.floor(Math.random() * p2.length)]]; R.rpLast = R.rpA[1]; R.rpLk = false; }
+      const out = Math.sign(R.rpGx) || 1, lateK = RP.t > RP.f.length - 26; if (lateK !== R.rpLk) { R.rpLk = lateK; R.camInit = false; }   // 느린 장면으로 넘어갈 때 컷
+      const ang = R.rpA[lateK ? 1 : 0], gz = clamp(b.z, -GW * 3, GW * 3);
+      if (ang === 0) { pos.set(R.rpGx + out * (lateK ? 8 : 11), lateK ? 5 : 7, clamp(b.z * .35, -8, 8)); look.set(b.x, .8, b.z); fov = narrow ? 52 : 42; rate = 3; }                     // 골대 뒤 높은 곳
+      else if (ang === 1) { pos.set(clamp(b.x - out * 7, -L - 2, L + 2), 3, b.z + (b.z > 6 ? -12 : 12)); look.set(b.x + out * 2.5, .9, b.z); fov = narrow ? 50 : 40; rate = 3.5; }  // 옆에서 낮게 따라감
+      else if (ang === 2) { pos.set(clamp(b.x * .7, -L, L), 26, b.z + 30); look.set(b.x + out * 4, 0, b.z * .8); fov = narrow ? 44 : 36; rate = 2.6; }                                 // 본부석 높은 곳 전술 카메라
+      else if (ang === 3) { const dx = R.rpGx - b.x, dz = -b.z, dl = Math.hypot(dx, dz) || 1; pos.set(b.x - dx / dl * 7, 2.4, b.z - dz / dl * 7); look.set(R.rpGx, 1.2, 0); fov = narrow ? 54 : 46; rate = 4; }   // 슈팅하는 선수 뒤에서 골문을 봄
+      else if (ang === 4) { pos.set(clamp(b.x - out * 4, -L, L), 4.5, -(W + 1.5)); look.set(b.x, .9, b.z); fov = narrow ? 50 : 40; rate = 3; }                                       // 맞은편 관중석 쪽 반대 각도
+      else { pos.set(R.rpGx - out * .6, .9, (gz >= 0 ? 1 : -1) * (GW + 2.2)); look.set(b.x, .7, b.z); fov = narrow ? 56 : 48; rate = 4; } }                                          // 골포스트 옆 낮은 골라인 카메라
+    else if (cele && cr && m !== 'far') { const s = cr.root.position, d = s.x > 0 ? 1 : -1, ct = cele.t || 0, low = cele.typ === 'knee' || cele.typ === 'flip';   // 세레머니: 득점자 가까이에서 천천히 돌며 비춤
+      const ox = -d * (cele.typ ? 7 : 8), oz = (s.z > 0 ? -4.5 : 4.5) - s.z * .15, an = cele.typ ? Math.sin(ct * .45) * .55 : 0, ca = Math.cos(an), sa = Math.sin(an);
+      pos.set(s.x + ox * ca - oz * sa, low ? 2.1 : 2.8, s.z + ox * sa + oz * ca); look.set(s.x, low ? 1 : 1.3, s.z); fov = 34; rate = 2.2; }
     else if (m === 'far') { const zf = narrow ? 1.35 : 1; pos.set(b.x * .12, 88 * zf, 72 * zf + b.z * .05); look.set(b.x * .12, 0, 2); fov = 38; rate = 2; }
     else if (m === 'near') { const zf = narrow ? 1.2 : 1; pos.set(clamp(b.x * .96, -L, L), 11 * zf, b.z + 19 * zf); look.set(clamp(b.x, -L, L), .5, b.z - 1); fov = 40; rate = 3.2; }
     else if (m === 'gh' || m === 'ga') {
@@ -8843,7 +8937,7 @@ const V3D = (() => {
       pos.set(gx + out * 5.6, 3.9, clamp(b.z * .25, -6, 6)); look.set(gx - out * 34, 1.2, b.z * .45); fov = narrow ? 64 : 56; rate = 2.4; }
     else { const zf = narrow ? 1.25 : 1; pos.set(clamp(b.x * .8, -L * .78, L * .78), 34 * zf, (43 + b.z * .2) * zf); look.set(clamp(b.x * .9, -L * .9, L * .9), 0, b.z * .7); fov = 34; }   // 중계: 공을 위아래로도 따라가 아래쪽 사이드라인(스로인)까지 보이게
     if (R.nearTop) { const hide = m === 'bc' && !IN && !(cele && cr); if (R.nearTopH !== hide) { R.nearTopH = hide; R.nearTop.forEach(o => { o.visible = !hide; }); } }   // 중계 카메라 앞을 가리는 본부석 지붕은 그 카메라에서만 숨김
-    const k = R.camInit ? 1 - Math.exp(-rate * dt) : 1; R.camInit = true;
+    const k = R.camInit && !cut ? 1 - Math.exp(-rate * dt) : 1; R.camInit = true;
     R.camPos.lerp(pos, k); R.camLook.lerp(look, k); R.fov += (fov - R.fov) * k;
     R.cam.position.copy(R.camPos); R.cam.lookAt(R.camLook); if (Math.abs(R.cam.fov - R.fov) > .01) { R.cam.fov = R.fov; R.cam.updateProjectionMatrix(); }
   }
