@@ -662,7 +662,9 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
   const PREF_POS = { ST: ['fin', 'head', 'long', 'onetwo', 'drib', 'thru'], W: ['drib', 'onetwo', 'cross', 'fin', 'long', 'thru'], AM: ['thru', 'onetwo', 'long', 'drib', 'fin', 'build'], CM: ['build', 'thru', 'long', 'onetwo', 'tkl', 'drib'], DM: ['tkl', 'build', 'aer', 'thru', 'long'], FB: ['cross', 'tkl', 'drib', 'onetwo', 'build', 'aer'], CB: ['aer', 'tkl', 'build', 'head', 'long'], GK: ['save', 'dist', 'build', 'aer'] };
   const PREF_AT = { drib: ['DRI', 'AGI'], onetwo: ['PAS', 'OTB'], long: ['FIN', 'TEC'], fin: ['FIN', 'COM'], head: ['HEA', 'JUM'], cross: ['CRS'], thru: ['PAS', 'VIS'], build: ['PAS', 'DEC'], tkl: ['TAK', 'MAR'], aer: ['HEA', 'JUM'], save: ['REF', 'HAN'], dist: ['KIC', 'DEC'] };
   const PREF_KO = { drib: '드리블 돌파', onetwo: '2대1 패스', long: '중거리 슛', fin: '박스 안 마무리', head: '헤딩', cross: '크로스', thru: '스루패스', build: '빌드업 패스', tkl: '태클·인터셉트', aer: '공중볼 수비', save: '슈팅 선방', dist: '킥 배급' };
-  function prefsOf(p, sub) { if (p.prefs && p.prefs.length) return p.prefs; const c = (PREF_POS[sub] || PREF_POS.CM).map(k => [k, PREF_AT[k].reduce((s, a) => s + ((p.a && p.a[a]) || 50), 0) / PREF_AT[k].length]).sort((a, b) => b[1] - a[1]); return c.slice(0, 2).map(x => x[0]); }
+  // 화면에서 고른 선호 플레이(30여 가지)를 엔진의 12가지 묶음으로 맞춤(12/06: 'cutin'·'thruP'처럼 고른 플레이가 엔진 선택지에 ★로 안 붙던 문제)
+  const PF_TAG = { fin: 'fin', oneT: 'fin', chip: 'fin', volley: 'fin', head: 'head', long: 'long', setD: 'long', drib: 'drib', cutin: 'drib', turn: 'drib', dribOut: 'drib', onetwo: 'onetwo', cross: 'cross', crossO: 'cross', cutback: 'cross', setCross: 'cross', thru: 'thru', thruP: 'thru', build: 'build', prog: 'build', longP: 'build', safe: 'build', setShort: 'build', holdup: 'build', tkl: 'tkl', tackle: 'tkl', intercept: 'tkl', press: 'tkl', jockey: 'tkl', block: 'tkl', cover: 'tkl', foul: 'tkl', aer: 'aer', aerial: 'aer', clear: 'aer', catchB: 'aer', punch: 'aer', save: 'save', dive: 'save', stand: 'save', narrow: 'save', wait: 'save', sweep: 'save', dist: 'dist', distL: 'dist', distS: 'dist', throwQ: 'dist' };
+  function prefsOf(p, sub) { if (p.prefs && p.prefs.length) return [...new Set(p.prefs.map(k => PF_TAG[k]).filter(Boolean))]; const c = (PREF_POS[sub] || PREF_POS.CM).map(k => [k, PREF_AT[k].reduce((s, a) => s + ((p.a && p.a[a]) || 50), 0) / PREF_AT[k].length]).sort((a, b) => b[1] - a[1]); return c.slice(0, 2).map(x => x[0]); }
   const CK_KO = { near: '니어포스트로 짧게', far: '파포스트로 길게', spot: '페널티 지점으로', early: '얼리 크로스', low: '낮고 빠른 땅볼 크로스', cutback: '컷백', edge: '박스 바깥으로' };
   const FAM = { GK: { GK: 1, CB: 0.2, FB: 0.2, DM: 0.2, CM: 0.2, AM: 0.2, W: 0.2, ST: 0.2 }, CB: { GK: 0.1, CB: 1, FB: 0.85, DM: 0.85, CM: 0.6, AM: 0.4, W: 0.35, ST: 0.3 }, FB: { GK: 0.1, CB: 0.8, FB: 1, DM: 0.7, CM: 0.7, AM: 0.55, W: 0.85, ST: 0.4 }, DM: { GK: 0.1, CB: 0.85, FB: 0.7, DM: 1, CM: 0.92, AM: 0.75, W: 0.55, ST: 0.4 }, CM: { GK: 0.1, CB: 0.6, FB: 0.65, DM: 0.93, CM: 1, AM: 0.93, W: 0.8, ST: 0.55 }, AM: { GK: 0.1, CB: 0.4, FB: 0.5, DM: 0.7, CM: 0.93, AM: 1, W: 0.92, ST: 0.85 }, W: { GK: 0.1, CB: 0.35, FB: 0.8, DM: 0.5, CM: 0.8, AM: 0.93, W: 1, ST: 0.85 }, ST: { GK: 0.1, CB: 0.3, FB: 0.35, DM: 0.4, CM: 0.6, AM: 0.92, W: 0.9, ST: 1 } };
   const SHOT_ERR = 1.45;   // 12/04 보정: 슛 방향 오차 배율(1.33 → 1.45, 단계1 판단 주기·도착 시간 도입 후 다시 맞춤)
@@ -976,47 +978,48 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 
     // ---------- 내 선수(육성 모드) 선택: 포지션에 따라 메뉴가 달라짐(공격·미드필더·수비·키퍼) ----------
     const GRP = (s) => s === 'GK' ? 'gk' : (s === 'CB' || s === 'FB') ? 'def' : (s === 'CM' || s === 'DM') ? 'mid' : 'atk';
-    const OPTAG = { shot: 'fin', power: 'fin', curl: 'long', chip: 'fin', round: 'drib', dribble: 'drib', through: 'thru', cross: 'cross', one2: 'onetwo', lay: 'build', sw: 'build', over: 'thru', tackle: 'tkl', icpt: 'tkl' };
+    const OPTAG = { shot: 'fin', power: 'fin', curl: 'long', chip: 'fin', round: 'drib', dribble: 'drib', through: 'thru', cross: 'cross', one2: 'onetwo', lay: 'build', sw: 'build', over: 'thru', tackle: 'tkl', icpt: 'tkl', jockey: 'tkl', pass: 'build', gkPlan: 'save', pkDive: 'save' };
     function meChoice(q, ops) {                                         // 공을 가진 내 선수의 장면
-      if (!q.me || m.choiceCool > m.t) return null; const tm = m.teams[q.ti], u = U(tm, q.x), grp = GRP(q.sub), [, nd] = nearestOpp(q);
+      if (!q.me || m.choiceCool > m.t) return null; const tm = m.teams[q.ti], u = U(tm, q.x), ms = (q.p && q.p.sub) || q.sub, [, nd] = nearestOpp(q); let grp = GRP(ms); if (grp === 'atk' && ms === 'AM' && u < 58) grp = 'mid';   /* 12/06: 교체로 들어가도 내 포지션 메뉴, 공격형 MF는 중원에선 전개 메뉴 */
       const best = (f) => ops.filter(f).sort((a, b) => b.v - a.v)[0];
-      const pn = (o) => (o.k === 'through' ? (o.tag === 'over' ? '뒷공간 롱패스 → ' : o.tag === 'one2' ? '2대1 리턴 → ' : '스루패스 → ') : o.k === 'cross' ? CK_KO[o.ck] + (o.ck === 'cutback' || o.ck === 'low' ? ' → ' : ' 크로스 → ') : o.tag === 'sw' ? '반대편 전환 → ' : o.tag === 'lay' ? '등지고 내주기 → ' : o.lofted ? '롱패스 → ' : '패스 → ') + o.r.name;
-      const it = (id, n, p, op) => ({ id, n, p: clamp(p, 0.02, 0.95), op }), shotP = (o) => clamp((o.xg || 0.05) * 1.5, 0.03, 0.8);
+      const CK_N = { near: '니어포스트 크로스', far: '파포스트 크로스', spot: '페널티 지점 크로스', early: '얼리 크로스', low: '땅볼 크로스', cutback: '컷백', edge: '박스 밖으로 내주기' };   /* 12/06 대표님 "누구나 아는 플레이 이름" */
+      const pn = (o) => (o.k === 'through' ? (o.tag === 'over' ? '뒷공간 롱패스 → ' : o.tag === 'one2' ? '2대1 패스 → ' : '스루패스 → ') : o.k === 'cross' ? (CK_N[o.ck] || '크로스') + ' → ' : o.tag === 'sw' ? '사이드 체인지 → ' : o.tag === 'lay' ? '포스트 플레이 → ' : o.lofted ? '롱패스 → ' : '패스 → ') + o.r.name;
+      const it = (id, n, p, op, tg) => ({ id, n, p: clamp(p, 0.02, 0.95), op, tg }), shotP = (o) => clamp((o.xg || 0.05) * 1.5, 0.03, 0.8);
       const sh = best(o => o.k === 'shot'), pw = best(o => o.k === 'power'), cu = best(o => o.k === 'curl'), ch = best(o => o.k === 'chip'), rd = best(o => o.k === 'round');
       const thr = best(o => o.k === 'through'), crs = ops.filter(o => o.k === 'cross').sort((a, b) => b.v - a.v), dr = best(o => o.k === 'dribble'), sw = best(o => o.tag === 'sw'), lay = best(o => o.tag === 'lay');
       const safe = best(o => o.k === 'pass' && !o.lofted && o.p > 0.8), longB = best(o => (o.k === 'pass' && o.lofted && U(tm, o.tx) > u + 15) || (o.k === 'through' && o.tag === 'over')), clr = best(o => o.k === 'clear');
       let list = [], kind = '';
       if (grp === 'gk') { if (q.rs !== 'gkHand' && q.rs !== 'gk' && nd > 4) return null; kind = '키퍼 · 배급';
-        if (safe) list.push(it('short', '짧게 굴려 빌드업 → ' + safe.r.name, safe.p, safe)); if (longB) list.push(it('long', '멀리 차서 공격수에게 → ' + longB.r.name, longB.p, longB));
-        const wide = best(o => o.k === 'pass' && o.r && ['FB', 'W'].includes(o.r.sub) && o !== safe); if (wide) list.push(it('wide', '측면으로 빠르게 → ' + wide.r.name, wide.p, wide)); if (clr && list.length < 2) list.push(it('clear', '멀리 걷어내기', 0.9, clr)); }
+        if (safe) list.push(it('short', '짧은 패스 빌드업 → ' + safe.r.name, safe.p, safe, 'dist')); if (longB) list.push(it('long', '롱킥 → ' + longB.r.name, longB.p, longB, 'dist'));
+        const wide = best(o => o.k === 'pass' && o.r && ['FB', 'W'].includes(o.r.sub) && o !== safe); if (wide) list.push(it('wide', '측면 빠른 전개 → ' + wide.r.name, wide.p, wide, 'dist')); if (clr && list.length < 2) list.push(it('clear', '멀리 걷어내기', 0.9, clr, 'dist')); }
       else if (grp === 'def' && u < 45) { if (nd > 6 && !longB) return null; kind = '수비 · 빌드업';
-        if (safe) list.push(it('safe', '안전하게 연결 → ' + safe.r.name, safe.p, safe)); if (longB) list.push(it('long', pn(longB), longB.p, longB)); if (dr && dr.p > 0.6) list.push(it('carry', '공 몰고 전진', dr.p, dr)); if (clr) list.push(it('clear', '걷어내기', 0.9, clr)); }
+        if (safe) list.push(it('safe', '안전한 패스 → ' + safe.r.name, safe.p, safe)); if (longB) list.push(it('long', pn(longB), longB.p, longB, 'build')); if (dr && dr.p > 0.6) list.push(it('carry', '드리블 전진', dr.p, dr)); if (clr) list.push(it('clear', '걷어내기', 0.9, clr, 'aer')); }
       else if (grp === 'mid' && u >= 30 && u < 72) { if (!(thr && thr.p > 0.4) && !(sw && sw.p > 0.6) && !(sh && sh.xg > 0.05)) return null; kind = '미드필더 · 전개';
-        if (thr) list.push(it('through', pn(thr), thr.p, thr)); if (sw) list.push(it('switch', pn(sw), sw.p, sw)); if (dr) list.push(it('carry', '드리블로 전진', dr.p, dr)); if (sh && sh.xg > 0.03) list.push(it('shot', '중거리 슛', shotP(sh), sh)); if (safe && list.length < 3) list.push(it('safe', '짧게 연결 → ' + safe.r.name, safe.p, safe)); }
+        if (thr) list.push(it('through', pn(thr), thr.p, thr)); if (sw) list.push(it('switch', pn(sw), sw.p, sw)); if (dr) list.push(it('carry', '드리블 전진', dr.p, dr)); if (sh && sh.xg > 0.03) list.push(it('shot', '중거리 슛', shotP(sh), sh, 'long')); if (safe && list.length < 3) list.push(it('safe', '짧은 패스 → ' + safe.r.name, safe.p, safe)); }
       else { if (u < 58) return null; const gk = opp(q.ti).ps.find(o => o.gk && !o.red), between = opp(q.ti).ps.filter(o => !o.red && !o.gk && U(tm, o.x) > u && Math.abs(o.y - q.y) < 9).length;
-        if (sh && sh.xg > 0.2 && between === 0 && gk) { kind = '1대1'; list.push(it('shot', '낮게 깔아 차기', shotP(sh), sh)); if (pw) list.push(it('power', '강하게 때리기', shotP(pw) * 0.95, pw));
+        if (sh && sh.xg > 0.2 && between === 0 && gk) { kind = '1대1'; list.push(it('shot', '땅볼 슛', shotP(sh), sh)); if (pw) list.push(it('power', '강슛', shotP(pw) * 0.95, pw));
           const chipP = clamp(sh.xg * (U(tm, gk.x) < 101 ? 1.5 : 0.8), 0.05, 0.75), roundP = clamp(0.3 + (A(q.p, 'DRI') + A(q.p, 'AGI') - A(gk.p, 'REF') - A(gk.p, 'DEC')) / 220, 0.1, 0.7);
-          list.push(it('chip', '칩슛(로빙)', chipP, ch || { k: 'chip' })); list.push(it('round', '골키퍼 제치기', roundP, rd || { k: 'round', p: roundP })); }
+          list.push(it('chip', '칩슛', chipP, ch || { k: 'chip' })); list.push(it('round', '키퍼 제치기', roundP, rd || { k: 'round', p: roundP })); }
         else if (crs.length && Math.abs(q.y - W / 2) > 16 && u > 70) { kind = '측면'; const seen = new Set(); crs.forEach(c => { if (list.length < 3 && !seen.has(c.ck)) { seen.add(c.ck); list.push(it('cr_' + c.ck, pn(c), c.p, c)); } });
-          const cut = ops.filter(o => o.k === 'dribble').sort((a, b) => Math.abs(a.ty - W / 2) - Math.abs(b.ty - W / 2))[0]; if (cut) list.push(it('cut', '안쪽으로 파고들기', cut.p, cut)); if (cu) list.push(it('curl', '먼 포스트 감아차기', shotP(cu), cu)); }
-        else if (lay && q.sub === 'ST' && u > 68 && nd < 1.8) { kind = '등지고'; list.push(it('lay', pn(lay), lay.p, lay)); if (dr) list.push(it('turn', '몸 돌려 돌파', dr.p * 0.9, dr)); if (thr) list.push(it('through', pn(thr), thr.p, thr)); }
+          const cut = ops.filter(o => o.k === 'dribble').sort((a, b) => Math.abs(a.ty - W / 2) - Math.abs(b.ty - W / 2))[0]; if (cut) list.push(it('cut', '컷인 드리블', cut.p, cut)); if (cu) list.push(it('curl', '감아차기', shotP(cu), cu)); }
+        else if (lay && q.sub === 'ST' && u > 68 && nd < 1.8) { kind = '등지고'; list.push(it('lay', pn(lay), lay.p, lay)); if (dr) list.push(it('turn', '터닝 돌파', dr.p * 0.9, dr)); if (thr) list.push(it('through', pn(thr), thr.p, thr)); }
         else if (thr && thr.p > 0.3 && u > 60) { kind = '찬스'; list.push(it('through', pn(thr), thr.p, thr)); if (dr) list.push(it('dribble', '드리블 돌파', dr.p, dr)); if (sh && sh.xg > 0.04) list.push(it('shot', '슈팅', shotP(sh), sh)); }
-        else if ((sh && sh.xg > 0.06) || cu) { kind = '슈팅'; if (sh) list.push(it('shot', sh.d > 22 ? '중거리 슛' : '슈팅', shotP(sh), sh)); if (cu) list.push(it('curl', '먼 포스트 감아차기', shotP(cu), cu)); const bp = best(o => o.k === 'pass' || o.k === 'through'); if (bp) list.push(it('pass', pn(bp), bp.p, bp)); if (dr) list.push(it('dribble', '드리블 돌파', dr.p, dr)); } }
+        else if ((sh && sh.xg > 0.06) || cu) { kind = '슈팅'; if (sh) list.push(it('shot', sh.d > 22 ? '중거리 슛' : '슈팅', shotP(sh), sh)); if (cu) list.push(it('curl', '감아차기', shotP(cu), cu)); const bp = best(o => o.k === 'pass' || o.k === 'through'); if (bp) list.push(it('pass', pn(bp), bp.p, bp)); if (dr) list.push(it('dribble', '드리블 돌파', dr.p, dr)); } }
       return meFinish(q, list, kind);
     }
+    function starPf(q, list) { const pf = q.pf || []; list.forEach(x => { const tg = x.tg || OPTAG[x.op.tag] || OPTAG[x.op.k]; if (tg && pf.includes(tg)) { x.pref = true; x.p = clamp(x.p + 0.04, 0.02, 0.95); x.n += ' ★'; } }); }   // 선호 플레이 ★(키퍼 크로스·페널티킥 장면도 같이)
     function meFinish(q, list, kind) {                                   // 선호 플레이 표시(★: 실행이 조금 더 정확), 쿨다운
-      list = list.slice(0, 4); if (list.length < 2) return null; const pf = q.pf || [];
-      list.forEach(x => { const tg = OPTAG[x.op.tag] || OPTAG[x.op.k]; if (tg && pf.includes(tg)) { x.pref = true; x.p = clamp(x.p + 0.04, 0.02, 0.95); x.n += ' ★'; } });
+      list = list.slice(0, 4); if (list.length < 2) return null; starPf(q, list);
       m.choiceCool = m.t + 330; m.meN = (m.meN || 0) + 1; m.meKind = kind; m.dbg.meK = m.dbg.meK || {}; m.dbg.meK[kind] = (m.dbg.meK[kind] || 0) + 1; return list; }
     function meDefChoice(me, own) {                                     // 수비 장면: 드리블하는 상대가 내게 다가올 때(태클·슬라이딩·버티기)
       if (!me || !me.me || m.choiceCool > m.t || !own || !own.drib || own.ti === me.ti) return null; if (hyp(me.x - own.x, me.y - own.y) > 3.5) return null; const tm = m.teams[me.ti], defR = ['CB', 'FB', 'DM', 'GK'].includes(me.sub); if (U(tm, own.x) > (defR ? 45 : 35) || (m.meDefN || 0) >= (defR ? 6 : 2)) return null; m.meDefN = (m.meDefN || 0) + 1;
       const tk = clamp(0.32 + (A(me.p, 'TAK') * 1.2 + A(me.p, 'AGG') * 0.3 - A(own.p, 'DRI') - A(own.p, 'STR') * 0.3 - A(own.p, 'AGI') * 0.2) / 160, 0.08, 0.7);
-      return meFinish(me, [{ id: 'tackle', n: '서서 태클', p: tk, op: { k: 'tackle', o: own } }, { id: 'slide', n: '슬라이딩 태클(파울 위험)', p: clamp(tk + 0.1, 0.1, 0.8), op: { k: 'tackle', o: own, slide: true } }, { id: 'jockey', n: '거리 두고 버티기', p: 0.8, op: { k: 'jockey' } }], '수비 · 1대1');
+      return meFinish(me, [{ id: 'tackle', n: '스탠딩 태클', p: tk, op: { k: 'tackle', o: own } }, { id: 'slide', n: '슬라이딩 태클(파울 위험)', p: clamp(tk + 0.1, 0.1, 0.8), op: { k: 'tackle', o: own, slide: true } }, { id: 'jockey', n: '지연 수비(버티기)', p: 0.8, op: { k: 'jockey' } }], '수비 · 1대1');
     }
     function meIcptChoice(meD, bsp) {                                   // 수비 장면: 상대 패스 길목에 내가 있을 때(끊으러 나가기·자리 지키기)
-      if (!meD || meD.gk || m.choiceCool > m.t || (m.meIcN || 0) >= 3) return null; const tq = m.teams[meD.ti]; if (U(tq, meD.x) > 70) return null; m.meIcN = (m.meIcN || 0) + 1;
+      if (!meD || meD.gk || m.choiceCool > m.t || (m.meIcN || 0) >= (GRP((meD.p && meD.p.sub) || meD.sub) === 'atk' ? 1 : 3)) return null; const tq = m.teams[meD.ti]; if (U(tq, meD.x) > 70) return null; m.meIcN = (m.meIcN || 0) + 1;
       const pI = clamp((0.62 + (A(meD.p, 'TEC') + A(meD.p, 'DEC')) / 200 * 0.3 - Math.max(0, bsp - 9) * 0.045) * 0.9 + ((meD.pf || []).includes('tkl') ? 0.04 : 0), 0.15, 0.9);
-      return meFinish(meD, [{ id: 'icpt', n: '끊으러 나가기', p: pI, op: { k: 'icpt', v: true } }, { id: 'stay', n: '자리 지키기(뒷공간 보호)', p: 0.75, op: { k: 'icpt', v: false } }], '수비 · 패스 차단');
+      return meFinish(meD, [{ id: 'icpt', n: '인터셉트(가로채기)', p: pI, op: { k: 'icpt', v: true } }, { id: 'stay', n: '자리 지키기', p: 0.75, op: { k: 'icpt', v: false } }], '수비 · 패스 차단');
     }
     // ---------- 공 없는 선수의 목표 위치 ----------
     function targetOf(q) {
@@ -1060,8 +1063,8 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
       if (!pass.lofted || pass.kind === 'clear' || pass.kind === 'gkThrow' || pass.kind === 'punt') return; const dt = opp(kq.ti), gk = dt.ps.find(o => o.gk && !o.red); if (!gk) return;
       const tu = U(dt, pass.tx); if (tu > 13 || Math.abs(pass.ty - W / 2) > 13) return; gk.gkPlanT = m.t + 4;
       if (gk.me && opts.onChoice && !m.choice && m.choiceCool <= m.t && (m.meGkC || 0) < 5) { m.meGkC = (m.meGkC || 0) + 1; m.choiceCool = m.t + 330; const reach = hyp(gk.x - pass.tx, gk.y - pass.ty), cp = clamp(0.62 + A(gk.p, 'AER') / 300 + A(gk.p, 'HAN') / 400 - reach * 0.05, 0.2, 0.92);
-        const list = [{ id: 'claim', n: '나와서 잡기', p: cp, op: { k: 'gkPlan', v: 'claim' } }, { id: 'punch', n: '나와서 펀칭', p: clamp(cp + 0.06, 0.2, 0.95), op: { k: 'gkPlan', v: 'punch' } }, { id: 'stay', n: '골라인 지키기', p: 0.7, op: { k: 'gkPlan', v: 'stay' } }];
-        m.meKind = '키퍼 · 크로스'; m.meN = (m.meN || 0) + 1; m.choice = { q: gk, list }; opts.onChoice(m, list); return; }
+        const list = [{ id: 'claim', n: '나와서 캐칭', p: cp, op: { k: 'gkPlan', v: 'claim' }, tg: 'aer' }, { id: 'punch', n: '나와서 펀칭', p: clamp(cp + 0.06, 0.2, 0.95), op: { k: 'gkPlan', v: 'punch' }, tg: 'aer' }, { id: 'stay', n: '골문 지키기', p: 0.7, op: { k: 'gkPlan', v: 'stay' } }];
+        starPf(gk, list); m.meKind = '키퍼 · 크로스'; m.meN = (m.meN || 0) + 1; m.choice = { q: gk, list }; opts.onChoice(m, list); return; }
       if (gk.me && opts.autoMe && m.choiceCool <= m.t && (m.meGkC || 0) < 5) { m.meGkC = (m.meGkC || 0) + 1; m.choiceCool = m.t + 330; gk.gkPlan = opts.autoMe([{ id: 'claim', p: 0.6, op: { v: 'claim' } }, { id: 'stay', p: 0.6, op: { v: 'stay' } }]).op.v; return; }
       const reach = hyp(gk.x - pass.tx, gk.y - pass.ty); gk.gkPlan = reach < 3.5 + A(gk.p, 'AER') / 25 && R() < 0.35 + A(gk.p, 'AER') / 200 ? (A(gk.p, 'HAN') < 58 && R() < 0.45 ? 'punch' : 'claim') : 'stay'; };
 
@@ -1076,13 +1079,14 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
       if (sprint) q.sta = Math.max(0.78, q.sta - DT * 0.0009 * (1.4 - aSTA / 100)); else q.sta = Math.min(1, q.sta + DT * 0.0003);
       if (m.half === 2 && !q.gk) { const db = m.dbg, mv = sp * DT; if (freshOf(q)) { db.dS = (db.dS || 0) + mv; db.tS = (db.tS || 0) + DT; } else if (m.clock > 15 * 60) { db.dO = (db.dO || 0) + mv; db.tO = (db.tO || 0) + DT; } }   // 튜닝 지표: 교체 직후 선수와 나머지의 활동량(후반 60분 이후)
     }
-    function swapIn(tm, q, np, why) { const out = q.name; stOf(q).off = m.minute(); q.p._out = true; np._st = np._st || ST0(); np._st.on = m.minute(); np._fam = (FAM[np.sub] || FAM.CM)[q.sub] == null ? 1 : (FAM[np.sub] || FAM.CM)[q.sub]; if (!np.role) np.role = ROLE_DEF[q.sub]; q.rfx = ROLE_FX[np.role] || {}; q.p = np; q.name = np.name; q.vmax = 5.6 + A(np, 'PAC') / 100 * 3.4; q.acc = 3.5 + A(np, 'AGI') / 100 * 4; q.en = 1; q.sta = 1; q.yc = 0; q.inj = 0; q.me = false; q.freshUntil = m.t + TUNE.freshT; np._fat = 0; tm.subs++; m.stats[tm.ti].subs = tm.subs; say(`교체 — ${np.name} IN / ${out} OUT${why ? ' (' + why + ')' : ''}`, 'sub'); m.ev.push({ k: 'sub', ti: tm.ti, inn: np.name, out, min: m.minute() }); }
-    function pickBench(tm, q) { const g = (s2) => s2 === 'GK' ? 0 : ['CB', 'FB'].includes(s2) ? 1 : ['DM', 'CM', 'AM'].includes(s2) ? 2 : 3; let c = tm.bench.filter(p2 => p2.slot === q.sub); if (!c.length) c = tm.bench.filter(p2 => g(p2.slot) === g(q.sub) && p2.slot !== 'GK'); if (!c.length && q.sub !== 'GK') c = tm.bench.filter(p2 => p2.slot !== 'GK'); const np = c.sort((a, b2) => b2.ovr - a.ovr)[0]; if (np) tm.bench.splice(tm.bench.indexOf(np), 1); return np; }
+    function swapIn(tm, q, np, why) { const out = q.name; stOf(q).off = m.minute(); q.p._out = true; np._st = np._st || ST0(); np._st.on = m.minute(); np._fam = (FAM[np.sub] || FAM.CM)[q.sub] == null ? 1 : (FAM[np.sub] || FAM.CM)[q.sub]; if (!np.role) np.role = ROLE_DEF[q.sub]; q.rfx = ROLE_FX[np.role] || {}; q.p = np; q.name = np.name; q.vmax = 5.6 + A(np, 'PAC') / 100 * 3.4; q.acc = 3.5 + A(np, 'AGI') / 100 * 4; q.en = 1; q.sta = 1; q.yc = 0; q.inj = 0; q.me = !!np.me; if (np.me) q.pf = prefsOf(np, q.sub);   /* 내 선수만 선호 플레이를 새로(다른 교체 선수는 예전대로 — AI 경기 결과 그대로) */ q.freshUntil = m.t + TUNE.freshT; np._fat = 0; tm.subs++; m.stats[tm.ti].subs = tm.subs; say(`교체 — ${np.name} IN / ${out} OUT${why ? ' (' + why + ')' : ''}`, 'sub'); m.ev.push({ k: 'sub', ti: tm.ti, inn: np.name, out, min: m.minute() }); }
+    function pickBench(tm, q) { const g = (s2) => s2 === 'GK' ? 0 : ['CB', 'FB'].includes(s2) ? 1 : ['DM', 'CM', 'AM'].includes(s2) ? 2 : 3; const bn = tm.bench.filter(p2 => !p2.me); let c = bn.filter(p2 => p2.slot === q.sub); if (!c.length) c = bn.filter(p2 => g(p2.slot) === g(q.sub) && p2.slot !== 'GK'); if (!c.length && q.sub !== 'GK') c = bn.filter(p2 => p2.slot !== 'GK'); const np = c.sort((a, b2) => b2.ovr - a.ovr)[0]; if (np) tm.bench.splice(tm.bench.indexOf(np), 1); return np; }
     function trySubs(tm) {                                              // 감독 교체: 58분 이후 경기가 멈췄을 때, 지친 선수부터(최대 5명·3번)
-      if (tm.subs >= (m.half > 2 ? 6 : 5) || tm.subWin >= (m.half > 2 ? 4 : 3) || m.minute() < 58 || m.t - tm.lastWin < 360) return; const tired = tm.ps.filter(q => !q.red && !q.gk && !q.me && (q.en < 0.74 || (q.yc && ['CB', 'FB', 'DM'].includes(q.sub) && m.minute() > 65))).sort((a, b2) => a.en - b2.en);
-      if (tm.wantSub && tm.subs < 5 && opts.userTeam !== tm.ti) { const want = tm.wantSub; tm.wantSub = null; const outQ = tm.ps.filter(q => !q.red && !q.gk && !q.me && (want === 'att' ? ['DM', 'CB', 'FB'].includes(q.sub) : ['ST', 'W', 'AM'].includes(q.sub))).sort((a, c) => a.en - c.en)[0], np = tm.bench.filter(p2 => want === 'att' ? ['ST', 'W', 'AM'].includes(p2.sub) : ['CB', 'DM', 'FB'].includes(p2.sub)).sort((a, c) => c.ovr - a.ovr)[0]; if (outQ && np) { tm.bench.splice(tm.bench.indexOf(np), 1); swapIn(tm, outQ, np, want === 'att' ? '공격수 투입' : '수비 강화'); tm.subWin++; tm.lastWin = m.t; m.addT += 25; return; } }   // 전술 교체
+      const keep = m.meIn && !m.meIn.done && tm.bench.some(p2 => p2.me) ? 1 : 0;   /* 육성 모드: 내 선수가 들어갈 교체 한 자리는 남겨 둠(12/06) */
+      if (tm.subs >= (m.half > 2 ? 6 : 5) - keep || tm.subWin >= (m.half > 2 ? 4 : 3) || m.minute() < 58 || m.t - tm.lastWin < 360) return; const tired = tm.ps.filter(q => !q.red && !q.gk && !q.me && (q.en < 0.74 || (q.yc && ['CB', 'FB', 'DM'].includes(q.sub) && m.minute() > 65))).sort((a, b2) => a.en - b2.en);
+      if (tm.wantSub && tm.subs < 5 && opts.userTeam !== tm.ti) { const want = tm.wantSub; tm.wantSub = null; const outQ = tm.ps.filter(q => !q.red && !q.gk && !q.me && (want === 'att' ? ['DM', 'CB', 'FB'].includes(q.sub) : ['ST', 'W', 'AM'].includes(q.sub))).sort((a, c) => a.en - c.en)[0], np = tm.bench.filter(p2 => !p2.me && (want === 'att' ? ['ST', 'W', 'AM'].includes(p2.sub) : ['CB', 'DM', 'FB'].includes(p2.sub))).sort((a, c) => c.ovr - a.ovr)[0]; if (outQ && np) { tm.bench.splice(tm.bench.indexOf(np), 1); swapIn(tm, outQ, np, want === 'att' ? '공격수 투입' : '수비 강화'); tm.subWin++; tm.lastWin = m.t; m.addT += 25; return; } }   // 전술 교체
       if (opts.userTeam === tm.ti) return;   // 사람이 지휘하는 팀은 자동 교체 안 함
-      const n = Math.min(tired.length, (m.half > 2 ? 6 : 5) - tm.subs, m.minute() > 75 ? 3 : 2); if (!n || R() > 0.4) return; let did = 0; for (const q of tired.slice(0, n)) { const np = pickBench(tm, q); if (np) { swapIn(tm, q, np, q.en < 0.8 ? '체력' : '경고 관리'); did++; } } if (did) { tm.subWin++; tm.lastWin = m.t; m.addT += 25; m.injWait = Math.max(m.injWait || 0, m.t + 20 + R() * 15); } }
+      const n = Math.min(tired.length, (m.half > 2 ? 6 : 5) - keep - tm.subs, m.minute() > 75 ? 3 : 2); if (!n || R() > 0.4) return; let did = 0; for (const q of tired.slice(0, n)) { const np = pickBench(tm, q); if (np) { swapIn(tm, q, np, q.en < 0.8 ? '체력' : '경고 관리'); did++; } } if (did) { tm.subWin++; tm.lastWin = m.t; m.addT += 25; m.injWait = Math.max(m.injWait || 0, m.t + 20 + R() * 15); } }
     m.setTactic = (ti, patch) => { const tm = m.teams[ti]; Object.assign(tm.tac, patch); say(`${tm.name} 전술 변경`, 'tac'); };                // 감독: 경기 중 지시 7개 변경
     m.substitute = (ti, outIdx, benchIdx) => { const tm = m.teams[ti], q = tm.ps[outIdx], np = tm.bench[benchIdx]; if (!q || q.red || !np || tm.subs >= (m.half > 2 ? 6 : 5) || (q.gk !== (np.sub === 'GK'))) return false; tm.bench.splice(benchIdx, 1); swapIn(tm, q, np, '감독 교체'); m.addT += 20; return true; };
     m.halftimeTalk = (ti, val) => { m.teams[ti].ps.forEach(q => { q.p._form = +((q.p._form || 0) + val * 25).toFixed(1); }); m.teams[ti].bench.forEach(p2 => { p2._form = +((p2._form || 0) + val * 25).toFixed(1); }); };   // 하프타임 지시(-0.05~0.08) → 후반 컨디션
@@ -1310,7 +1314,7 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
       if (m.restart) { doRestart(); return; }
       if (m.pen) { const pk = m.pen; m.teams.forEach(t2 => t2.ps.forEach(q => { if (q.red || q === pk.k || q.gk) return; const tm2 = m.teams[pk.ti]; const ux = U(tm2, q.x); let tx = q.x; if (ux > 86) tx = X(tm2, 84.5); moveTo(q, tx, q.y, false); })); if (!pk.asked && (opts.onChoice || opts.autoMe)) { pk.asked = true; const gk0 = opp(pk.ti).ps.find(o => o.gk && !o.red), dirs = [[-1, '왼쪽'], [0, '가운데'], [1, '오른쪽']]; let ch = null, who = null;
           if (pk.k.me) { who = pk.k; ch = dirs.map(([v, n]) => ({ id: 's' + v, n: `${n}${v ? ' 구석' : '(파넨카)'}`, p: v ? 0.75 : 0.6, op: { k: 'pkSide', v } })); m.meKind = '페널티킥'; }
-          else if (gk0 && gk0.me) { who = gk0; ch = dirs.map(([v, n]) => ({ id: 'd' + v, n: v ? `${n}으로 몸 날리기` : '가운데 버티기', p: 0.3, op: { k: 'pkDive', v } })); m.meKind = '키퍼 · 페널티킥'; }
+          else if (gk0 && gk0.me) { who = gk0; ch = dirs.map(([v, n]) => ({ id: 'd' + v, n: v ? `${n}으로 몸 날리기` : '가운데 버티기', p: 0.3, op: { k: 'pkDive', v } })); starPf(gk0, ch); m.meKind = '키퍼 · 페널티킥'; }
           if (ch) { m.meN = (m.meN || 0) + 1; if (opts.onChoice) { m.choice = { q: who, list: ch }; opts.onChoice(m, ch); return; } doOption(who, opts.autoMe(ch).op); } }
         if (m.t > pk.until) { m.pen = null; penKick(pk.k); } return; }
       const own = b.owner;
@@ -1337,7 +1341,7 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
             moveTo(q, tx, ty, true); if (own && hyp(q.x - own.x, q.y - own.y) < 2.1 && m.t > q.tk && m.t > (own.ctrl || 0)) { q.tk = m.t + 0.8 + R() * 0.6; if (R() < 0.015 + A(q.p, 'AGG') / 3500 + (own.drib ? 0.08 : 0) + ((own.held || 0) > 1.8 ? 0.08 : 0)) tackle(q, own); } return; }
           if (q.gk && q.gkPlan && m.t > (q.gkPlanT || 0)) q.gkPlan = null;
           if (q.gk && q.me && own && own.ti !== q.ti && !q.gkPlan && !m.choice && m.choiceCool <= m.t && (opts.onChoice || opts.autoMe)) { const ou = U(tm, own.x), btw = tm.ps.filter(d2 => !d2.red && !d2.gk && U(tm, d2.x) < ou && Math.abs(d2.y - own.y) < 8).length;
-            if (ou < 24 && btw === 0) { const ch = meFinish(q, [{ id: 'rush', n: '뛰쳐나가 각 좁히기', p: clamp(0.45 + A(q.p, 'DEC') / 300, 0.3, 0.8), op: { k: 'gkPlan', v: 'rush' } }, { id: 'stay', n: '자리 지키며 반응', p: clamp(0.35 + A(q.p, 'REF') / 300, 0.3, 0.75), op: { k: 'gkPlan', v: 'stay' } }], '키퍼 · 1대1'); if (ch) { if (opts.onChoice) { m.choice = { q, list: ch }; opts.onChoice(m, ch); return; } doOption(q, opts.autoMe(ch).op); } } }
+            if (ou < 24 && btw === 0) { const ch = meFinish(q, [{ id: 'rush', n: '전진해서 각 좁히기', p: clamp(0.45 + A(q.p, 'DEC') / 300, 0.3, 0.8), op: { k: 'gkPlan', v: 'rush' } }, { id: 'stay', n: '끝까지 기다리기', p: clamp(0.35 + A(q.p, 'REF') / 300, 0.3, 0.75), op: { k: 'gkPlan', v: 'stay' } }], '키퍼 · 1대1'); if (ch) { if (opts.onChoice) { m.choice = { q, list: ch }; opts.onChoice(m, ch); return; } doOption(q, opts.autoMe(ch).op); } } }
           if (q.gk && (q.gkPlan === 'claim' || q.gkPlan === 'punch') && b.pass && b.pass.lofted && b.lastTeam !== q.ti) {   // 공이 손 높이(2.4m)로 내려오는 지점을 보며 나감. 닿을 수 없으면 골라인으로 돌아감
             const B0 = b.vz, C0 = b.z - 2.4, disc = B0 * B0 + 19.6 * C0, t = disc > 0 ? Math.max(0, (B0 + Math.sqrt(disc)) / 9.8) : 0, px = b.x + b.vx * t, py = b.y + b.vy * t, pu = U(tm, px);
             if (pu < 0.5 || pu > 16 || Math.abs(py - W / 2) > 20 || hyp(px - q.x, py - q.y) > q.vmax * (t + 0.3) + 1.5) q.gkPlan = 'stay'; else { moveTo(q, px, py, true); return; } }
@@ -3843,20 +3847,20 @@ const OPT = {
   cutin:{ n:'컷인 슛', tag:'drib', k:[['DRI',.3],['FIN',.4],['TEC',.3]], b:.06, s:.009, t:'shoot', g:1, lo:.04, hi:.55, tg:['안쪽으로 파고들며 감아 찹니다! 골!'], ko:['컷인 슛이 막힙니다.','수비수에게 차단당합니다.'] },
   setD:{ n:'직접 프리킥', tag:'long', k:[['TEC',.5],['FIN',.4],['COM',.1]], b:.04, s:.008, t:'shoot', g:1, lo:.03, hi:.38, tg:['프리킥이 벽을 넘어 골망을 흔듭니다!'], ko:['프리킥이 벽에 맞습니다.','프리킥이 골문을 벗어납니다.'] },
   drib:{ n:'드리블 돌파', tag:'drib', k:[['DRI',.5],['AGI',.25],['PAC',.25]], b:.28, s:.011, t:'drib', g:.3, lo:.1, hi:.85, osf:1.5, tg:['수비수를 제치고 직접 마무리! 골입니다!'], ok:['수비를 벗겨냈지만 마무리가 아쉽습니다.','돌파에 성공해 기회를 만듭니다.'], ko:['돌파가 막힙니다.','볼을 빼앗깁니다.'] },
-  turn:{ n:'턴 후 전진', tag:'drib', k:[['DRI',.4],['AGI',.3],['STR',.3]], b:.4, s:.01, t:'drib', g:.1, a:.2, lo:.15, hi:.88, ok:['몸을 돌려세우고 공격을 전개합니다.'], tg:['턴으로 수비를 따돌리고 직접 마무리해 골을 터뜨립니다!'], ta:['턴 후 찔러준 패스가 골로 연결됩니다 — 어시스트!'], ko:['턴 동작에서 볼을 빼앗깁니다.'] },
-  dribOut:{ n:'드리블로 탈출', tag:'drib', k:[['DRI',.5],['AGI',.5]], b:.35, s:.011, t:'drib', lo:.12, hi:.85, ok:['압박을 벗겨내며 공을 지켜냅니다.'], ko:['압박에 볼을 뺏깁니다.'] },
+  turn:{ n:'터닝 돌파', tag:'drib', k:[['DRI',.4],['AGI',.3],['STR',.3]], b:.4, s:.01, t:'drib', g:.1, a:.2, lo:.15, hi:.88, ok:['몸을 돌려세우고 공격을 전개합니다.'], tg:['턴으로 수비를 따돌리고 직접 마무리해 골을 터뜨립니다!'], ta:['턴 후 찔러준 패스가 골로 연결됩니다 — 어시스트!'], ko:['턴 동작에서 볼을 빼앗깁니다.'] },
+  dribOut:{ n:'탈압박 드리블', tag:'drib', k:[['DRI',.5],['AGI',.5]], b:.35, s:.011, t:'drib', lo:.12, hi:.85, ok:['압박을 벗겨내며 공을 지켜냅니다.'], ko:['압박에 볼을 뺏깁니다.'] },
   onetwo:{ n:'2대1 패스', tag:'onetwo', k:[['PAS',.4],['OTB',.3],['TEC',.3]], b:.4, s:.011, t:'pass', g:.38, lo:.15, hi:.9, osf:1.5, tg:['2대1 패스로 수비를 허물고 마무리! 골!'], ok:['2대1 패스로 수비를 벗겨냅니다.','원투 패스가 깔끔하게 연결됩니다.'], ko:['리턴 패스가 수비에 끊깁니다.'] },
   thruP:{ n:'스루패스', tag:'thru', k:[['PAS',.5],['VIS',.5]], b:.38, s:.011, t:'pass', a:.5, lo:.12, hi:.88, osf:1.5, ta:['날카로운 스루패스! 동료가 마무리합니다 — 어시스트!'], ok:['스루패스는 정확했지만 동료의 슛이 막힙니다.'], ko:['스루패스가 수비에 끊깁니다.','패스가 길어 터치라인을 벗어납니다.'] },
   cutback:{ n:'컷백 패스', tag:'cross', k:[['PAS',.4],['CRS',.3],['VIS',.3]], b:.38, s:.011, t:'pass', a:.5, lo:.12, hi:.86, osf:1.5, ta:['컷백 패스! 동료가 밀어 넣습니다 — 어시스트!'], ok:['컷백 패스가 수비에 걸려 슛이 무산됩니다.'], ko:['컷백이 수비에 막힙니다.'] },
   crossO:{ n:'크로스', tag:'cross', k:[['CRS',.7],['TEC',.3]], b:.36, s:.012, t:'pass', a:.42, lo:.1, hi:.85, osf:1.5, ta:['정확한 크로스! 헤딩 골로 이어집니다 — 어시스트!'], ok:['크로스는 좋았지만 마무리가 안 됩니다.'], ko:['크로스가 수비수에게 걸립니다.','크로스가 라인 밖으로 나갑니다.'] },
-  holdup:{ n:'키핑 후 연계', tag:'build', k:[['STR',.4],['TEC',.3],['PAS',.3]], b:.45, s:.01, t:'pass', a:.25, lo:.15, hi:.88, ta:['버텨낸 뒤 내준 패스가 골로 이어집니다 — 어시스트!'], ok:['공을 지켜내며 동료를 끌어올립니다.'], ko:['몸싸움에서 공을 잃습니다.'] },
+  holdup:{ n:'포스트 플레이', tag:'build', k:[['STR',.4],['TEC',.3],['PAS',.3]], b:.45, s:.01, t:'pass', a:.25, lo:.15, hi:.88, ta:['버텨낸 뒤 내준 패스가 골로 이어집니다 — 어시스트!'], ok:['공을 지켜내며 동료를 끌어올립니다.'], ko:['몸싸움에서 공을 잃습니다.'] },
   setCross:{ n:'세트피스 크로스', tag:'cross', k:[['CRS',.7],['VIS',.3]], b:.4, s:.011, t:'pass', a:.35, lo:.15, hi:.86, ta:['세트피스 크로스가 헤딩 골로 이어집니다 — 어시스트!'], ok:['크로스가 박스 안에서 걷어내집니다.'], ko:['크로스가 첫 수비에 막힙니다.'] },
-  setShort:{ n:'짧게 연결', tag:'build', k:[['PAS',.6],['VIS',.4]], b:.55, s:.009, t:'pass', a:.1, lo:.2, hi:.9, ok:['짧은 패스로 안전하게 이어갑니다.'], ta:['짧은 패스가 결정적인 기회로 이어져 도움을 기록합니다!'], ko:['짧게 주려던 패스가 끊깁니다.'] },
+  setShort:{ n:'짧은 세트피스', tag:'build', k:[['PAS',.6],['VIS',.4]], b:.55, s:.009, t:'pass', a:.1, lo:.2, hi:.9, ok:['짧은 패스로 안전하게 이어갑니다.'], ta:['짧은 패스가 결정적인 기회로 이어져 도움을 기록합니다!'], ko:['짧게 주려던 패스가 끊깁니다.'] },
   prog:{ n:'전진 패스', tag:'build', k:[['PAS',.6],['DEC',.4]], b:.5, s:.01, t:'pass', a:.1, lo:.2, hi:.9, ta:['전진 패스가 찬스로 이어집니다 — 어시스트!'], ok:['전진 패스로 공격 전개에 성공합니다.'], ko:['전진 패스가 수비에 끊깁니다.'] },
-  longP:{ n:'롱패스 전환', tag:'build', k:[['PAS',.6],['VIS',.4]], b:.35, s:.011, t:'pass', a:.28, lo:.12, hi:.85, ta:['정확한 롱패스! 단숨에 득점으로 이어집니다 — 어시스트!'], ok:['롱패스로 공격 방향을 바꿉니다.'], ko:['롱패스가 라인 밖으로 나갑니다.','롱패스를 수비가 걷어냅니다.'] },
+  longP:{ n:'롱패스(사이드 체인지)', tag:'build', k:[['PAS',.6],['VIS',.4]], b:.35, s:.011, t:'pass', a:.28, lo:.12, hi:.85, ta:['정확한 롱패스! 단숨에 득점으로 이어집니다 — 어시스트!'], ok:['롱패스로 공격 방향을 바꿉니다.'], ko:['롱패스가 라인 밖으로 나갑니다.','롱패스를 수비가 걷어냅니다.'] },
   safe:{ n:'안전한 패스', tag:'build', k:[['PAS',.5],['DEC',.5]], b:.7, s:.008, t:'pass', lo:.35, hi:.95, ok:['안전하게 공을 돌려 볼 점유를 지킵니다.'], ko:['쉬운 패스를 놓쳐 볼을 빼앗깁니다.'] },
   tackle:{ n:'태클', tag:'tkl', k:[['TAK',.6],['MAR',.2],['AGG',.2]], b:.42, s:.011, def:1, st:.55, cn:.3, lo:.1, hi:.88, ok:['깔끔한 태클로 공을 빼앗습니다!'], ko:['태클이 타이밍을 놓칩니다.','태클이 파울로 선언됩니다.'] },
-  intercept:{ n:'인터셉트', tag:'tkl', k:[['DEC',.4],['POS',.3],['MAR',.3]], b:.48, s:.011, def:1, st:.45, cn:.15, lo:.12, hi:.88, ok:['패스 길을 읽고 끊어냅니다!'], ko:['패스를 읽었지만 닿지 못합니다.'] },
+  intercept:{ n:'인터셉트(가로채기)', tag:'tkl', k:[['DEC',.4],['POS',.3],['MAR',.3]], b:.48, s:.011, def:1, st:.45, cn:.15, lo:.12, hi:.88, ok:['패스 길을 읽고 끊어냅니다!'], ko:['패스를 읽었지만 닿지 못합니다.'] },
   block:{ n:'몸으로 막기', tag:'tkl', k:[['STR',.4],['MAR',.3],['POS',.3]], b:.55, s:.01, def:1, st:.3, cn:.12, lo:.2, hi:.9, ok:['몸을 던져 슛 각도를 막아냅니다!'], ko:['막아섰지만 밀려납니다.'] },
   jockey:{ n:'지연 수비', tag:'tkl', k:[['MAR',.4],['POS',.3],['AGI',.3]], b:.6, s:.01, def:1, st:.35, cn:.08, lo:.25, hi:.92, ok:['침착하게 지연시키며 동료를 기다립니다.'], ko:['지연 수비가 뚫립니다.'] },
   press:{ n:'압박', tag:'tkl', k:[['AGG',.4],['WOR',.3],['STA',.3]], b:.5, s:.01, def:1, st:.4, cn:.18, lo:.15, hi:.88, ok:['강한 압박으로 볼을 되찾습니다!'], ko:['압박이 한 박자 늦습니다.'] },
@@ -3865,17 +3869,17 @@ const OPT = {
   clear:{ n:'헤딩 클리어', tag:'aer', k:[['HEA',.5],['JUM',.3],['STR',.2]], b:.48, s:.011, def:1, st:.5, cn:.25, lo:.12, hi:.88, ok:['높이 솟아올라 크로스를 걷어냅니다!'], ko:['공중볼 경합에서 밀립니다.'] },
   aerial:{ n:'공중볼 경합', tag:'aer', k:[['JUM',.4],['HEA',.3],['STR',.3]], b:.5, s:.011, def:1, st:.45, cn:.2, lo:.12, hi:.88, ok:['몸싸움에서 이겨 공을 따냅니다!'], ko:['경합에서 상대에게 공을 내줍니다.'] },
   dive:{ n:'다이빙 선방', tag:'save', k:[['REF',.6],['HAN',.4]], b:.5, s:.012, def:1, gk:1, st:.65, cn:.35, lo:.15, hi:.9, ok:['몸을 날려 슛을 쳐냅니다! 선방!'], ko:['손이 닿지 않습니다.'] },
-  stand:{ n:'위치 잡고 막기', tag:'save', k:[['DEC',.5],['REF',.3],['HAN',.2]], b:.55, s:.011, def:1, gk:1, st:.6, cn:.3, lo:.2, hi:.9, ok:['정확한 위치 선정으로 슛을 막아냅니다.'], ko:['위치가 약간 어긋납니다.'] },
-  narrow:{ n:'각도 좁히며 나오기', tag:'save', k:[['DEC',.4],['REF',.3],['AER',.3]], b:.5, s:.011, def:1, gk:1, st:.7, cn:.45, lo:.15, hi:.88, ok:['과감히 뛰어나와 각도를 좁혀 막아냅니다!'], ko:['나온 사이 공이 키퍼를 넘어갑니다.'] },
+  stand:{ n:'자리 잡고 막기', tag:'save', k:[['DEC',.5],['REF',.3],['HAN',.2]], b:.55, s:.011, def:1, gk:1, st:.6, cn:.3, lo:.2, hi:.9, ok:['정확한 위치 선정으로 슛을 막아냅니다.'], ko:['위치가 약간 어긋납니다.'] },
+  narrow:{ n:'전진해서 각 좁히기', tag:'save', k:[['DEC',.4],['REF',.3],['AER',.3]], b:.5, s:.011, def:1, gk:1, st:.7, cn:.45, lo:.15, hi:.88, ok:['과감히 뛰어나와 각도를 좁혀 막아냅니다!'], ko:['나온 사이 공이 키퍼를 넘어갑니다.'] },
   punch:{ n:'펀칭', tag:'aer', k:[['AER',.6],['REF',.4]], b:.6, s:.011, def:1, gk:1, st:.5, cn:.25, lo:.2, hi:.9, ok:['주먹으로 크로스를 멀리 쳐냅니다.'], ko:['펀칭이 짧아 위험한 공이 남습니다.'] },
-  catchB:{ n:'캐치', tag:'save', k:[['HAN',.6],['AER',.4]], b:.55, s:.011, def:1, gk:1, st:.55, cn:.3, lo:.2, hi:.9, ok:['안정적으로 공을 잡아냅니다.'], ko:['공을 놓치며 위험한 상황이 됩니다.'] },
-  wait:{ n:'기다리기', tag:'save', k:[['DEC',.5],['REF',.5]], b:.5, s:.011, def:1, gk:1, st:.5, cn:.35, lo:.15, hi:.88, ok:['끝까지 기다렸다 슛을 막아냅니다!'], ko:['움직임을 읽혀 실점 위기를 맞습니다.'] },
-  sweep:{ n:'박스 밖 걷어내기', tag:'aer', k:[['DEC',.5],['KIC',.3],['REF',.2]], b:.45, s:.011, def:1, gk:1, st:.5, cn:.4, lo:.12, hi:.85, ok:['박스 밖까지 나와 위험한 공을 걷어냅니다!'], ko:['나왔지만 공을 놓쳐 빈 골문이 노출됩니다.'] },
-  distL:{ n:'롱킥 배급', tag:'dist', k:[['KIC',.7],['DEC',.3]], b:.4, s:.011, t:'pass', a:.25, lo:.12, hi:.86, ta:['롱킥 한 방에 역습 골! — 어시스트!'], ok:['정확한 롱킥으로 공격을 시작합니다.'], ko:['롱킥이 상대에게 걸립니다.'] },
-  distS:{ n:'짧게 빌드업', tag:'build', k:[['KIC',.4],['DEC',.6]], b:.65, s:.009, t:'pass', a:.05, lo:.25, hi:.92, ok:['짧은 패스로 후방 빌드업을 시작합니다.'], ta:['빌드업 패스가 골로 연결되어 도움을 기록합니다!'], ko:['빌드업 패스가 압박에 걸립니다.'] },
-  throwQ:{ n:'빠른 던지기 역습', tag:'dist', k:[['KIC',.4],['DEC',.6]], b:.45, s:.011, t:'pass', a:.3, lo:.15, hi:.88, ta:['빠른 던지기 역습! 골로 이어집니다 — 어시스트!'], ok:['빠른 스로로 역습을 열어줍니다.'], ko:['던진 공이 상대에게 연결됩니다.'] },
+  catchB:{ n:'캐칭', tag:'save', k:[['HAN',.6],['AER',.4]], b:.55, s:.011, def:1, gk:1, st:.55, cn:.3, lo:.2, hi:.9, ok:['안정적으로 공을 잡아냅니다.'], ko:['공을 놓치며 위험한 상황이 됩니다.'] },
+  wait:{ n:'끝까지 기다리기', tag:'save', k:[['DEC',.5],['REF',.5]], b:.5, s:.011, def:1, gk:1, st:.5, cn:.35, lo:.15, hi:.88, ok:['끝까지 기다렸다 슛을 막아냅니다!'], ko:['움직임을 읽혀 실점 위기를 맞습니다.'] },
+  sweep:{ n:'스위퍼 키퍼(박스 밖 처리)', tag:'aer', k:[['DEC',.5],['KIC',.3],['REF',.2]], b:.45, s:.011, def:1, gk:1, st:.5, cn:.4, lo:.12, hi:.85, ok:['박스 밖까지 나와 위험한 공을 걷어냅니다!'], ko:['나왔지만 공을 놓쳐 빈 골문이 노출됩니다.'] },
+  distL:{ n:'롱킥', tag:'dist', k:[['KIC',.7],['DEC',.3]], b:.4, s:.011, t:'pass', a:.25, lo:.12, hi:.86, ta:['롱킥 한 방에 역습 골! — 어시스트!'], ok:['정확한 롱킥으로 공격을 시작합니다.'], ko:['롱킥이 상대에게 걸립니다.'] },
+  distS:{ n:'짧은 패스 빌드업', tag:'build', k:[['KIC',.4],['DEC',.6]], b:.65, s:.009, t:'pass', a:.05, lo:.25, hi:.92, ok:['짧은 패스로 후방 빌드업을 시작합니다.'], ta:['빌드업 패스가 골로 연결되어 도움을 기록합니다!'], ko:['빌드업 패스가 압박에 걸립니다.'] },
+  throwQ:{ n:'빠른 스로 역습', tag:'dist', k:[['KIC',.4],['DEC',.6]], b:.45, s:.011, t:'pass', a:.3, lo:.15, hi:.88, ta:['빠른 던지기 역습! 골로 이어집니다 — 어시스트!'], ok:['빠른 스로로 역습을 열어줍니다.'], ko:['던진 공이 상대에게 연결됩니다.'] },
 };
-// 선호 플레이 10개씩 (id가 OPT id면 해당 선택지에 ★)
+// 선호 플레이 10개씩 (id가 OPT id면 해당 선택지에 ★) — 이름은 누구나 아는 축구 용어로(12/06)
 const PREF10 = { ST:['fin','oneT','head','chip','volley','long','holdup','onetwo','drib','cutback'], W:['drib','cutin','crossO','onetwo','cutback','thruP','turn','fin','long','setD'], AM:['thruP','onetwo','long','drib','cutin','setD','prog','chip','cutback','press'], CM:['prog','longP','thruP','long','onetwo','tkl','intercept','press','dribOut','setShort'], DM:['tkl','intercept','cover','press','jockey','safe','longP','prog','aerial','foul'], FB:['crossO','drib','tkl','jockey','intercept','onetwo','cutback','prog','aerial','press'], CB:['clear','aerial','tkl','block','intercept','cover','longP','build','head','foul'], GK:['dive','stand','narrow','punch','catchB','sweep','distL','distS','throwQ','wait'] };
 for (const pos in PREF10) { PREF_POS[pos] = PREF10[pos]; for (const id of PREF10[pos]) { if (!PREFS[id] && OPT[id]) { PREFS[id] = { n: OPT[id].n }; PREF_AT[id] = OPT[id].k.slice(0,2).map(x => x[0]); } } }
 
@@ -6908,6 +6912,9 @@ function neCopy(M, rdt) {                                                       
   else if (P && P !== N.aP) { N.aP = P; const r = P.to, tx = P.tx != null ? P.tx : r ? r.x : null, ty = P.ty != null ? P.ty : r ? r.y : null;
     MV.act = { k: 'pass', s: pre(P.from.ti), from: pre(P.from.ti), to: r ? { s: pre(r.ti), i: idx(r) } : null, d0: tx != null ? Math.hypot(tx - P.ox, ty - P.oy) * sx : 10, cross: !!P.ck, hi: !!P.lofted, px: tx != null ? tx * sx : null, py: ty != null ? ty * sy : null }; kick = P.from; }
   else if (!P && !Sh) MV.act = null;
+  if (Sh && !Sh.dvShown && !N.auto && Math.abs(b.vx) > 0.5) { const gk = m.teams[1 - Sh.by.ti].ps[0], tl = gk && !gk.red ? (gk.x - b.x) / b.vx : -1;   // 키퍼 반응(12/06 대표님 "평범한 슈팅을 보고만 있어"): 공이 키퍼에 닿기 약 0.3초(경기 시간) 전에 공 가는 쪽으로 몸을 날림(결과는 엔진 그대로)
+    if (tl > 0 && tl < 0.32) {   /* 경기 시간 기준(3D 동작도 경기 배속으로 움직임): 다이빙 0.7초의 한가운데쯤 공이 도착 */ Sh.dvShown = 1; const yk = b.y + b.vy * tl, zk = Math.max(0, (b.z || 0) + (b.vz || 0) * tl - 4.9 * tl * tl);
+      if (Math.abs(yk - W / 2) < 5.2 && zk < 3) { MV.gkDive = { s: pre(Sh.by.ti), ds: pre(gk.ti), dy: (yk - gk.y) * sy, eh: Math.min(2.4, zk), t: MV.t || 0 }; N.dvP = Object.assign({ tl }, MV.gkDive); } } }   // 골문 근처로 가는 슛만(크게 빗나가는 공엔 안 날림)
   { const rs = m.restart, D = 1.5;   // 드로인: 예전 화면처럼 두 손으로 머리 위에 들었다가 던짐(3D 자세는 MV.neTh)
     if (rs && rs.kind === 'throw' && rs.taker && Math.hypot(rs.taker.x - b.x, rs.taker.y - b.y) < 1.6) MV.neTh = { type: 'th', s: pre(rs.ti), tk: idx(rs.taker), t: 0, dur: D };
     else if (P && P.kind === 'throw' && m.t - P.t < 0.6) MV.neTh = { type: 'th', s: pre(P.from.ti), tk: idx(P.from), t: D * (0.8 + (m.t - P.t) / 0.6 * 0.2), dur: D };
@@ -7013,7 +7020,7 @@ function neCeleStart(N, s, si, m) {
   const c = MV.pos[s] && MV.pos[s][si], cx = MV.ball.x > 50 ? 96.5 : 3.5, cy = c && c.y < 32 ? 2.5 : 61.5, far = typ === 'plane' || typ === 'knee' || typ === 'arms';
   let tx = cx, ty = cy; if (c) { const k = far ? 1 : 0.55, dx = (cx - c.x) * k, dy = (cy - c.y) * k, d = Math.hypot(dx, dy), lim = d > 36 ? 36 / d : 1; tx = c.x + dx * lim; ty = c.y + dy * lim; }   // 너무 멀면 36칸(약 4초)까지만 달림
   MV.cele = { s, si, t: 0, until: m.t + 20, typ, tx, ty, ne: true, hold: NE_CELE_T + (typ === 'knee' || typ === 'flip' ? 0.6 : 0) }; MV.act = null; MV.holder = null;
-  const F = N.rb || []; N.rpF = F.length > 20 ? F.slice(-58).map(f => ({ b: f.b.slice(), m: f.m.map(q => q && q.slice()), o: f.o.map(q => q && q.slice()) })) : null; }
+  const F = N.rb || []; N.rpF = F.length > 20 ? F.slice(-58).map(f => ({ b: f.b.slice(), m: f.m.map(q => q && q.slice()), o: f.o.map(q => q && q.slice()), dv: f.dv })) : null; }
 function neCeleStep(rdt) { const C = MV.cele, sc = MV.pos[C.s] && MV.pos[C.s][C.si], os = C.s === 'm' ? 'o' : 'm';
   const mv = (c, tx, ty, v) => { tx = clampN(tx, -1.5, 101.5); ty = clampN(ty, -1.5, 65.5); const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy); if (d < 0.25) { c.vx = c.vy = 0; return; } const st = Math.min(d, v * rdt); c.vx = dx / d * v; c.vy = dy / d * v; c.x += dx / d * st; c.y += dy / d * st; };
   if (sc) { const d = Math.hypot(C.tx - sc.x, C.ty - sc.y), sl = C.typ === 'knee' && d < 7; if (sl) C.sl = true; mv(sc, C.tx, C.ty, C.sl ? Math.max(1.5, d * 1.4) : 8.5); }   // 슬라이딩은 마지막 7칸을 미끄러지며 멈춤
@@ -7023,7 +7030,7 @@ function neCeleStep(rdt) { const C = MV.cele, sc = MV.pos[C.s] && MV.pos[C.s][C.
   (MV.pos[os] || []).forEach(c => { if (!c) return; c.vx *= Math.max(0, 1 - rdt * 2.5); c.vy *= Math.max(0, 1 - rdt * 2.5); c.x += c.vx * rdt; c.y += c.vy * rdt; }); }   // 상대: 천천히 멈춰 섬
 function neRec(N, gdt) {                                                                       // 리플레이용 기록: 경기 시간 0.1초마다 공·선수 위치(최근 9초)
   N.rbT = (N.rbT || 0) + gdt; if (N.rbT < 0.1) return; N.rbT = Math.min(0.1, N.rbT - 0.1);
-  const rb = N.rb || (N.rb = []); rb.push({ b: [MV.ball.x, MV.ball.y, MV.bz || 0], m: MV.pos.m.map(c => c ? [c.x, c.y] : null), o: MV.pos.o.map(c => c ? [c.x, c.y] : null) }); if (rb.length > 90) rb.shift(); }
+  const rb = N.rb || (N.rb = []); rb.push({ b: [MV.ball.x, MV.ball.y, MV.bz || 0], m: MV.pos.m.map(c => c ? [c.x, c.y] : null), o: MV.pos.o.map(c => c ? [c.x, c.y] : null), dv: N.dvP || undefined }); N.dvP = null;   /* dv: 키퍼 다이빙(리플레이에서도 같은 동작) */ if (rb.length > 90) rb.shift(); }
 function rpWipe() {                                                                            // 리플레이 시작·끝: 중계처럼 띠가 화면을 한 번 쓸고 지나감
   const host = document.querySelector('#match .pwrap') || document.querySelector('#match'); if (!host) return; const w = document.createElement('div'); w.className = 'rpwipe'; w.innerHTML = '<b>딱볼</b><span>REPLAY</span>'; host.appendChild(w); setTimeout(() => { w.remove(); }, 750); }
 // 경기 시계(12/06 대표님 "풋볼매니저 시계처럼"): 67:23 처럼 분:초, 추가시간은 45:00 옆에 +1:12
@@ -8310,7 +8317,7 @@ const V3D = (() => {
   let R = null, raf = 0;
   let MV = null;                                                           // 그릴 화면 상태: 예전 경기 화면의 MV 또는 피치 엔진 관전(NEV)이 만든 같은 모양의 상태(mvNow)
   const mvGet = () => { try { return typeof mvNow === 'function' ? mvNow() : null; } catch (e) { return null; } };
-  const gdt = (dt) => (MV && (MV.nev || MV.ne) && MV.tsl > 1 ? Math.min(0.5, dt * MV.tsl) : dt);   // 피치 엔진 관전: 경기 배속만큼 동작·몸 돌리기·카메라도 빠르게(실제 시간으로 그리면 10배속에서 선수 38%가 엉뚱한 쪽을 봄)
+  const gdt = (dt) => (MV && MV.rp && MV.rp.goal && !MV.rp.vx ? dt * (MV.rp.sp || 0.5) : MV && (MV.nev || MV.ne) && MV.tsl > 1 ? Math.min(0.5, dt * MV.tsl) : dt);   /* 골 리플레이: 동작도 슬로모션 속도로(12/06) */   // 피치 엔진 관전: 경기 배속만큼 동작·몸 돌리기·카메라도 빠르게(실제 시간으로 그리면 10배속에서 선수 38%가 엉뚱한 쪽을 봄)
   const pwSel = () => (MV && MV.nev ? '#nvp .pwrap' : '#pitchbox .pwrap');
   const L = 52.5, W = 34, GW = 3.66, GH = 2.44, BR = 0.22;                 // 실제 경기장 크기(105×68m). 게임 좌표 100×64 → 이 크기로 변환 (선수는 상대적으로 작아짐)
   const K = L / 35;                                                        // 시안(70×45)에서 커진 비율 — 경기장 주변 구조물 배치에 사용
@@ -8721,7 +8728,7 @@ const V3D = (() => {
   const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
   function place(r, gx, gy, vx, vy, dt, bx, by, extra, wantYaw) {      // wantYaw: 상황에 맞게 정한 몸 방향(없으면 이동 방향, 멈춰 있으면 공 쪽)
     const st = r.st, x = wx(gx), z = wz(gy), sp = Math.hypot(vx * WS, vy * WZ);
-    r.root.position.set(x, 0, z);
+    r.root.position.set(x, 0, z); if (st.dive > 0 && st.diveDz) r.root.position.z = wz(gy + st.diveDz * Math.sqrt(Math.max(0, Math.sin(clamp((.7 - st.dive) / .7, 0, 1) * Math.PI))));   // 다이빙: 공 쪽으로 몸이 날아갔다 돌아옴(12/06)
     const toBall = Math.atan2(wx(bx) - x, wz(by) - z), moveYaw = Math.atan2(vx * WS, vy * WZ);
     const yaw = wantYaw != null ? wantYaw : (sp < .6 ? toBall : moveYaw);
     { let dl = yaw - st.yaw; while (dl > Math.PI) dl -= Math.PI * 2; while (dl < -Math.PI) dl += Math.PI * 2;                                       // B7 회전 속도: 빠를수록 천천히, 민첩할수록 빨리
@@ -8780,8 +8787,8 @@ const V3D = (() => {
             if (tx != null) { r.st.kYaw = angTo(wx(c.x), wz(c.y), wx(tx), wz(ty)); r.st.kYT = act.k === 'shot' ? .6 : .4; } }
           if (act.k === 'shot' && act.sty) { const k2 = { volley: 'volley', chip: 'chip', curve: 'curve', knuckle: 'shot', drive: 'shot', low: 'shot', tap: 'pass', first: 'shot', overhead: 'volley' }[act.sty]; if (k2) r.st.kind = k2; if (act.sty === 'header') { r.st.kick = 0; r.st.head = .55; } } }
       }
-      if (act.k === 'shot' && (act.out === 'post' || (act.out === 'wide' && Math.abs((act.ty || 32) - 32) < 9 && (act.eh || 0) < 2.6)) && Math.random() < .6) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0]; if (gk) { gk.st.dive = .7; gk.st.diveH = act.eh || 1; gk.st.diveSide = ((act.ty || 32) > 32 ? 1 : -1) * (atkDir(act.s) > 0 ? 1 : -1); } }
-      if (act.k === 'shot' && (act.out === 'save' || act.out === 'goal')) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0];
+      if (act.k === 'shot' && !MV.ne && (act.out === 'post' || (act.out === 'wide' && Math.abs((act.ty || 32) - 32) < 9 && (act.eh || 0) < 2.6)) && Math.random() < .6) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0]; if (gk) { gk.st.dive = .7; gk.st.diveH = act.eh || 1; gk.st.diveSide = ((act.ty || 32) > 32 ? 1 : -1) * (atkDir(act.s) > 0 ? 1 : -1); } }
+      if (act.k === 'shot' && !MV.ne && (act.out === 'save' || act.out === 'goal')) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0];
         if (gk) { const ty = act.ty || 32, eh = act.eh == null ? 1 : act.eh, near = Math.abs(ty - 32) < 2.6 && act.out === 'save';
           if (near) { if (eh > 1.6) gk.st.catchHi = .6; else gk.st.catch = .6; } else { gk.st.dive = .7; gk.st.diveH = eh; gk.st.diveSide = (ty > 32 ? 1 : -1) * (atkDir(act.s) > 0 ? 1 : -1); } } }
       if (act.k === 'pass' && act.to) { const c = MV.pos[act.to.s] && MV.pos[act.to.s][act.to.i]; if (c) R.rmode = { s: act.to.s, i: act.to.i, m: recvMode(act.to.s, act.to.i, c) }; }
@@ -8793,6 +8800,12 @@ const V3D = (() => {
     { const ga = MV.gkAct; if (ga && ga !== R.lastGa) { R.lastGa = ga; const r = R.pl[ga.s] && R.pl[ga.s][0]; if (r) { if (ga.k === 'tip') r.st.tip = .6; else if (ga.k === 'punch') r.st.punch = .5; } } }
     R.lastLbl = MV.lbl; R.lastAct = act; if (MV.holder) R.lastHolder = MV.holder;
     const recv = act && act.k === 'pass' && act.to ? act.to : null;
+    { const gkDv = (o) => { const gk = R.pl[o.ds] && R.pl[o.ds][0]; if (!gk) return; const dy = o.dy || 0, eh = o.eh == null ? 1 : o.eh;   // 키퍼 반응(12/06): 몸 가까이 오면 잡는 자세, 옆으로 가면 그쪽으로 몸을 날림
+        if (Math.abs(dy) < 0.9) { gk.st.diveDz = 0; if (eh > 1.6) gk.st.catchHi = .6; else gk.st.catch = .6; return; }
+        gk.st.dive = .7; gk.st.diveH = eh; gk.st.diveSide = (dy > 0 ? 1 : -1) * (atkDir(o.s) > 0 ? 1 : -1); gk.st.diveDz = clamp(dy * .8, -2.6, 2.6); };
+      if (MV.gkDive && !rpA) { if ((MV.t || 0) - (MV.gkDive.t || 0) < 1.5) gkDv(MV.gkDive); MV.gkDive = null; }
+      if (rpA && MV.rp.f) { const F0 = MV.rp.f; if (R.dvO !== F0) { R.dvO = F0; R.dvD = {}; }   // 리플레이: 기록된 다이빙을 공이 닿기 직전에 다시
+        for (let j = 0; j < F0.length; j++) { const f = F0[j]; if (!f.dv || R.dvD[j]) continue; if (MV.rp.t >= Math.max(j, j + f.dv.tl * 10 - 3.2)) { R.dvD[j] = 1; gkDv(f.dv); } } } }
     let meR = null; const cele = MV.cele, hold = !act && !rpA && MV.holder ? MV.holder : null, sp0 = MV.sp, thr = sp0 && sp0.type === 'th' ? sp0 : (MV.ne && MV.neTh) || null;   // 피치 엔진 경기의 드로인 자세(12/05)
     const ballW = { x: wx(bx), z: wz(by) };
     for (const pre of ['m', 'o']) R.pl[pre].forEach((r, i) => {

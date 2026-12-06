@@ -8,7 +8,7 @@ const V3D = (() => {
   let R = null, raf = 0;
   let MV = null;                                                           // 그릴 화면 상태: 예전 경기 화면의 MV 또는 피치 엔진 관전(NEV)이 만든 같은 모양의 상태(mvNow)
   const mvGet = () => { try { return typeof mvNow === 'function' ? mvNow() : null; } catch (e) { return null; } };
-  const gdt = (dt) => (MV && (MV.nev || MV.ne) && MV.tsl > 1 ? Math.min(0.5, dt * MV.tsl) : dt);   // 피치 엔진 관전: 경기 배속만큼 동작·몸 돌리기·카메라도 빠르게(실제 시간으로 그리면 10배속에서 선수 38%가 엉뚱한 쪽을 봄)
+  const gdt = (dt) => (MV && MV.rp && MV.rp.goal && !MV.rp.vx ? dt * (MV.rp.sp || 0.5) : MV && (MV.nev || MV.ne) && MV.tsl > 1 ? Math.min(0.5, dt * MV.tsl) : dt);   /* 골 리플레이: 동작도 슬로모션 속도로(12/06) */   // 피치 엔진 관전: 경기 배속만큼 동작·몸 돌리기·카메라도 빠르게(실제 시간으로 그리면 10배속에서 선수 38%가 엉뚱한 쪽을 봄)
   const pwSel = () => (MV && MV.nev ? '#nvp .pwrap' : '#pitchbox .pwrap');
   const L = 52.5, W = 34, GW = 3.66, GH = 2.44, BR = 0.22;                 // 실제 경기장 크기(105×68m). 게임 좌표 100×64 → 이 크기로 변환 (선수는 상대적으로 작아짐)
   const K = L / 35;                                                        // 시안(70×45)에서 커진 비율 — 경기장 주변 구조물 배치에 사용
@@ -419,7 +419,7 @@ const V3D = (() => {
   const angLerp = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
   function place(r, gx, gy, vx, vy, dt, bx, by, extra, wantYaw) {      // wantYaw: 상황에 맞게 정한 몸 방향(없으면 이동 방향, 멈춰 있으면 공 쪽)
     const st = r.st, x = wx(gx), z = wz(gy), sp = Math.hypot(vx * WS, vy * WZ);
-    r.root.position.set(x, 0, z);
+    r.root.position.set(x, 0, z); if (st.dive > 0 && st.diveDz) r.root.position.z = wz(gy + st.diveDz * Math.sqrt(Math.max(0, Math.sin(clamp((.7 - st.dive) / .7, 0, 1) * Math.PI))));   // 다이빙: 공 쪽으로 몸이 날아갔다 돌아옴(12/06)
     const toBall = Math.atan2(wx(bx) - x, wz(by) - z), moveYaw = Math.atan2(vx * WS, vy * WZ);
     const yaw = wantYaw != null ? wantYaw : (sp < .6 ? toBall : moveYaw);
     { let dl = yaw - st.yaw; while (dl > Math.PI) dl -= Math.PI * 2; while (dl < -Math.PI) dl += Math.PI * 2;                                       // B7 회전 속도: 빠를수록 천천히, 민첩할수록 빨리
@@ -478,8 +478,8 @@ const V3D = (() => {
             if (tx != null) { r.st.kYaw = angTo(wx(c.x), wz(c.y), wx(tx), wz(ty)); r.st.kYT = act.k === 'shot' ? .6 : .4; } }
           if (act.k === 'shot' && act.sty) { const k2 = { volley: 'volley', chip: 'chip', curve: 'curve', knuckle: 'shot', drive: 'shot', low: 'shot', tap: 'pass', first: 'shot', overhead: 'volley' }[act.sty]; if (k2) r.st.kind = k2; if (act.sty === 'header') { r.st.kick = 0; r.st.head = .55; } } }
       }
-      if (act.k === 'shot' && (act.out === 'post' || (act.out === 'wide' && Math.abs((act.ty || 32) - 32) < 9 && (act.eh || 0) < 2.6)) && Math.random() < .6) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0]; if (gk) { gk.st.dive = .7; gk.st.diveH = act.eh || 1; gk.st.diveSide = ((act.ty || 32) > 32 ? 1 : -1) * (atkDir(act.s) > 0 ? 1 : -1); } }
-      if (act.k === 'shot' && (act.out === 'save' || act.out === 'goal')) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0];
+      if (act.k === 'shot' && !MV.ne && (act.out === 'post' || (act.out === 'wide' && Math.abs((act.ty || 32) - 32) < 9 && (act.eh || 0) < 2.6)) && Math.random() < .6) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0]; if (gk) { gk.st.dive = .7; gk.st.diveH = act.eh || 1; gk.st.diveSide = ((act.ty || 32) > 32 ? 1 : -1) * (atkDir(act.s) > 0 ? 1 : -1); } }
+      if (act.k === 'shot' && !MV.ne && (act.out === 'save' || act.out === 'goal')) { const ds = act.s === 'm' ? 'o' : 'm', gk = R.pl[ds] && R.pl[ds][0];
         if (gk) { const ty = act.ty || 32, eh = act.eh == null ? 1 : act.eh, near = Math.abs(ty - 32) < 2.6 && act.out === 'save';
           if (near) { if (eh > 1.6) gk.st.catchHi = .6; else gk.st.catch = .6; } else { gk.st.dive = .7; gk.st.diveH = eh; gk.st.diveSide = (ty > 32 ? 1 : -1) * (atkDir(act.s) > 0 ? 1 : -1); } } }
       if (act.k === 'pass' && act.to) { const c = MV.pos[act.to.s] && MV.pos[act.to.s][act.to.i]; if (c) R.rmode = { s: act.to.s, i: act.to.i, m: recvMode(act.to.s, act.to.i, c) }; }
@@ -491,6 +491,12 @@ const V3D = (() => {
     { const ga = MV.gkAct; if (ga && ga !== R.lastGa) { R.lastGa = ga; const r = R.pl[ga.s] && R.pl[ga.s][0]; if (r) { if (ga.k === 'tip') r.st.tip = .6; else if (ga.k === 'punch') r.st.punch = .5; } } }
     R.lastLbl = MV.lbl; R.lastAct = act; if (MV.holder) R.lastHolder = MV.holder;
     const recv = act && act.k === 'pass' && act.to ? act.to : null;
+    { const gkDv = (o) => { const gk = R.pl[o.ds] && R.pl[o.ds][0]; if (!gk) return; const dy = o.dy || 0, eh = o.eh == null ? 1 : o.eh;   // 키퍼 반응(12/06): 몸 가까이 오면 잡는 자세, 옆으로 가면 그쪽으로 몸을 날림
+        if (Math.abs(dy) < 0.9) { gk.st.diveDz = 0; if (eh > 1.6) gk.st.catchHi = .6; else gk.st.catch = .6; return; }
+        gk.st.dive = .7; gk.st.diveH = eh; gk.st.diveSide = (dy > 0 ? 1 : -1) * (atkDir(o.s) > 0 ? 1 : -1); gk.st.diveDz = clamp(dy * .8, -2.6, 2.6); };
+      if (MV.gkDive && !rpA) { if ((MV.t || 0) - (MV.gkDive.t || 0) < 1.5) gkDv(MV.gkDive); MV.gkDive = null; }
+      if (rpA && MV.rp.f) { const F0 = MV.rp.f; if (R.dvO !== F0) { R.dvO = F0; R.dvD = {}; }   // 리플레이: 기록된 다이빙을 공이 닿기 직전에 다시
+        for (let j = 0; j < F0.length; j++) { const f = F0[j]; if (!f.dv || R.dvD[j]) continue; if (MV.rp.t >= Math.max(j, j + f.dv.tl * 10 - 3.2)) { R.dvD[j] = 1; gkDv(f.dv); } } } }
     let meR = null; const cele = MV.cele, hold = !act && !rpA && MV.holder ? MV.holder : null, sp0 = MV.sp, thr = sp0 && sp0.type === 'th' ? sp0 : (MV.ne && MV.neTh) || null;   // 피치 엔진 경기의 드로인 자세(12/05)
     const ballW = { x: wx(bx), z: wz(by) };
     for (const pre of ['m', 'o']) R.pl[pre].forEach((r, i) => {

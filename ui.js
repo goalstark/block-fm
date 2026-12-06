@@ -2315,6 +2315,9 @@ function neCopy(M, rdt) {                                                       
   else if (P && P !== N.aP) { N.aP = P; const r = P.to, tx = P.tx != null ? P.tx : r ? r.x : null, ty = P.ty != null ? P.ty : r ? r.y : null;
     MV.act = { k: 'pass', s: pre(P.from.ti), from: pre(P.from.ti), to: r ? { s: pre(r.ti), i: idx(r) } : null, d0: tx != null ? Math.hypot(tx - P.ox, ty - P.oy) * sx : 10, cross: !!P.ck, hi: !!P.lofted, px: tx != null ? tx * sx : null, py: ty != null ? ty * sy : null }; kick = P.from; }
   else if (!P && !Sh) MV.act = null;
+  if (Sh && !Sh.dvShown && !N.auto && Math.abs(b.vx) > 0.5) { const gk = m.teams[1 - Sh.by.ti].ps[0], tl = gk && !gk.red ? (gk.x - b.x) / b.vx : -1;   // 키퍼 반응(12/06 대표님 "평범한 슈팅을 보고만 있어"): 공이 키퍼에 닿기 약 0.3초(경기 시간) 전에 공 가는 쪽으로 몸을 날림(결과는 엔진 그대로)
+    if (tl > 0 && tl < 0.32) {   /* 경기 시간 기준(3D 동작도 경기 배속으로 움직임): 다이빙 0.7초의 한가운데쯤 공이 도착 */ Sh.dvShown = 1; const yk = b.y + b.vy * tl, zk = Math.max(0, (b.z || 0) + (b.vz || 0) * tl - 4.9 * tl * tl);
+      if (Math.abs(yk - W / 2) < 5.2 && zk < 3) { MV.gkDive = { s: pre(Sh.by.ti), ds: pre(gk.ti), dy: (yk - gk.y) * sy, eh: Math.min(2.4, zk), t: MV.t || 0 }; N.dvP = Object.assign({ tl }, MV.gkDive); } } }   // 골문 근처로 가는 슛만(크게 빗나가는 공엔 안 날림)
   { const rs = m.restart, D = 1.5;   // 드로인: 예전 화면처럼 두 손으로 머리 위에 들었다가 던짐(3D 자세는 MV.neTh)
     if (rs && rs.kind === 'throw' && rs.taker && Math.hypot(rs.taker.x - b.x, rs.taker.y - b.y) < 1.6) MV.neTh = { type: 'th', s: pre(rs.ti), tk: idx(rs.taker), t: 0, dur: D };
     else if (P && P.kind === 'throw' && m.t - P.t < 0.6) MV.neTh = { type: 'th', s: pre(P.from.ti), tk: idx(P.from), t: D * (0.8 + (m.t - P.t) / 0.6 * 0.2), dur: D };
@@ -2420,7 +2423,7 @@ function neCeleStart(N, s, si, m) {
   const c = MV.pos[s] && MV.pos[s][si], cx = MV.ball.x > 50 ? 96.5 : 3.5, cy = c && c.y < 32 ? 2.5 : 61.5, far = typ === 'plane' || typ === 'knee' || typ === 'arms';
   let tx = cx, ty = cy; if (c) { const k = far ? 1 : 0.55, dx = (cx - c.x) * k, dy = (cy - c.y) * k, d = Math.hypot(dx, dy), lim = d > 36 ? 36 / d : 1; tx = c.x + dx * lim; ty = c.y + dy * lim; }   // 너무 멀면 36칸(약 4초)까지만 달림
   MV.cele = { s, si, t: 0, until: m.t + 20, typ, tx, ty, ne: true, hold: NE_CELE_T + (typ === 'knee' || typ === 'flip' ? 0.6 : 0) }; MV.act = null; MV.holder = null;
-  const F = N.rb || []; N.rpF = F.length > 20 ? F.slice(-58).map(f => ({ b: f.b.slice(), m: f.m.map(q => q && q.slice()), o: f.o.map(q => q && q.slice()) })) : null; }
+  const F = N.rb || []; N.rpF = F.length > 20 ? F.slice(-58).map(f => ({ b: f.b.slice(), m: f.m.map(q => q && q.slice()), o: f.o.map(q => q && q.slice()), dv: f.dv })) : null; }
 function neCeleStep(rdt) { const C = MV.cele, sc = MV.pos[C.s] && MV.pos[C.s][C.si], os = C.s === 'm' ? 'o' : 'm';
   const mv = (c, tx, ty, v) => { tx = clampN(tx, -1.5, 101.5); ty = clampN(ty, -1.5, 65.5); const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy); if (d < 0.25) { c.vx = c.vy = 0; return; } const st = Math.min(d, v * rdt); c.vx = dx / d * v; c.vy = dy / d * v; c.x += dx / d * st; c.y += dy / d * st; };
   if (sc) { const d = Math.hypot(C.tx - sc.x, C.ty - sc.y), sl = C.typ === 'knee' && d < 7; if (sl) C.sl = true; mv(sc, C.tx, C.ty, C.sl ? Math.max(1.5, d * 1.4) : 8.5); }   // 슬라이딩은 마지막 7칸을 미끄러지며 멈춤
@@ -2430,7 +2433,7 @@ function neCeleStep(rdt) { const C = MV.cele, sc = MV.pos[C.s] && MV.pos[C.s][C.
   (MV.pos[os] || []).forEach(c => { if (!c) return; c.vx *= Math.max(0, 1 - rdt * 2.5); c.vy *= Math.max(0, 1 - rdt * 2.5); c.x += c.vx * rdt; c.y += c.vy * rdt; }); }   // 상대: 천천히 멈춰 섬
 function neRec(N, gdt) {                                                                       // 리플레이용 기록: 경기 시간 0.1초마다 공·선수 위치(최근 9초)
   N.rbT = (N.rbT || 0) + gdt; if (N.rbT < 0.1) return; N.rbT = Math.min(0.1, N.rbT - 0.1);
-  const rb = N.rb || (N.rb = []); rb.push({ b: [MV.ball.x, MV.ball.y, MV.bz || 0], m: MV.pos.m.map(c => c ? [c.x, c.y] : null), o: MV.pos.o.map(c => c ? [c.x, c.y] : null) }); if (rb.length > 90) rb.shift(); }
+  const rb = N.rb || (N.rb = []); rb.push({ b: [MV.ball.x, MV.ball.y, MV.bz || 0], m: MV.pos.m.map(c => c ? [c.x, c.y] : null), o: MV.pos.o.map(c => c ? [c.x, c.y] : null), dv: N.dvP || undefined }); N.dvP = null;   /* dv: 키퍼 다이빙(리플레이에서도 같은 동작) */ if (rb.length > 90) rb.shift(); }
 function rpWipe() {                                                                            // 리플레이 시작·끝: 중계처럼 띠가 화면을 한 번 쓸고 지나감
   const host = document.querySelector('#match .pwrap') || document.querySelector('#match'); if (!host) return; const w = document.createElement('div'); w.className = 'rpwipe'; w.innerHTML = '<b>딱볼</b><span>REPLAY</span>'; host.appendChild(w); setTimeout(() => { w.remove(); }, 750); }
 // 경기 시계(12/06 대표님 "풋볼매니저 시계처럼"): 67:23 처럼 분:초, 추가시간은 45:00 옆에 +1:12
