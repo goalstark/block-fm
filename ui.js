@@ -2316,8 +2316,8 @@ function neCopy(M, rdt) {                                                       
     MV.act = { k: 'pass', s: pre(P.from.ti), from: pre(P.from.ti), to: r ? { s: pre(r.ti), i: idx(r) } : null, d0: tx != null ? Math.hypot(tx - P.ox, ty - P.oy) * sx : 10, cross: !!P.ck, hi: !!P.lofted, px: tx != null ? tx * sx : null, py: ty != null ? ty * sy : null }; kick = P.from; }
   else if (!P && !Sh) MV.act = null;
   if (Sh && !Sh.dvShown && !N.auto && Math.abs(b.vx) > 0.5) { const gk = m.teams[1 - Sh.by.ti].ps[0], tl = gk && !gk.red ? (gk.x - b.x) / b.vx : -1;   // 키퍼 반응(12/06 대표님 "평범한 슈팅을 보고만 있어"): 공이 키퍼에 닿기 약 0.3초(경기 시간) 전에 공 가는 쪽으로 몸을 날림(결과는 엔진 그대로)
-    if (tl > 0 && tl < 0.32) {   /* 경기 시간 기준(3D 동작도 경기 배속으로 움직임): 다이빙 0.7초의 한가운데쯤 공이 도착 */ Sh.dvShown = 1; const yk = b.y + b.vy * tl, zk = Math.max(0, (b.z || 0) + (b.vz || 0) * tl - 4.9 * tl * tl);
-      if (Math.abs(yk - W / 2) < 5.2 && zk < 3) { MV.gkDive = { s: pre(Sh.by.ti), ds: pre(gk.ti), dy: (yk - gk.y) * sy, eh: Math.min(2.4, zk), t: MV.t || 0 }; N.dvP = Object.assign({ tl }, MV.gkDive); } } }   // 골문 근처로 가는 슛만(크게 빗나가는 공엔 안 날림)
+    if (tl > 0 && tl < (Sh.pk ? 0.5 : 0.32)) {   /* 경기 시간 기준(3D 동작도 경기 배속으로 움직임): 다이빙 0.7초의 한가운데쯤 공이 도착. 페널티킥은 키퍼가 미리 고른 쪽으로 조금 더 일찍 */ Sh.dvShown = 1; const yk = Sh.pk ? W / 2 + (Sh.pkDive || 0) * 2.6 : b.y + b.vy * tl, zk = Math.max(0, (b.z || 0) + (b.vz || 0) * tl - 4.9 * tl * tl);
+      if (Sh.pk || (Math.abs(yk - W / 2) < 5.2 && zk < 3)) { MV.gkDive = { s: pre(Sh.by.ti), ds: pre(gk.ti), dy: (yk - gk.y) * sy, eh: Math.min(2.4, zk), t: MV.t || 0 }; N.dvP = Object.assign({ tl }, MV.gkDive); } } }   // 골문 근처로 가는 슛만(크게 빗나가는 공엔 안 날림)
   { const rs = m.restart, D = 1.5;   // 드로인: 예전 화면처럼 두 손으로 머리 위에 들었다가 던짐(3D 자세는 MV.neTh)
     if (rs && rs.kind === 'throw' && rs.taker && Math.hypot(rs.taker.x - b.x, rs.taker.y - b.y) < 1.6) MV.neTh = { type: 'th', s: pre(rs.ti), tk: idx(rs.taker), t: 0, dur: D };
     else if (P && P.kind === 'throw' && m.t - P.t < 0.6) MV.neTh = { type: 'th', s: pre(P.from.ti), tk: idx(P.from), t: D * (0.8 + (m.t - P.t) / 0.6 * 0.2), dur: D };
@@ -2386,6 +2386,7 @@ function neShScan(S2, m) { const t = m.t, both = (a, b) => { S2.w.hl.push([t - a
   const rs = m.restart; if (rs !== S2.rs) { S2.rs = rs; if (rs && m.teams[rs.ti]) { const L = m.L || 105, u = m.teams[rs.ti].dir > 0 ? m.ball.x / L * 100 : (L - m.ball.x) / L * 100, w = [t, (rs.until || t) + 5];
     if (rs.kind === 'pk') both(0, (rs.until || t) - t + 5); else { if (rs.kind === 'corner' || (rs.kind === 'fk' && u >= 60)) S2.w.hl.push(w); if (rs.kind === 'fk' && rs.direct && u >= 72) S2.w.key.push(w.slice()); } } }
   if (m.choice && !S2.ch) { S2.ch = 1; both(8, 3); } else if (!m.choice) S2.ch = 0;
+  if (m.pen && !S2.pen) { S2.pen = 1; both(1, 8); } else if (!m.pen && !m.pkA) S2.pen = 0;   /* 페널티킥: 선언 뒤 도움닫기부터 공이 들어갈 때까지 보여 줌 */
 }
 function neShRun(N, ms) { if (N.shOff || N.auto) return; let S2 = N.sh; if (!S2) { if ((N.shN = (N.shN || 0) + 1) > 60) { N.shOff = true; return; } S2 = N.sh = neShNew(N); } if (!S2) { N.shOff = true; return; }
   const s = S2.m, t0 = performance.now(), lt = N.m.t;

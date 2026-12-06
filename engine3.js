@@ -651,7 +651,22 @@
       if (!c.includes('퇴장') && u > 50 && R() < 0.3 && tmA.ps.some(r => !r.red && r !== att && hyp(r.x - att.x, r.y - att.y) < 12)) { say(`어드밴티지 — ${def.name} 반칙${c}`, 'fk'); give(att, false, 'adv'); def.tk = m.t + 2; return; }
       deadBall('fk', att.ti, att.x, att.y, `파울 ${def.name}${c}`, true);
     }
-    function penalty(ti) { m.addT += 60; const tm = m.teams[ti], k = tm.ps.filter(q => !q.red && !q.gk).sort((a, b) => A(b.p, 'FIN') + A(b.p, 'COM') - A(a.p, 'FIN') - A(a.p, 'COM'))[0]; const b = m.ball; b.x = X(tm, L - 11); b.y = W / 2; k.x = b.x - tm.dir * 1; k.y = W / 2; pvAll(); give(k, true); m.pen = { k, ti, until: m.t + 3 }; m.stats[ti].pk = (m.stats[ti].pk || 0) + 1; }
+    function penalty(ti) { m.addT += 60; const tm = m.teams[ti], k = tm.ps.filter(q => !q.red && !q.gk).sort((a, b) => A(b.p, 'FIN') + A(b.p, 'COM') - A(a.p, 'FIN') - A(a.p, 'COM'))[0]; const b = m.ball; b.x = X(tm, L - 11); b.y = W / 2; b.z = 0; b.vx = b.vy = b.vz = 0; k.x = b.x - tm.dir * 4.2; k.y = W / 2 - 1.4; k.vx = k.vy = 0; k.fx = tm.dir; k.fy = 0; pvAll(); give(k, true); b.owner = null; b.last = k; b.lastTeam = k.ti; b.x = X(tm, L - 11); b.y = W / 2; m.pen = { k, ti, until: m.t + 3, sx: k.x, sy: k.y };   /* 키커는 공 뒤 4.2m에서 기다렸다가 도움닫기(12/06) */ m.stats[ti].pk = (m.stats[ti].pk || 0) + 1; }
+    function pkRun(k, sx, sy, kickAt, dk) {                           // 페널티킥 도움닫기: 차기 0.9초 전부터 공으로 달려듦(그 전엔 제자리 대기)
+      const b = m.ball, f = clamp(1 - (kickAt - m.t) / 0.9, 0, 1), e = 0.35 * f + 0.65 * f * f, ex = b.x - dk * 0.55, ey = b.y - 0.3, x0 = k.x, y0 = k.y;
+      k.x = sx + (ex - sx) * e; k.y = sy + (ey - sy) * e; k.vx = (k.x - x0) / DT; k.vy = (k.y - y0) / DT; const dd = hyp(ex - sx, ey - sy) || 1; k.fx = (ex - sx) / dd; k.fy = (ey - sy) / dd; m.pv[k.ti]++;
+    }
+    function pkLaunch(k, gk, dk, res, side, dive, done) {              // 공을 실제로 골문까지 날림(결과는 penOutcome 그대로, 도착하면 done)
+      const b = m.ball, gx = b.x + dk * (res === 'save' ? 10.4 : 11), z1 = ((m.t * 7.31) % 1), ty = res === 'post' && side ? W / 2 + side * 3.6 : W / 2 + side * 2.6 + (res === 'miss' && side ? side * 2.2 : 0);   /* 선방은 키퍼 앞, 골대는 기둥(가운데면 크로스바)에서 멈춤 */
+      const tz = res === 'post' ? (side ? 1.0 : 2.44) : res === 'miss' ? (side ? 0.7 : 3.3) : res === 'save' ? 0.5 + z1 * 0.6 : side ? 0.3 + z1 * 1.5 : 1.1, d = hyp(gx - b.x, ty - b.y), T = d / 25;
+      b.owner = null; b.pass = null; b.last = k; b.lastTeam = k.ti; b.z = 0; b.vx = (gx - b.x) / T; b.vy = (ty - b.y) / T; b.vz = (tz + 4.9 * T * T) / T; b.cv = 0;
+      b.shot = { by: k, t: m.t, xg: 0.76, d: 11, mode: 'pk', pk: 1, pkDive: dive }; m.pkA = { k, gk, t0: m.t, T, el: 0, E: { x: gx, y: ty, z: tz }, done };
+    }
+    function pkTick() {                                                // 페널티킥 공이 날아가는 동안(다른 선수는 멈춤)
+      const a = m.pkA, b = m.ball, dt = Math.min(DT, a.T - a.el); a.el += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt - 4.9 * dt * dt); b.vz -= 9.8 * dt;   /* 도착 지점에서 정확히 멈춤(지나쳐 그물 뒤로 가지 않게) */
+      const k = a.k; k.vx *= 0.85; k.vy *= 0.85; k.x += k.vx * DT; k.y += k.vy * DT; m.pv[k.ti]++;
+      if (a.el >= a.T - 1e-6) { m.pkA = null; b.x = a.E.x; b.y = a.E.y; b.z = a.E.z; b.vz = 0; a.done(a); }
+    }
     function penOutcome(k, gk) {                                       // 페널티킥 한 번의 결과(차는 방향 vs 골키퍼가 고른 방향)
       const fz = (!m.so && m.pkForce) || {}; m.pkForce = null; const sides = [-1, 0, 1], side = fz.side != null ? fz.side : R() < 0.42 ? -1 : R() < 0.73 ? 1 : 0, read = (A(gk.p, 'REF') + A(gk.p, 'DEC') - A(k.p, 'COM') - A(k.p, 'FIN') / 2) / 600, nerve = m.so ? (1 - A(k.p, 'COM') / 100) * 0.06 : 0;
       const dive = fz.dive != null ? fz.dive : R() < 0.33 + read ? side : sides.filter(x => x !== side)[R() < 0.85 ? 0 : 1];
@@ -661,41 +676,46 @@
     }
     function startShootout() {                                         // 승부차기: 5명씩 번갈아, 이후 서든데스(지친 정도·침착성 반영)
       const order = m.teams.map(t2 => t2.ps.filter(q => !q.red && !q.gk).sort((a, c) => A(c.p, 'FIN') + A(c.p, 'COM') * 1.2 - A(a.p, 'FIN') - A(a.p, 'COM') * 1.2).concat(t2.ps.filter(q => q.gk && !q.red)));
-      const first = R() < 0.5 ? 0 : 1; m.so = { order, n: [0, 0], g: [0, 0], turn: first, first, next: m.t + 4, hist: [[], []] }; m.ball.owner = null; m.ball.shot = m.ball.pass = null;
+      const first = R() < 0.5 ? 0 : 1; m.so = { order, n: [0, 0], g: [0, 0], turn: first, first, next: m.t + 4, hist: [[], []] }; m.ball.owner = null; m.ball.shot = m.ball.pass = null; m.ball.x = L / 2; m.ball.y = W / 2; m.ball.z = 0; m.ball.vx = m.ball.vy = m.ball.vz = 0;
       say(`연장 종료 ${m.score[0]} : ${m.score[1]} — 승부차기 (${m.teams[first].name} 먼저)`, 'ht');
-      m.teams.forEach(t2 => t2.ps.forEach((q, i) => { if (q.red) return; q.x = L / 2 + (t2.ti ? 3 : -3) + (i % 3); q.y = W / 2 - 6 + (i % 6) * 2; q.vx = q.vy = 0; })); pvAll();
+      m.teams.forEach(t2 => t2.ps.forEach((q, i) => { if (q.red) return; q.x = q.soX = L / 2 + (t2.ti ? 3 : -3) + (i % 3); q.y = q.soY = W / 2 - 6 + (i % 6) * 2; q.vx = q.vy = 0; })); pvAll();
     }
     function soStep() {
       const so = m.so; if (m.t < so.next) return; const ti = so.turn, tm = m.teams[ti], gk = opp(ti).ps.find(q => q.gk && !q.red) || opp(ti).ps.find(q => !q.red), ord = so.order[ti], k = ord[so.n[ti] % ord.length];
-      const b = m.ball, gx = X(m.teams[0], L); b.x = gx - 11; b.y = W / 2; b.z = 0; k.x = b.x - 1.2; k.y = W / 2; gk.x = gx - 0.5; gk.y = W / 2; pvAll();
+      const b = m.ball, gx = X(m.teams[0], L), dk = gx > L / 2 ? 1 : -1;   // 골문 쪽 방향(연장 뒤엔 진영이 바뀌어 있어 예전엔 공이 경기장 밖 -11m에 놓였음)
+      if (!so.set) { so.set = 1; m.teams.forEach(t2 => t2.ps.forEach(q => { if (q !== k && q !== gk && !q.red && q.soX != null) { q.x = q.soX; q.y = q.soY; q.vx = q.vy = 0; } })); b.owner = null; b.shot = b.pass = null; b.x = gx - dk * 11; b.y = W / 2; b.z = 0; b.vx = b.vy = b.vz = 0; k.x = b.x - dk * 4.2; k.y = W / 2 - 1.4; k.vx = k.vy = 0; k.fx = dk; k.fy = 0; gk.x = gx - dk * 0.5; gk.y = W / 2; gk.vx = gk.vy = 0; pvAll(); so.sx = k.x; so.sy = k.y; so.kickAt = m.t + 1.8; return; }
+      if (m.t < so.kickAt) { pkRun(k, so.sx, so.sy, so.kickAt, dk); return; } so.set = 0;
       const o = penOutcome(k, gk); so.n[ti]++; if (o.res === 'goal') so.g[ti]++; so.hist[ti].push(o.res === 'goal' ? 'O' : 'X');
       say(`승부차기 ${so.n[ti]}번째 — ${k.name}: ${o.res === 'goal' ? '성공' : o.res === 'save' ? gk.name + ' 선방' : o.res === 'post' ? '골대' : '실축'} (${o.txt}) · ${m.teams[0].name} ${so.g[0]} : ${so.g[1]} ${m.teams[1].name}`, o.res === 'goal' ? 'goal' : 'save');
       const a = so.n[0], c = so.n[1], left = (x) => Math.max(0, 5 - so.n[x]); let done = false;
       if (a <= 5 && c <= 5) { if (so.g[0] + left(0) < so.g[1] || so.g[1] + left(1) < so.g[0]) done = true; if (a === 5 && c === 5 && so.g[0] !== so.g[1]) done = true; }
       else if (a === c && so.g[0] !== so.g[1]) done = true;
-      if (done) { const w = so.g[0] > so.g[1] ? 0 : 1; m.over = true; m.soWin = w; say(`승부차기 ${so.g[0]} : ${so.g[1]} — ${m.teams[w].name} 승리 (${m.teams[0].name} ${m.score[0]} : ${m.score[1]} ${m.teams[1].name})`, 'ft'); return; }
-      so.turn = 1 - ti; so.next = m.t + 5;
+      pkLaunch(k, gk, dk, o.res, o.side, o.dive, () => { b.shot = null; b.vx = b.vy = 0; b.z = 0; b.x = gx + dk * (o.res === 'goal' ? 1.2 : o.res === 'save' ? -1.8 : 2.5); if (o.res === 'save') b.y = W / 2 + o.dive * 1.5;
+        if (done) { const w = so.g[0] > so.g[1] ? 0 : 1; m.over = true; m.soWin = w; say(`승부차기 ${so.g[0]} : ${so.g[1]} — ${m.teams[w].name} 승리 (${m.teams[0].name} ${m.score[0]} : ${m.score[1]} ${m.teams[1].name})`, 'ft'); return; }
+        so.turn = 1 - ti; so.next = m.t + 2.6; });
     }
     function penKick(k) {                                              // 페널티킥: 차는 방향(왼·가운데·오른) vs 골키퍼가 미리 고른 쪽
       const tm = m.teams[k.ti], gk = opp(k.ti).ps[0], b = m.ball, g = goalOf(tm), o = penOutcome(k, gk), res = o.res, side = o.side, dive = o.dive;
       m.stats[k.ti].sh++; m.stats[k.ti].xg += 0.76; m.stats[k.ti].sot += res === 'goal' || res === 'save' ? 1 : 0;
       const ty = W / 2 + side * 2.6; say(`${k.name} 페널티킥 — ${side < 0 ? '왼쪽' : side > 0 ? '오른쪽' : '가운데'}, 골키퍼는 ${dive < 0 ? '왼쪽' : dive > 0 ? '오른쪽' : '가운데'}`, 'pk');
+      pkLaunch(k, gk, tm.dir, res, side, dive, (a) => penDone(k, gk, tm, g, res, res === 'post' ? a.E.y : ty)); }
+    function penDone(k, gk, tm, g, res, ty) { const b = m.ball;
       if (res === 'goal') { b.x = g.x; b.y = ty; b.shot = { by: k, t: m.t, xg: 0.76, d: 11 }; m.pkGoal = true; goal(k.ti); return; }
-      if (res === 'save') { m.stats[gk.ti].sv++; say(`${gk.name} 페널티킥 선방!`, 'save'); if (R() < 0.45) { give(gk, true, 'save'); gk.hands = m.t + 6; gk.rs = 'gkHand'; gk.dec = 1.5; } else { b.owner = null; b.x = gk.x; b.y = gk.y; b.vx = -tm.dir * (4 + R() * 6); b.vy = gauss() * 6; b.vz = 1; b.last = gk; b.lastTeam = gk.ti; b.pass = null; b.shot = null; } return; }
-      say(res === 'post' ? `${k.name} 실축 — 골대!` : `${k.name} 실축 — 골대를 벗어남`, 'miss'); b.owner = null; b.shot = null; b.pass = null; b.last = k; b.lastTeam = k.ti; if (res === 'post') { b.x = X(tm, L - 0.5); b.y = ty; b.vx = -tm.dir * 8; b.vy = gauss() * 5; b.vz = 1; } else deadBall('gk', gk.ti, X(opp(k.ti), 5.5), W / 2, null); }
+      if (res === 'save') { m.stats[gk.ti].sv++; say(`${gk.name} 페널티킥 선방!`, 'save'); if (R() < 0.45) { b.shot = null; give(gk, true, 'save'); gk.hands = m.t + 6; gk.rs = 'gkHand'; gk.dec = 1.5; } else { b.owner = null; b.x = gk.x; b.y = ty; b.vx = -tm.dir * (4 + R() * 6); b.vy = gauss() * 6; b.vz = 1; b.last = gk; b.lastTeam = gk.ti; b.pass = null; b.shot = null; } return; }
+      say(res === 'post' ? `${k.name} 실축 — 골대!` : `${k.name} 실축 — 골대를 벗어남`, 'miss'); b.owner = null; b.shot = null; b.pass = null; b.last = k; b.lastTeam = k.ti; if (res === 'post') { b.x = X(tm, L - 0.5); b.y = ty; b.z = 2.2; b.vx = -tm.dir * 8; b.vy = gauss() * 5; b.vz = 1; } else deadBall('gk', gk.ti, X(opp(k.ti), 5.5), W / 2, null); }
 
     // ---------- 메인 루프 ----------
     m.step = function () {
       if (m.over) return; if (m.choice || m.htWait) return; m.t += DT;
       if (m.cnrQ && (m.cnrClr ? m.t > m.cnrClr.t : !(m.restart && m.restart.kind === 'corner'))) { m.cnrQ.cnr = null; m.cnrQ = null; m.cnrClr = null; }   // 코너킥 자리 선택은 찬 뒤 3초까지만(전반 종료 등으로 코너킥이 없어져도 풀림)
       aiCoach(); if (m.meIn && !m.meIn.done && m.minute() >= m.meIn.from && (m.restart || m.goalPause)) meEnter();
-      if (m.so) { soStep(); return; }
+      if (m.so) { if (m.pkA) pkTick(); else soStep(); return; }
       const b = m.ball;
       if (m.goalPause) { m.clock += DT; if (m.t < m.goalPause) { m.teams.forEach(t2 => t2.ps.forEach(q => { if (!q.red) { const [tx, ty] = m.goalPause - m.t < 40 ? koSpot(t2, q, m.nextKick) : targetOf(q); moveTo(q, tx, ty, false); } })); return; } m.goalPause = 0; kickoffPos(m.nextKick); return; }   // 골 뒤: 남은 40초는 킥오프 자리로 걸어가서 섬(갑자기 순간 정렬하지 않게)
       m.clock += DT;
       if (m.clock >= halfLen() * 60 && !m.addN) { m.addN = clamp(Math.round((m.addT * 0.75 + (m.half === 2 ? 30 + R() * 45 : R() * 25)) / 60), m.half > 2 ? 0 : 1, m.half === 2 ? 10 : m.half > 2 ? 3 : 6); m.stopAt = halfLen() * 60 + m.addN * 60 + R() * 25; if (m.addN) say(`추가시간 ${m.addN}분`, 'add'); }   // 추가시간: 골·교체·부상·카드로 쌓인 시간
-      if (m.half === 1 && m.clock >= m.stopAt && !b.shot) { m.addN = 0; m.addT = 20; m.half = 2; m.clock = 0; say(`전반 종료 ${m.score[0]} : ${m.score[1]}`, 'ht'); if (opts.onHalfTime) { m.htWait = true; opts.onHalfTime(m); } m.teams.forEach(t2 => t2.dir *= -1); m.stopAt = 1e9; kickoffPos(1); m.pause = 2; return; }
-      if (m.half >= 2 && m.clock >= m.stopAt && !b.shot) { const ag = opts.agg || [0, 0], draw = m.score[0] + ag[0] === m.score[1] + ag[1];   // 2차전이면 1차전 포함 합계로 판단(원정 다득점 없음)
+      if (m.half === 1 && m.clock >= m.stopAt && !b.shot && !m.pen && !m.pkA) { m.addN = 0; m.addT = 20; m.half = 2; m.clock = 0; say(`전반 종료 ${m.score[0]} : ${m.score[1]}`, 'ht'); if (opts.onHalfTime) { m.htWait = true; opts.onHalfTime(m); } m.teams.forEach(t2 => t2.dir *= -1); m.stopAt = 1e9; kickoffPos(1); m.pause = 2; return; }
+      if (m.half >= 2 && m.clock >= m.stopAt && !b.shot && !m.pen && !m.pkA) { const ag = opts.agg || [0, 0], draw = m.score[0] + ag[0] === m.score[1] + ag[1];   // 2차전이면 1차전 포함 합계로 판단(원정 다득점 없음)
         if (opts.ko && draw && m.half === 2) { say(`정규시간 종료 ${m.score[0]} : ${m.score[1]} — 연장전`, 'ht'); m.half = 3; m.clock = 0; m.addN = 0; m.addT = 10; m.stopAt = 1e9; m.teams.forEach(t2 => t2.dir *= -1); kickoffPos(R() < 0.5 ? 0 : 1); m.pause = 4; return; }
         if (opts.ko && m.half === 3) { say('연장 전반 종료', 'ht'); m.half = 4; m.clock = 0; m.addN = 0; m.addT = 10; m.stopAt = 1e9; m.teams.forEach(t2 => t2.dir *= -1); kickoffPos(1 - m.kickTeam); m.pause = 3; return; }
         if (opts.ko && draw && m.half === 4) { startShootout(); return; }
@@ -704,11 +724,13 @@
       if (b.owner) m.possT[b.owner.ti] += DT;
       m.teams.forEach(t2 => { if (b.owner && b.owner.ti === t2.ti) { if (U(t2, b.owner.x) > 62) t2.atkT += DT; } else if (b.owner || b.shot) t2.atkT = 0; });   // 상대 진영에서 공을 돌린 시간(안 풀리면 드리블·중거리 슛이 늘어남)
       if (((m.t * 20) | 0) % 20 === 0) m.teams.forEach(t2 => t2.ps.forEach(q => { if (q.red) return; const u = clamp(U(t2, q.x) / L, 0, 0.999), v = clamp(q.y / W, 0, 0.999); stOf(q).heat[((v * 6) | 0) * 10 + ((u * 10) | 0)]++; }));   // 히트맵(1초마다, 공격 방향 기준 10×6)
+      if (m.pkA) { pkTick(); return; }
       if (m.restart) { doRestart(); return; }
       if (m.pen) { const pk = m.pen; m.teams.forEach(t2 => t2.ps.forEach(q => { if (q.red || q === pk.k || q.gk) return; const tm2 = m.teams[pk.ti]; const ux = U(tm2, q.x); let tx = q.x; if (ux > 86) tx = X(tm2, 84.5); moveTo(q, tx, q.y, false); })); if (!pk.asked && (opts.onChoice || opts.autoMe)) { pk.asked = true; const gk0 = opp(pk.ti).ps.find(o => o.gk && !o.red), dirs = [[-1, '왼쪽'], [0, '가운데'], [1, '오른쪽']]; let ch = null, who = null;
           if (pk.k.me) { who = pk.k; ch = dirs.map(([v, n]) => ({ id: 's' + v, n: `${n}${v ? ' 구석' : '(파넨카)'}`, p: v ? 0.75 : 0.6, op: { k: 'pkSide', v } })); m.meKind = '페널티킥'; }
           else if (gk0 && gk0.me) { who = gk0; ch = dirs.map(([v, n]) => ({ id: 'd' + v, n: v ? `${n}으로 몸 날리기` : '가운데 버티기', p: 0.3, op: { k: 'pkDive', v } })); starPf(gk0, ch); m.meKind = '키퍼 · 페널티킥'; }
           if (ch) { m.meN = (m.meN || 0) + 1; if (opts.onChoice) { m.choice = { q: who, list: ch }; opts.onChoice(m, ch); return; } doOption(who, opts.autoMe(ch).op); } }
+        { const gk1 = opp(pk.ti).ps.find(o => o.gk && !o.red), tmK = m.teams[pk.ti]; if (gk1) moveTo(gk1, X(tmK, L - 0.4), W / 2, false); if (m.t <= pk.until) pkRun(pk.k, pk.sx, pk.sy, pk.until, tmK.dir); }   // 키퍼는 골라인, 키커는 도움닫기
         if (m.t > pk.until) { m.pen = null; penKick(pk.k); } return; }
       const own = b.owner;
       // 공 없는 선수: 목표 위치 + 역할(압박·지원·침투)
