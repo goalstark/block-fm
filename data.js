@@ -19,7 +19,7 @@ const EU = {
 // 나라 설정. cal: E=8월~5월, S=3월~11월 / cont: 대륙 / slots: 대륙대회 출전 수
 // l1/l2: id, 이름, 팀 수, 회전 수, 평균 전력, 전력 폭
 const COUNTRIES = {
- KOR:{ name:'한국', cont:'AS', cal:'S', cup:'코리아컵', slots:3, swap:{auto:1,po:true}, l1:{id:'K1',name:'K리그1',n:14,rounds:2,games:38,mean:66,spread:10,split:true}, l2:{id:'K2',name:'K리그2',n:15,rounds:2,games:36,mean:57,spread:6} },
+ KOR:{ name:'대한민국', cont:'AS', cal:'S', cup:'코리아컵', slots:3, swap:{auto:1,po:true}, l1:{id:'K1',name:'K리그1',n:14,rounds:2,games:38,mean:66,spread:10,split:true}, l2:{id:'K2',name:'K리그2',n:15,rounds:2,games:36,mean:57,spread:6} },
  ENG:{ name:'잉글랜드', cont:'EU', cal:'E', cup:'잉글랜드 컵', slots:4, swap:{auto:2,po:true}, l1:{id:'ENG',name:'잉글랜드 1부',n:20,rounds:2,mean:73,spread:12}, l2:{id:'ENG2',name:'잉글랜드 2부',n:24,rounds:2,mean:62,spread:8} },
  ESP:{ name:'스페인', cont:'EU', cal:'E', cup:'스페인 컵', slots:4, swap:{auto:2,po:true}, l1:{id:'ESP',name:'스페인 1부',n:20,rounds:2,mean:71,spread:12}, l2:{id:'ESP2',name:'스페인 2부',n:22,rounds:2,mean:60,spread:8} },
  ITA:{ name:'이탈리아', cont:'EU', cal:'E', cup:'이탈리아 컵', slots:4, swap:{auto:2,po:true}, l1:{id:'ITA',name:'이탈리아 1부',n:20,rounds:2,mean:70,spread:12}, l2:{id:'ITA2',name:'이탈리아 2부',n:20,rounds:2,mean:59,spread:8} },
@@ -98,7 +98,7 @@ const HS_SUF = ['고','공고','상고','제일고','중앙고','체육고','정
 const UN_SUF = ['대','체육대','공과대','국제대','교육대','과학대'];
 const COLS = [['#1E4FA3','#F2F2F2'],['#C8202F','#F2F2F2'],['#1F7A3A','#F2F2F2'],['#F2C230','#1A1A1A'],['#1A1A1A','#F2F2F2'],['#5B2A86','#F2F2F2'],['#E8741A','#1A1A1A'],['#5BB2E6','#1A1A1A'],['#8B1E2D','#F2C230'],['#C8202F','#1A1A1A'],['#1F7A3A','#F2C230'],['#F2F2F2','#1E4FA3']];
 // 국적
-const NAT_KO = { KOR:'한국',JPN:'일본',CHN:'중국',AUS:'호주',IRN:'이란',SAU:'사우디',ENG:'잉글랜드',ESP:'스페인',ITA:'이탈리아',GER:'독일',FRA:'프랑스',NED:'네덜란드',POR:'포르투갈',BEL:'벨기에',CRO:'크로아티아',SRB:'세르비아',DEN:'덴마크',SUI:'스위스',BRA:'브라질',ARG:'아르헨티나',URU:'우루과이',COL:'콜롬비아',USA:'미국',MEX:'멕시코',SEN:'세네갈',NGA:'나이지리아',MAR:'모로코',EGY:'이집트',GHA:'가나',CIV:'코트디부아르',SCO:'스코틀랜드',QAT:'카타르',VNM:'베트남',RSA:'남아공',TUR:'튀르키예',AUT:'오스트리아' };
+const NAT_KO = { KOR:'대한민국',JPN:'일본',CHN:'중국',AUS:'호주',IRN:'이란',SAU:'사우디',ENG:'잉글랜드',ESP:'스페인',ITA:'이탈리아',GER:'독일',FRA:'프랑스',NED:'네덜란드',POR:'포르투갈',BEL:'벨기에',CRO:'크로아티아',SRB:'세르비아',DEN:'덴마크',SUI:'스위스',BRA:'브라질',ARG:'아르헨티나',URU:'우루과이',COL:'콜롬비아',USA:'미국',MEX:'멕시코',SEN:'세네갈',NGA:'나이지리아',MAR:'모로코',EGY:'이집트',GHA:'가나',CIV:'코트디부아르',SCO:'스코틀랜드',QAT:'카타르',VNM:'베트남',RSA:'남아공',TUR:'튀르키예',AUT:'오스트리아' };
 const FLAG = {KOR:'🇰🇷',JPN:'🇯🇵',CHN:'🇨🇳',AUS:'🇦🇺',IRN:'🇮🇷',SAU:'🇸🇦',ESP:'🇪🇸',ITA:'🇮🇹',GER:'🇩🇪',FRA:'🇫🇷',NED:'🇳🇱',POR:'🇵🇹',BEL:'🇧🇪',CRO:'🇭🇷',SRB:'🇷🇸',DEN:'🇩🇰',SUI:'🇨🇭',BRA:'🇧🇷',ARG:'🇦🇷',URU:'🇺🇾',COL:'🇨🇴',USA:'🇺🇸',MEX:'🇲🇽',SEN:'🇸🇳',NGA:'🇳🇬',MAR:'🇲🇦',EGY:'🇪🇬',GHA:'🇬🇭',CIV:'🇨🇮',TUR:'🇹🇷',AUT:'🇦🇹',SCO:'🏴󠁧󠁢󠁳󠁣󠁴󠁿',QAT:'🇶🇦',VNM:'🇻🇳',RSA:'🇿🇦',ENG:'🏴󠁧󠁢󠁥󠁮󠁧󠁿'};
 const NAT_CODES = Object.keys(NAT_KO);
 const FOREIGN = ['BRA','BRA','ARG','FRA','ESP','ITA','GER','ENG','NED','POR','BEL','CRO','SRB','DEN','SUI','URU','COL','USA','SEN','NGA','MAR','EGY','GHA','CIV','JPN','KOR','AUS','MEX','CHN','IRN'];

@@ -23,7 +23,7 @@ const iga = (n) => n + (jong(n)?'이':'가'), eul = (n) => n + (jong(n)?'을':'�
 const clamp = (x,a,b) => Math.max(a, Math.min(b, x));
 const WCN = { ARG:[0,0,84], FRA:[0,0,84], ESP:[0,0,84], ENG:[0,0,83], BRA:[0,0,83], POR:[0,0,82], NED:[0,0,81], GER:[0,0,81], BEL:[0,0,79], CRO:[0,0,78], URU:[0,0,78], COL:[0,0,77], MAR:[0,0,77], JPN:[0,0,76], USA:[0,0,76], MEX:[0,0,75], SUI:[0,0,75], SEN:[0,0,75], KOR:[0,0,74], AUT:[0,0,74], TUR:[0,0,74], NOR:['노르웨이','🇳🇴',74,'N'], ECU:['에콰도르','🇪🇨',73,'L'], SWE:['스웨덴','🇸🇪',72,'N'], IRN:[0,0,71], CIV:[0,0,71], CAN:['캐나다','🇨🇦',71,'N'], AUS:[0,0,70], EGY:[0,0,70], SCO:[0,0,70], ALG:['알제리','🇩🇿',70,'A'], PAR:['파라과이','🇵🇾',69,'L'], TUN:['튀니지','🇹🇳',69,'A'], GHA:[0,0,68], SAU:[0,0,67], QAT:[0,0,66], PAN:['파나마','🇵🇦',66,'L'], UZB:['우즈베키스탄','🇺🇿',66,'A'], JOR:['요르단','🇯🇴',64,'A'], RSA:[0,0,64], NZL:['뉴질랜드','🇳🇿',62,'N'], CZE:['체코','🇨🇿',71,'N'], BIH:['보스니아','🇧🇦',69,'N'], HAI:['아이티','🇭🇹',62,'F'], CUW:['퀴라소','🇨🇼',61,'L'], CPV:['카보베르데','🇨🇻',64,'F'], IRQ:['이라크','🇮🇶',65,'A'], COD:['콩고민주공화국','🇨🇩',66,'F'] };
 const WCCOL = { KOR:['#CD2E3A','#FFFFFF'], BRA:['#F7D117','#009739'], ARG:['#75AADB','#FFFFFF'], FRA:['#1F3A93','#FFFFFF'], ESP:['#C60B1E','#F1BF00'], ENG:['#F3F3F3','#1F3A93'], GER:['#F3F3F3','#222222'], ITA:['#1F6FD0','#FFFFFF'], NED:['#F36C21','#FFFFFF'], POR:['#B01E2A','#0B6B3A'], JPN:['#1F3A93','#FFFFFF'], USA:['#1F3A93','#C8102E'], MEX:['#0B6B3A','#C8102E'], BEL:['#C8102E','#111111'], CRO:['#E11B22','#FFFFFF'], URU:['#7EB6E8','#111111'], COL:['#F7D117','#1F3A93'], MAR:['#C1272D','#0B6B3A'], SEN:['#0B8F4D','#F7D117'], NGA:['#0B8F4D','#FFFFFF'], CAN:['#D52B1E','#FFFFFF'], AUS:['#F7D117','#0B6B3A'] };
-const NATK = (c) => (DD.FLAG[c] || (WCN[c] && WCN[c][1]) ? (DD.FLAG[c] || WCN[c][1]) + ' ' : '') + (DD.NAT_KO[c] || (WCN[c] && WCN[c][0]) || c);
+const NATK = (c) => DD.NAT_KO[c] || (WCN[c] && WCN[c][0]) || c;   // 12/06 대표님: 국기 이모지(KR 등 글자로 보임) 빼고 나라 이름만
 
 // ----- 이름 / 선수 / 클럽 -----
 function nameFor(nat) {
@@ -300,7 +300,7 @@ function applyStats(club, starters, bench, gF, gA, evs, key, cards, neR) {
   for (const e of evs) { if (e.og) continue; if (!neR && rs[e.sc.id]!==undefined) rs[e.sc.id] += 1.05; e.sc[key].g++; if (e.as) { e.as[key].as++; if (!neR && rs[e.as.id]!==undefined) rs[e.as.id] += 0.6; } }   // 자책골은 득점 기록 없음
   for (const id in rs) { const p = G.players[id]; const r = clamp(rs[id],4,10); p[key].rs += r; p.form = clamp(p.form*0.8 + r*0.2, 4, 9); }
   for (const p of starters) {
-    if (rnd() < 0.006 * (1 - 0.07*mgrFx(club,'fit'))) { p.inj = Math.max(1, Math.round(pick([3,5,7,10,14,21,30,45,70]) * (1 - 0.08*mgrFx(club,'med')))); if (club.kind==='pro' && p.ovr >= club.strength+2 && !p.me) addNews('injury', `${club.name}의 ${iga(p.name)} 부상으로 ${p.inj}일 결장합니다.`, p.ovr>=75); }
+    if (rnd() < 0.006 * (1 - 0.07*mgrFx(club,'fit')) * (p.me ? meInjK(p) : 1)) { p.inj = Math.max(1, Math.round(pick([3,5,7,10,14,21,30,45,70]) * (1 - 0.08*mgrFx(club,'med')))); if (club.kind==='pro' && p.ovr >= club.strength+2 && !p.me) addNews('injury', `${club.name}의 ${iga(p.name)} 부상으로 ${p.inj}일 결장합니다.`, p.ovr>=75); }
     if (!cards) { if (rnd() < 0.07) { p[key].y++; giveCard(p, 'y', scp); } if (rnd() < 0.004) { p[key].r++; giveCard(p, 'r', scp); } }
   }
   if (cards) { const ids = new Set(starters.concat(bench).map(p => p.id)); for (const x of cards) { const p = x.p; if (!p || !ids.has(p.id)) continue; if (x.t === 'yc') { p[key].y++; giveCard(p, 'y', scp); } else if (x.t === 'rc') { p[key].r++; giveCard(p, 'r', scp, !!x.second); } } }
@@ -630,7 +630,7 @@ function legendCheck(p) {
   let best = null; for (const id in by) { const o = by[id]; if (!best || o.a > best.a) best = Object.assign({ id: +id }, o); }
   if (!best) return null; const c = G.clubs[best.id]; if (!c || c.kind !== 'pro') return null;
   const peak = Math.max(p.ovr || 0, p.peak || 0), isLeg = p.me ? (best.a >= 100 || best.s >= 5) : (best.a >= 180 && peak >= 74);
-  if (!isLeg) return null; const used = new Set((c.legends || []).map(x => x.no)), no = [10, 7, 9, 11, 8, 17, 23, 14, 20, 5, 4, 6, 3, 19, 21].find(n => !used.has(n)) || ri(24, 99);
+  if (!isLeg) return null; const used = new Set((c.legends || []).map(x => x.no)), no = (p.me && p.num && !used.has(p.num)) ? p.num : [10, 7, 9, 11, 8, 17, 23, 14, 20, 5, 4, 6, 3, 19, 21].find(n => !used.has(n)) || ri(24, 99);
   (c.legends = c.legends || []).push({ name: p.name, no, a: best.a, g: best.g, s: best.s, y: dateOf(G.day).y, me: !!p.me, sub: p.sub }); if (c.legends.length > 12) c.legends.shift();
   addNews(p.me ? 'me' : 'retire', `🏛️ ${c.name}, ${p.name}의 등번호 ${no}번 영구결번 — 구단 통산 ${best.a}경기 ${best.g}골`, true, p.me ? { me: true } : undefined);
   return { club: c.id, clubName: c.name, no, a: best.a, g: best.g, s: best.s };
@@ -642,7 +642,8 @@ function seasonCardMake(lg, tb) {
   if (G.mode === 'mgr') { const g = G.mgr; G.seasonCard = { mgr: 1, season, lg: lg.name, club: mc.name, rank, n: tb.length, target: g.target, w: T.w, d: T.d, l: T.l, gf: T.gf, ga: T.ga, pts: T.pts, troph: (g.trophies || []).filter(x => x.season === season).map(x => x.name), board: Math.round(g.board), fans: Math.round(g.fans || 0), aw };
     const top = mc.pl.map(id => G.players[id]).filter(p => p && p.st).sort((a, b) => b.st.g - a.st.g)[0]; if (top) G.seasonCard.top = [top.name, top.st.g]; return; }
   const s = m.st || {}, h0 = (m.ovrH || []).find(x => x[0] >= G.day - 380) || [0, m.ovr];
-  G.seasonCard = { season, lg: lg.name, club: mc.name, rank, n: tb.length, a: s.a || 0, s: s.s || 0, g: s.g || 0, as: s.as || 0, rt: s.a ? Math.round(s.rs / s.a * 10) / 10 : 0, cupA: (m.cst && m.cst.a) || 0, cupG: (m.cst && m.cst.g) || 0, ntA: (m.nst && m.nst.a) || 0, ovr0: h0[1], ovr: m.ovr, fame: Math.round(m.fame), aw, age: m.age };
+  let goal = null; try { goal = sgoalJudge(m, lg, s); } catch (e) {}
+  G.seasonCard = { season, lg: lg.name, club: mc.name, rank, n: tb.length, a: s.a || 0, s: s.s || 0, g: s.g || 0, as: s.as || 0, rt: s.a ? Math.round(s.rs / s.a * 10) / 10 : 0, cupA: (m.cst && m.cst.a) || 0, cupG: (m.cst && m.cst.g) || 0, ntA: (m.nst && m.nst.a) || 0, ovr0: h0[1], ovr: m.ovr, fame: Math.round(m.fame), aw, age: m.age, goal };
 }
 // ===== 개인 선택 이벤트 =====
 const EVTS = [
@@ -653,14 +654,88 @@ const EVTS = [
   { id: 'school', t: '🏫 모교 방문 요청', q: '모교 축구부에서 방문해 달라고 합니다.', o: [['방문한다 (1일)', { fame: 2, mor: 4, fat: 3 }], ['영상 메시지만 보낸다', { fame: 1 }], ['거절한다', {}]] },
   { id: 'doc', t: '🎬 다큐멘터리 제안', q: '방송사에서 내 이야기를 다큐로 찍자고 합니다.', o: [['수락한다', { fame: 5, money: 300, fat: 5, trust: -1 }], ['시즌 끝나고 하자', { fame: 1 }], ['거절한다', {}]] },
   { id: 'ref', t: '🟨 판정 질문', q: '"지난 경기 판정에 대해 한마디 해 주시죠."', o: [['판정도 경기의 일부입니다', { fame: 1 }], ['명백한 오심이었습니다', { fame: 2, rnd: [[0.35, { susC: 1 }], [0.65, {}]] }], ['다음 경기에 집중하겠습니다', { trust: 1 }]] },
-  { id: 'rum', t: '🗞️ 이적설 질문', q: '"빅클럽 이적설, 사실인가요?"', need: 'rumor', o: [['여기서 우승하고 싶습니다', { trust: 4, fame: 1 }], ['큰 무대가 꿈인 건 사실입니다', { trust: -3, wantOut: 1 }], ['에이전트에게 맡겼습니다', {}]] },
+  { id: 'rum', t: '🗞️ 이적설 질문', q: '"빅클럽 이적설, 사실인가요?"', need: 'rumor', o: [['여기서 우승하고 싶습니다', { trust: 4, fame: 1, ty: 'team' }], ['큰 무대가 꿈인 건 사실입니다', { trust: -3, wantOut: 1, ty: 'leave' }], ['에이전트에게 맡겼습니다', {}]] },
+  { id: 'rook', t: '후배의 부탁', q: '팀에 새로 온 어린 후배가 개인 훈련을 같이 해 달라고 합니다.', o: [['같이 훈련해 준다', { mor: 2, trust: 2, fat: 3, ty: 'team', next: ['rook2', 35] }], ['요즘은 내 훈련에 집중하고 싶다', { push: 2 }]] },
+  { id: 'rook2', chain: 1, t: '후배의 데뷔골', q: '함께 훈련했던 후배가 데뷔골을 넣고 인터뷰에서 내 이름을 말했습니다.', o: [['SNS로 축하 메시지를 남긴다', { fame: 2, mor: 3 }], ['라커룸에서 조용히 안아 준다', { trust: 2, mor: 2, ty: 'humble' }]] },
+  { id: 'party', t: '동료 생일 파티', q: '경기 이틀 전, 동료의 생일 파티에 초대받았습니다.', o: [['얼굴만 비추고 일찍 들어간다', { mor: 3 }], ['끝까지 즐긴다', { mor: 6, fat: 8, rnd: [[0.35, { trust: -4 }], [0.65, {}]] }], ['정중히 불참한다', { mor: -2, trust: 1 }]] },
+  { id: 'vice', need: 'trust65', t: '부주장 제안', q: '감독이 이번 시즌 부주장을 맡아 줄 수 있냐고 묻습니다.', o: [['맡겠습니다', { trust: 3, mor: 3, push: 3, fat: 2, ty: 'team' }], ['아직은 제 플레이에 집중하겠습니다', { ty: 'humble' }]] },
+  { id: 'yt', t: '개인 영상 채널', q: '훈련·일상 영상을 올리는 개인 채널을 만들자는 제안이 들어왔습니다.', o: [['채널을 연다', { fame: 3, money: 100, trust: -1, next: ['yt2', 45] }], ['축구에만 집중하겠다', { trust: 1, ty: 'humble' }]] },
+  { id: 'yt2', chain: 1, t: '채널 구독자 급증', q: '채널 구독자가 크게 늘었습니다. 협찬 영상 제안이 들어왔습니다.', o: [['협찬 영상을 찍는다', { money: 300, fame: 2, fat: 3, trust: -1 }], ['협찬은 받지 않는다', { fame: 1, mor: 2 }]] },
+  { id: 'diet', t: '영양사 식단 제안', q: '구단 영양사가 개인 맞춤 식단을 권합니다. 비용은 직접 내야 합니다.', o: [['식단 관리를 시작한다 (100만 원)', { money: -100, fat: -10, mor: -1 }], ['하던 대로 먹는다', {}]] },
+  { id: 'fanl', t: '팬의 편지', q: '병원에 입원한 어린 팬이 편지를 보냈습니다. 내 경기를 보며 힘을 낸다고 합니다.', o: [['병문안을 간다', { fame: 3, mor: 4, fat: 2, next: ['fanl2', 25] }], ['사인 유니폼을 보낸다', { fame: 1, mor: 1 }]] },
+  { id: 'fanl2', chain: 1, t: '그 팬이 경기장에', q: '병문안 갔던 팬이 다 나아서 경기장에 온다고 합니다.', o: [['골을 넣으면 세리머니를 약속한다', { mor: 5, push: 3 }], ['경기 뒤 같이 사진을 찍는다', { fame: 2, mor: 2 }]] },
+  { id: 'cover', t: '포지션 공백', q: '같은 라인 동료가 다쳐서, 감독이 잠시 다른 자리를 맡아 줄 수 있냐고 묻습니다.', o: [['팀을 위해 맡겠다', { trust: 4, mor: -1, push: 4, ty: 'team' }], ['제 자리에서 더 잘할 수 있습니다', { trust: -1, ty: 'ego' }]] },
+  { id: 'agx', t: '다른 에이전트의 접근', q: '유명 에이전트가 "더 큰 팀으로 보내 주겠다"며 만나자고 합니다.', o: [['한번 만나 본다', { rnd: [[0.5, { wantOut: 1, fame: 1 }], [0.5, { trust: -2 }]], ty: 'leave' }], ['지금 에이전트와 계속 간다', { trust: 1 }]] },
+  { id: 'bet', t: '수상한 접근', q: '모르는 사람이 경기 정보를 알려 주면 돈을 주겠다고 연락했습니다.', o: [['구단과 연맹에 바로 신고한다', { fame: 4, trust: 3 }], ['무시하고 차단한다', { mor: -1 }]] },
+  { id: 'xtra', t: '코치의 추가 훈련 제안', q: '코치가 훈련 뒤 30분씩 약점 보완 훈련을 하자고 합니다.', o: [['하겠습니다', { fat: 6, trust: 3, push: 2, ty: 'humble' }], ['회복이 먼저입니다', { fat: -3, ty: 'ask' }]] },
+  { id: 'fake', t: '사실과 다른 기사', q: '내가 감독과 다퉜다는 사실과 다른 기사가 났습니다.', o: [['구단을 통해 정정 요청', { fame: 1, trust: 1 }], ['신경 쓰지 않는다', { rnd: [[0.4, { trust: -2 }], [0.6, {}]] }], ['직접 SNS로 반박한다', { fame: 2, rnd: [[0.5, { trust: 2 }], [0.5, { trust: -3 }]] }]] },
+  { id: 'kidv', t: '꼬마 팬의 영상', q: '내 세리머니를 따라 하는 꼬마 팬 영상이 화제입니다.', o: [['영상으로 답장한다', { fame: 3, mor: 2 }], ['그 팬을 홈경기에 초대한다', { fame: 2, mor: 3, money: -20 }]] },
+  { id: 'city', need: 'fame40', t: '고향 시청 표창', q: '고향 시청이 자랑스러운 시민상을 주겠다고 합니다. 시상식은 경기 사이 쉬는 날입니다.', o: [['참석한다', { fame: 3, mor: 4, fat: 2 }], ['영상 소감으로 대신한다', { fame: 1 }]] },
+  { id: 'rivp', need: 'rival', t: '라이벌의 도발', q: '동기 라이벌이 인터뷰에서 "그 선수와 비교하지 말아 달라"고 했습니다.', o: [['경기장에서 보여주겠다', { push: 4, fame: 1, ty: 'ask' }], ['좋은 선수라며 웃어넘긴다', { trust: 2, ty: 'humble' }], ['같이 받아친다', { fame: 3, trust: -2, ty: 'ego' }]] },
 ];
+// 특별 선택(그때그때 만들어짐): 시즌 목표·주전 경쟁·등번호·부상 복귀
+function specEvt(ev) {
+  const m = me(), c = G.clubs[m.club];
+  if (ev.id === 'sgoal') { const sg = m.sgoal; if (!sg || sg.pick != null) return null; return { id: 'sgoal', t: '새 시즌 개인 목표', q: '새 시즌 목표를 정하세요. 달성하면 보너스·감독 신뢰·인지도를 받고, 높은 목표는 실패하면 사기가 떨어집니다.', o: sg.opts.map((o, i) => [`${o.n}: ${o.conds.map(x => x.t).join(' · ')} — 달성 보너스 ${o.bonus}만 원`, { sgoal: i }]) }; }
+  if (ev.id === 'compete') return { id: 'compete', t: '프리시즌 주전 경쟁', q: `새 시즌 ${c ? c.name : ''} 주전 경쟁이 시작됐습니다. 어떤 자세로 임할까요?`, o: [['주전 자리에 정면 도전한다 (훈련 강도 높임)', { push: 8, fat: 8, trust: 1, ty: 'ask' }], ['주어진 역할을 받아들이고 차근차근', { trust: 3, mor: 2, ty: 'humble' }], ['감독에게 주전 보장을 요구한다', { rnd: [[0.35, { push: 14, mor: 3 }], [0.65, { trust: -5, mor: -2 }]], ty: 'ego' }]] };
+  if (ev.id === 'num') { const L = NUMS[m.sub] || [9, 19, 99]; return { id: 'num', t: '등번호 고르기', q: `${c ? c.name : ''}에서 달 등번호를 고르세요. 상징적인 번호는 감독 신뢰 60 또는 인지도 50이 필요합니다.`, o: L.map((n, i) => [`${n}번${i === 0 ? ' (팀의 상징 번호)' : ''}`, { num: n, ace: i === 0 ? 1 : 0, alt: L[1] }]) }; }
+  if (ev.id === 'inj') { if (!(m.inj > 0)) return null; return { id: 'inj', t: '부상 복귀 계획', q: `${m.inj}일 진단을 받았습니다. 어떻게 복귀할까요?`, o: [['완전히 나을 때까지 쉰다 — 복귀 뒤 한동안 부상 위험 감소', { injFull: 1 }], ['재활 전문 병원에 다닌다 (300만 원) — 회복 15% 빠름', { injRehab: 1, money: -300 }], ['통증을 참고 빨리 복귀한다 — 회복 45% 빠름, 한동안 재부상 위험 2.5배', { injRush: 1, trust: 2, ty: 'humble' }]] }; }
+  return null;
+}
+const NUMS = { ST: [9, 19, 29], W: [7, 11, 17], AM: [10, 14, 20], CM: [8, 16, 18], DM: [6, 15, 24], FB: [2, 3, 22], CB: [4, 5, 25], GK: [1, 21, 31] };
+const SPEC = ['sgoal', 'compete', 'num', 'inj'];
+// 시즌 개인 목표: 팀 내 경쟁 위치로 현실적인 목표 3단계를 만든다
+function sgoalMake(m, c, lg) {
+  const N = lg.rd.length, st = c.kind === 'pro' ? (c.style || 'balanced') : null, fv = (p) => st ? styleFit(p, st) : p.ovr;
+  const mates = c.pl.map(id => G.players[id]).filter(p => p && !p.me && p.sub === m.sub).sort((a, b) => fv(b) - fv(a));
+  const slots = { GK:1, CB:2, FB:2, DM:1, CM:2, AM:1, W:2, ST:2 }[m.sub] || 1, ref = mates.length >= slots ? fv(mates[slots - 1]) : 40;
+  const p = clamp(0.5 + (fv(m) - ref) / 9 + (m.trust - 50) / 250, 0.08, 0.95), apps = N * (p + (1 - p) * 0.45) * 0.85;
+  const GR = { ST: 0.45, W: 0.32, AM: 0.28, CM: 0.14, DM: 0.08, FB: 0.08, CB: 0.05, GK: 0 }[m.sub] || 0, att = GR >= 0.28, w = Math.max(30, m.ct && m.ct.wage || 0);
+  return [['안정', 0.7, 6.5], ['도전', 0.95, 6.8], ['야심', 1.25, 7.1]].map(([nm, k, rt], i) => {
+    const A = clamp(Math.round(apps * k), 3, N), conds = [{ k: 'a', v: A, t: `리그 ${A}경기 출전` }];
+    if (att) { const v = Math.max(1, Math.round(apps * GR * k)); conds.push({ k: 'ga', v, t: `공격 포인트 ${v}개(골+도움)` }); }
+    else conds.push({ k: 'rt', v: rt, t: `평균 평점 ${rt.toFixed(1)} 이상` });
+    return { n: nm, conds, bonus: Math.round(w * [3, 6, 12][i] / 5) * 5, trust: [2, 4, 7][i], fame: [1, 3, 6][i], fail: [{}, { mor: -3 }, { mor: -6, trust: -4 }][i] }; });
+}
+function sgoalInfo() {
+  const m = me(); if (!m || G.mode === 'mgr' || !m.sgoal || m.sgoal.pick == null) return null; const sg = m.sgoal, o = sg.opts[sg.pick], s = m.st || {};
+  const c = G.clubs[m.club]; if (!c || c.lg !== sg.lg) return null; const rt = s.a ? s.rs / s.a : 0;
+  return { n: o.n, bonus: o.bonus, list: o.conds.map(x => ({ t: x.t, cur: x.k === 'a' ? (s.a || 0) : x.k === 'ga' ? (s.g || 0) + (s.as || 0) : Math.round(rt * 100) / 100, v: x.v, ok: x.k === 'a' ? (s.a || 0) >= x.v : x.k === 'ga' ? (s.g || 0) + (s.as || 0) >= x.v : (s.a || 0) >= 5 && rt >= x.v })) };
+}
+function sgoalJudge(m, lg, s) {
+  const sg = m.sgoal; if (!sg || sg.lg !== lg.id) return null; m.sgoal = null; if (sg.pick == null) return null;
+  const o = sg.opts[sg.pick], rt = s.a ? s.rs / s.a : 0, oks = o.conds.map(x => x.k === 'a' ? (s.a || 0) >= x.v : x.k === 'ga' ? (s.g || 0) + (s.as || 0) >= x.v : (s.a || 0) >= 5 && rt >= x.v), ok = oks.every(Boolean);
+  let fx;
+  if (ok) { const f = finOf(m); f.pend = (f.pend || 0) + o.bonus; m.trust = clamp(m.trust + o.trust, 0, 100); m.fame = clamp(m.fame + o.fame, 0, 100); m.mor = clamp(m.mor + 5, 20, 100); unlock(m, 'goalS'); fx = `보너스 ${o.bonus}만 원 · 신뢰 +${o.trust} · 인지도 +${o.fame}`; m.goalsHit = (m.goalsHit || 0) + 1; }
+  else { const F = o.fail; if (F.mor) m.mor = clamp(m.mor + F.mor, 20, 100); if (F.trust) m.trust = clamp(m.trust + F.trust, 0, 100); fx = F.mor || F.trust ? `${F.mor ? '사기 ' + F.mor : ''}${F.mor && F.trust ? ' · ' : ''}${F.trust ? '신뢰 ' + F.trust : ''}` : '불이익 없음'; }
+  G.inbox.unshift({ d: G.day, text: `시즌 개인 목표(${o.n}) ${ok ? '달성!' : '실패'} — ${fx}` });
+  return { n: o.n, ok, fx, list: o.conds.map((x, i) => [x.t, oks[i]]) };
+}
+// 매일: 특별 선택 띄우기(부상 > 시즌 목표 > 주전 경쟁 > 등번호), 재계약 거절 뒤 원소속팀 재제안
+function plDaily(t) {
+  const m = me(); if (!m || m.retired || G.mode === 'mgr' || G.wc) return; const c = G.clubs[m.club]; if (!c) return;
+  if (m.renewBack) { if (m.pending) m.renewBack = null; else if (G.day > m.renewBack.until) { m.renewal = { wage: Math.max(m.ct.wage, Math.round(m.renewBack.wage * 0.95)), years: m.renewBack.years, ask: 2 }; m.renewBack = null; G.inbox.unshift({ d: G.day, text: `새 팀을 찾지 못해 ${c.name}이(가) 다시 재계약을 제안했습니다 (조건이 조금 낮아짐).` }); } }
+  if (!(m.inj > 0)) m.injQ = 0;
+  if (m.inj >= 10 && !m.injQ) { m.injQ = G.day; if (m.evt && m.evt.id !== 'inj') m.evtHold = m.evt; m.evt = { id: 'inj', d: G.day }; return; }
+  if (m.evt) return;
+  const x = myLeague(), d = preDays();
+  if (x && d != null && d <= 27 && d >= 5) {
+    const key = x.lg.id + ':' + x.lg.season;
+    if (!m.sgoal || m.sgoal.key !== key) { if (!m.sgoal || m.sgoal.lg !== x.lg.id || m.sgoal.key !== key) { m.sgoal = { key, lg: x.lg.id, opts: sgoalMake(m, c, x.lg), pick: null }; m.evt = { id: 'sgoal', d: G.day }; return; } }
+    else if (m.sgoal.pick == null) { m.evt = { id: 'sgoal', d: G.day }; return; }
+    if (c.kind === 'pro' && m.compKey !== key && d <= 21) { m.compKey = key; m.evt = { id: 'compete', d: G.day }; return; }
+  }
+  if (m.sgoal && m.sgoal.pick == null && (!x || x.lg.id !== m.sgoal.lg || d == null || d < 5)) { m.sgoal.pick = 0; G.inbox.unshift({ d: G.day, text: '시즌 개인 목표를 고르지 않아 "안정" 목표로 정해졌습니다.' }); }
+  if (c.kind === 'pro' && m.numC !== m.club) { m.numC = m.club; m.evt = { id: 'num', d: G.day }; return; }
+}
 function evtTick() {
   const m = me(); if (!m || m.retired || G.mode === 'mgr' || G.wc || m.evt || G.pendingMine) return; const c = G.clubs[m.club]; if (!c) return;
-  if (rnd() > (c.kind === 'pro' ? 0.3 : 0.15)) return; const pool = EVTS.filter(e => (!e.need || (e.need === 'rumor' && m.rumor)) && !(m.evtLast && m.evtLast === e.id)); if (!pool.length) return;
-  const e = pick(pool); m.evt = { id: e.id, d: G.day };
+  if (m.evtNext && G.day >= m.evtNext.d) { m.evt = { id: m.evtNext.id, d: G.day }; m.evtNext = null; return; }
+  const NEED = { rumor: () => !!m.rumor, trust65: () => c.kind === 'pro' && m.trust >= 65 && m.age >= 23, fame40: () => m.fame >= 40, rival: () => m.rivalId != null };
+  if (rnd() > (c.kind === 'pro' ? 0.3 : 0.15)) return; const pool = EVTS.filter(e => !e.chain && (!e.need || (NEED[e.need] && NEED[e.need]())) && !(m.evtLast && m.evtLast === e.id) && !((m.evtSeen || {})[e.id] && G.day - m.evtSeen[e.id] < 300)); if (!pool.length) return;
+  const e = pick(pool); m.evt = { id: e.id, d: G.day }; (m.evtSeen = m.evtSeen || {})[e.id] = G.day;
 }
-function evtInfo() { const m = me(); if (!m || !m.evt) return null; const e = EVTS.find(x => x.id === m.evt.id); if (!e) { m.evt = null; return null; } if (G.day - m.evt.d > 20) { m.evt = null; return null; } return e; }
+function evtInfo() { const m = me(); if (!m || !m.evt) return null; const sp = SPEC.includes(m.evt.id), e = sp ? specEvt(m.evt) : EVTS.find(x => x.id === m.evt.id); if (!e) { m.evt = null; return null; } if (G.day - m.evt.d > (sp ? 30 : 20)) { if (m.evt.id === 'sgoal' && m.sgoal && m.sgoal.pick == null) { m.sgoal.pick = 0; G.inbox.unshift({ d: G.day, text: '시즌 개인 목표를 고르지 않아 "안정" 목표로 정해졌습니다.' }); } m.evt = null; return null; } return e; }
 function evtPick(i) {
   const m = me(), e = evtInfo(); if (!e || !e.o[i]) return null; let fx = e.o[i][1];
   if (fx.rnd) { let r = rnd(), sel = fx.rnd[fx.rnd.length - 1][1]; for (const [p, f] of fx.rnd) { if (r < p) { sel = f; break; } r -= p; } fx = Object.assign({}, fx, sel); delete fx.rnd; }
@@ -668,7 +743,14 @@ function evtPick(i) {
   add('trust', fx.trust, 0, 100); add('fame', fx.fame, 0, 100); add('mor', fx.mor, 0, 100); add('fat', fx.fat, 0, 100);
   if (fx.push) m.push = (m.push || 0) + fx.push; if (fx.money) { const f = finOf(m); f.pend = (f.pend || 0) + fx.money; ch.push((fx.money > 0 ? '수입 +' : '지출 ') + Math.abs(fx.money) + '만 원'); }
   if (fx.wantOut) m.wantOut = G.day; if (fx.susC) { giveCard(m, 'r', 'c', true); ch.push('징계 1경기'); }
-  m.evt = null; m.evtLast = e.id; const txt = `${e.t} — "${e.o[i][0]}"${ch.length ? ' · ' + ch.join(', ') : ''}`; G.inbox.unshift({ d: G.day, text: txt }); return { txt };
+  { const c = G.clubs[m.club]; if (fx.ty && c && c.kind === 'pro') { const b = (COACH_FX[(c.id || 0) % 4] || {})[fx.ty] || 0; if (b) { m.trust = clamp(m.trust + b, 0, 100); ch.push(`${coachOf(c)} 감독 반응: 신뢰 ${b > 0 ? '+' : ''}${b}`); } } }
+  if (fx.next) m.evtNext = { id: fx.next[0], d: G.day + fx.next[1] };
+  if (fx.sgoal != null && m.sgoal) { m.sgoal.pick = fx.sgoal; const o = m.sgoal.opts[fx.sgoal]; ch.push(o.conds.map(x => x.t).join(' · ')); }
+  if (fx.num) { const ok = !fx.ace || m.trust >= 60 || m.fame >= 50; m.num = ok ? fx.num : fx.alt; if (fx.ace && ok) { m.fame = clamp(m.fame + 2, 0, 100); ch.push('상징 번호를 받았습니다 · 인지도 +2'); } else if (fx.ace) ch.push(`선배가 쓰고 있어 ${fx.alt}번을 받았습니다`); else ch.push(`등번호 ${m.num}번`); }
+  if (fx.injRush) { m.inj = Math.ceil(m.inj * 0.55); m.fragile = G.day + m.inj + 45; ch.push(`${m.inj}일 뒤 복귀 · 한동안 재부상 주의`); }
+  if (fx.injRehab) { m.inj = Math.ceil(m.inj * 0.85); ch.push(`${m.inj}일 뒤 복귀`); }
+  if (fx.injFull) { m.fresh = Math.max(m.fresh || 0, G.day + m.inj + 30); ch.push('완벽히 회복하고 돌아옵니다'); }
+  m.evt = null; m.evtLast = e.id; if (m.evtHold) { m.evt = Object.assign({}, m.evtHold, { d: G.day }); m.evtHold = null; } const txt = `${e.t} — "${e.o[i][0]}"${ch.length ? ' · ' + ch.join(', ') : ''}`; G.inbox.unshift({ d: G.day, text: txt }); return { txt };
 }
 // ===== 국가대항전: A매치 기간 = 예선(같은 대륙끼리), 짝수 해 6~7월 본선 (4년마다 월드컵, 그 사이 대륙컵) =====
 const CONF_X = { SRB:'EU', CRO:'EU', POL:'EU', SWE:'EU', NOR:'EU', UKR:'EU', CZE:'EU', WAL:'EU', IRL:'EU', GRE:'EU', SEN:'AF', CIV:'AF', GHA:'AF', CMR:'AF', ALG:'AF', TUN:'AF', MLI:'AF', ECU:'SA', PER:'SA', CHI:'SA', PAR:'SA', CAN:'NA', CRC:'NA', JAM:'NA', PAN:'NA', IRQ:'AS', UZB:'AS', KSA:'AS', UAE:'AS', JOR:'AS' };
@@ -796,7 +878,7 @@ function stepEnd(st) {
   }
   if (!G.pendingMine) flushFinish();
   for (const id in G.players) { const p = G.players[id]; if (p.inj>0) p.inj--; }
-  if (G.me!==null && G.mode!=='mgr' && !me().retired) { execPending(); meetCheck(t); trainingDay(); gradDeadline(t); if (t.d===1) { finMonth(t); ovrSnap(me()); try { rumorTick(t); rivalTick(); trustDrift(); } catch (e) {} } if (t.d===1 || t.d===15) { try { evtTick(); } catch (e) {} } }
+  if (G.me!==null && G.mode!=='mgr' && !me().retired) { execPending(); meetCheck(t); trainingDay(); try { plDaily(t); } catch (e) {} gradDeadline(t); if (t.d===1) { finMonth(t); ovrSnap(me()); try { rumorTick(t); rivalTick(); trustDrift(); } catch (e) {} } if (t.d===1 || t.d===15) { try { evtTick(); } catch (e) {} } }
   if (G.mode==='mgr' && !G.wc && G.mgr && t.d===1) mgrMonth(t);
   market(t);
   if (t.m===1 && t.d===1) yearEnd();
@@ -924,6 +1006,8 @@ function meToMgr(clubId) {
   const m = me(), club = G.clubs[clubId]; if (!m || !club) return false;
   m.mgr = true; m.retired = true; m.club = clubId; m.ovr = 1; m.pot = 1; m.inj = 0; m.offers = []; m.pending = null; m.ct = { until: 2300, wage: 0 }; club.pl = club.pl.filter(id => id !== m.id);
   const g = mgrGoal(club); G.mode = 'mgr'; G.meRetired = false; G.mgr = { name: m.name, board: 60, cash: mgrCash0(club), target: g.target, w: 0, d: 0, l: 0, seasons: [], sacked: false, exPlayer: true };
+  { const f = m.fin, sav = f && f.bal > 0 ? Math.min(30, Math.round(f.bal / 10000 * 0.3 * 10) / 10) : 0; if (sav > 0) { G.mgr.cash = Math.round((G.mgr.cash + sav) * 10) / 10; G.inbox.unshift({ d: G.day, text: `선수 시절 모은 돈 일부(${sav}억)를 구단 운영 자금으로 내놓았습니다.` }); }
+    if (m.acad && (m.acad.n || 0) >= 12) { G.mgr.board += 5; G.inbox.unshift({ d: G.day, text: '고향 유소년 팀을 오래 후원한 이야기가 알려져 이사회가 신뢰를 보냅니다. (이사회 신임 +5)' }); } m.acad = null; }
   addNews('me', `${m.name}, 은퇴 후 감독으로 변신 — ${club.name} 지휘봉을 잡았습니다. 목표: ${g.text}`, true, { me: true }); return true;
 }
 function finishSeason(lg) {
@@ -1109,7 +1193,7 @@ function pickMentor(m) {
 }
 function mentorOf(m) { const p = m.mentor!=null ? G.players[m.mentor] : null; return p && !p.retired && p.club===m.club ? p : null; }
 const ADVICE = ['"공을 받기 전에 어디로 줄지 먼저 정해 둬."', '"훈련 때 하던 대로만 해. 경기장에서 바꾸려 하지 마."', '"수비 라인을 보고 움직임을 한 박자 빠르게 가져가 봐."', '"체력 관리도 실력이야. 쉬는 날엔 확실히 쉬어."', '"한 번 실수하면 다음 플레이에 바로 집중해."', '"감독이 원하는 역할을 이해하면 출전 시간이 늘어."'];
-const ACH = { debut:['프로 데뷔','첫 공식 경기에 출전했습니다.'], goal1:['첫 골','첫 골을 기록했습니다.'], assist1:['첫 도움','첫 도움을 기록했습니다.'], hat:['해트트릭','한 경기 3골 이상.'], mvp1:['첫 MVP','경기 MVP로 뽑혔습니다.'], rate9:['평점 9점','평점 9.0 이상의 경기.'], goals10:['통산 10골','통산 10골을 넘겼습니다.'], nt1:['대표팀 데뷔','대표팀 경기에 출전했습니다.'], lvl1:['첫 성장','훈련으로 능력치가 올랐습니다.'], mentor1:['멘토의 가르침','멘토에게 조언을 받았습니다.'], ad1:['첫 광고','첫 광고 촬영을 마쳤습니다.'], shop1:['장비 투자','처음으로 장비에 투자했습니다.'] };
+const ACH = { debut:['프로 데뷔','첫 공식 경기에 출전했습니다.'], goal1:['첫 골','첫 골을 기록했습니다.'], assist1:['첫 도움','첫 도움을 기록했습니다.'], hat:['해트트릭','한 경기 3골 이상.'], mvp1:['첫 MVP','경기 MVP로 뽑혔습니다.'], rate9:['평점 9점','평점 9.0 이상의 경기.'], goals10:['통산 10골','통산 10골을 넘겼습니다.'], nt1:['대표팀 데뷔','대표팀 경기에 출전했습니다.'], lvl1:['첫 성장','훈련으로 능력치가 올랐습니다.'], mentor1:['멘토의 가르침','멘토에게 조언을 받았습니다.'], ad1:['첫 광고','첫 광고 촬영을 마쳤습니다.'], shop1:['장비 투자','처음으로 장비에 투자했습니다.'], home1:['내 집 마련','처음으로 집을 샀습니다.'], acad1:['고향 후원','고향 유소년 팀 후원을 시작했습니다.'], goalS:['목표 달성','시즌 개인 목표를 달성했습니다.'], gym1:['나만의 훈련장','개인 훈련장을 만들었습니다.'] };
 function unlock(m, id) { m.ach = m.ach || {}; if (m.ach[id]) return; m.ach[id] = G.day; m.achNew = (m.achNew || []).concat(id); addNews('me', `🏅 업적 달성 — ${ACH[id][0]}`, false, { me:true }); }
 function setCust(keys) { const m = me(); m.cust = keys.slice(0,2); m.plan = 'custom'; }
 function setRoleTraining() { const m = me(), r = roleOf(m); const ks = r.k.slice().sort((a,b) => (m.a[a]||0) - (m.a[b]||0)).slice(0,2); setCust(ks); return ks; }
@@ -1125,6 +1209,34 @@ const AGENTS = [{ n:'기본 대행', fee:0.05, o:1, ad:1, fame:0 }, { n:'전문 
 const AD_KINDS = [{ k:'CF 촬영', f:1, d:2, fat:6, fame:1.2 }, { k:'화보 촬영', f:0.6, d:1, fat:3, fame:0.6 }, { k:'예능 출연', f:0.5, d:1, fat:3, fame:2 }, { k:'팬 사인회 행사', f:0.35, d:1, fat:2, fame:0.8 }];
 function shopOf(m) { if (!m.shop) m.shop = { boots:0, bUntil:0, gear:0, ag:0 }; const sh = m.shop; if (sh.boots && G.day > sh.bUntil) { sh.boots = 0; G.inbox.unshift({ d:G.day, text:'축구화가 닳았습니다. 새 축구화를 구입하세요.' }); } return sh; }
 const bootsR = (m) => BOOTS[shopOf(m).boots].r, agOf = (m) => AGENTS[shopOf(m).ag] || AGENTS[0];
+// ----- 생활·투자 (게임 속 수입으로만): 훈련장 = 성장·회복, 집·차 = 평소 사기, 고향 유소년 후원 = 인지도·은퇴 뒤 감독 시작에 도움 -----
+const LIFE = {
+  gym: [{ n:'없음', p:0, g:1, rec:0 }, { n:'개인 훈련장', p:1500, g:1.04, rec:1 }, { n:'개인 훈련 센터', p:5000, g:1.08, rec:2 }],
+  house: [{ n:'숙소 생활', p:0, mor:0 }, { n:'아파트', p:2500, mor:3 }, { n:'전원주택', p:8000, mor:6 }],
+  car: [{ n:'대중교통', p:0, mor:0 }, { n:'중형차', p:600, mor:1 }, { n:'스포츠카', p:3500, mor:3 }],
+};
+const ACAD_M = 100;
+function lifeOf(m) { if (!m.life) m.life = { gym:0, house:0, car:0 }; return m.life; }
+function lifeBuy(kind, i) {
+  const m = me(), f = finOf(m), L = lifeOf(m), T = LIFE[kind]; i = +i; if (!T || !T[i]) return { ok:false, msg:'잘못된 선택' };
+  if (i <= L[kind]) return { ok:false, msg:'이미 더 좋거나 같은 것을 가지고 있습니다.' };
+  const cost = T[i].p - Math.round(T[L[kind]].p * 0.5);   // 갈아타면 기존 것은 반값에 넘김
+  if (f.bal < cost) return { ok:false, msg:`잔고가 부족합니다 (필요 ${cost}만 원).` };
+  f.bal -= cost; f.shopCost = (f.shopCost || 0) + cost; L[kind] = i;
+  if (kind === 'house') { m.mor = clamp(m.mor + 6, 20, 100); unlock(m, 'home1'); addNews('me', `${m.name}, ${T[i].n} 마련`, false, { me:true }); }
+  else if (kind === 'car') m.mor = clamp(m.mor + 3, 20, 100);
+  else if (kind === 'gym') unlock(m, 'gym1');
+  return { ok:true, msg:`${T[i].n} 완료 (${cost}만 원)` };
+}
+function acadToggle() {
+  const m = me(), f = finOf(m);
+  if (m.acad) { m.acad = null; return { ok:true, msg:'고향 유소년 팀 후원을 멈췄습니다.' }; }
+  if (f.bal < ACAD_M * 3) return { ok:false, msg:`잔고가 ${ACAD_M * 3}만 원 이상 있어야 시작할 수 있습니다.` };
+  f.bal -= ACAD_M; f.inv += ACAD_M; m.acad = { from: G.day, n: 0 };
+  if (!m.acadEver) { m.acadEver = 1; m.fame = clamp(m.fame + 2, 0, 100); unlock(m, 'acad1'); addNews('me', `${m.name}, 고향 유소년 축구팀 후원 시작`, false, { me:true }); } return { ok:true, msg:`고향 유소년 팀 후원 시작 (매달 ${ACAD_M}만 원)` };
+}
+const moraleK = (m) => clamp(0.88 + ((m.mor == null ? 70 : m.mor) - 40) * 0.004, 0.88, 1.12);   // 사기 40 = 성장 -12%, 70 = 보통, 100 = +12%
+function meInjK(m) { return (m.fragile && G.day < m.fragile ? 2.5 : 1) * (m.fresh && G.day < m.fresh ? 0.6 : 1); }   // 서둘러 복귀하면 재부상 위험, 비시즌에 푹 쉬면 부상 줄어듦
 function shopBuy(kind, i) {
   const m = me(), f = finOf(m), sh = shopOf(m); i = +i;
   if (kind==='boots') { const b = BOOTS[i]; if (!b || i<=sh.boots && G.day <= sh.bUntil) return { ok:false, msg:'이미 더 좋거나 같은 축구화를 신고 있습니다.' }; if (f.bal < b.p) return { ok:false, msg:'잔고가 부족합니다.' }; f.bal -= b.p; f.shopCost += b.p; sh.boots = i; sh.bUntil = G.day + 365; }
@@ -1181,7 +1293,9 @@ function finMonth(t) {
   f.earn += wage; f.sp += sp; f.bonus += bonus; f.tax += tax; f.cost += agent + live; f.inv += inv; f.bal += net;
   f.log.unshift({ y:t.y, m:t.m, wage:Math.round(wage), sp:Math.round(sp), bonus:Math.round(bonus), tax:Math.round(tax), live:Math.round(agent+live), inv, net:Math.round(net) }); if (f.log.length>12) f.log.length = 12;
   if (f.bal < 0 && m.inv) { m.inv = 0; G.inbox.unshift({ d:G.day, text:'잔고 부족으로 개인 지원 서비스가 중단되었습니다.' }); }
-  { const tgt = clamp((m.ovr-52)*1.7 + ((c&&c.strength)||50-50)*0.4, 0, 100); m.fame = clamp(m.fame + ((m.benchStreak||0) >= 4 ? -0.8 : (tgt - m.fame)*0.06), 0, 100); }
+  { const tgt = clamp((m.ovr-52)*1.7 + (((c&&c.strength)||50)-50)*0.4, 0, 100); m.fame = clamp(m.fame + ((m.benchStreak||0) >= 4 ? -0.8 : (tgt - m.fame)*0.06), 0, 100); }
+  { const L = lifeOf(m), tgt = 70 + (LIFE.house[L.house].mor || 0) + (LIFE.car[L.car].mor || 0); m.mor = clamp(m.mor + (tgt - m.mor) * 0.1, 20, 100); }
+  if (m.acad) { if (f.bal >= ACAD_M) { f.bal -= ACAD_M; f.inv += ACAD_M; m.acad.n = (m.acad.n || 0) + 1; m.fame = clamp(m.fame + 0.4, 0, 100); m.mor = clamp(m.mor + 0.5, 20, 100); } else { m.acad = null; G.inbox.unshift({ d: G.day, text: '잔고가 부족해 고향 유소년 팀 후원이 중단되었습니다.' }); } }
   adGen(m, f, c);
   // 스폰서 제안
   if (c && c.kind==='pro' && f.spOff.length < 2 && f.sps.length < 3 && m.fame >= 15 && rnd() < 0.12 + m.fame/400) {
@@ -1305,7 +1419,7 @@ function trainingDay() {
   if (offTick(m)) return;
   const hasMatch = G.pendingMine || (G.lastRes[m.club] && G.lastRes[m.club].day===G.day);
   const tr = traitOf(m); m.fatSum = (m.fatSum||0) + m.fat; m.fatN = (m.fatN||0) + 1; m.push = (m.push||0) * 0.992;
-  if (m.plan==='rest' || t.dow===0) { m.fat = Math.max(0, m.fat-(m.plan==='rest'?8:5)-GEAR[shopOf(m).gear].rec); return; }
+  if (m.plan==='rest' || t.dow===0) { m.fat = Math.max(0, m.fat-(m.plan==='rest'?8:5)-GEAR[shopOf(m).gear].rec-LIFE.gym[lifeOf(m).gym].rec); return; }
   if (m.autoRest !== false && (m.fat >= 80 || m.autoResting && m.fat > 55)) {                    // 피로 자동 관리(설정에서 끌 수 있음): 80 이상이면 55까지 쉬어 가며 회복
     if (!m.autoResting) { m.autoResting = true; G.inbox.unshift({ d: G.day, text: `😮‍💨 피로가 ${Math.round(m.fat)}까지 쌓여 자동으로 휴식합니다 (설정에서 끌 수 있어요).` }); }
     m.fat = Math.max(0, m.fat - 8 - GEAR[shopOf(m).gear].rec); if (m.fat <= 55) m.autoResting = false; return; }
@@ -1316,7 +1430,7 @@ function trainingDay() {
   if (m.plan==='custom') gain *= keys.length===1 ? 1.5 : 1.1;
   let mt = mentorOf(m); if (!mt && (G.day + m.id) % 30 === 0) { pickMentor(m); mt = mentorOf(m); }
   const mq = mt ? clamp((mt.ovr - m.ovr)/25, 0, 0.6) * (m.trait==='team' ? 1.4 : 1) : 0;
-  gain *= 1 + mq*0.5; gain *= INV[m.inv||0].g;
+  gain *= 1 + mq*0.5; gain *= INV[m.inv||0].g; gain *= moraleK(m) * LIFE.gym[lifeOf(m).gym].g;
   m.acc = m.acc||{};
   for (const k of keys) {
     let g = gain; if (mt && (mt.a[k]||0) > (m.a[k]||0) + 5) g *= 1.2;
@@ -1328,7 +1442,7 @@ function trainingDay() {
     const msg = `${mt.name} 선배: ${pick(ADVICE)}`; m.tutorLog = [{ d: G.day, t: msg }].concat(m.tutorLog || []).slice(0, 4); G.inbox.unshift({ d: G.day, text: `멘토 ${msg}` }); unlock(m, 'mentor1');
   }
   m.fat = clamp(m.fat + (3.2 - 2.2) * tr.fat + (hasMatch?8:0), 0, 100);
-  if (m.fat > 85 && rnd() < 0.01 * (1 - GEAR[shopOf(m).gear].inj)) m.inj = ri(3,14);
+  if (m.fat > 85 && rnd() < 0.01 * (1 - GEAR[shopOf(m).gear].inj) * meInjK(m)) m.inj = ri(3,14);
   m.mor = clamp(m.mor + (rnd()-0.5)*1.2, 20, 100);
 }
 function meRole(team) {
@@ -1340,7 +1454,7 @@ function meRole(team) {
   const mates = team.pl.map(id=>G.players[id]).filter(p=>p && !p.me && p.sub===m.sub && p.inj===0).sort((a,b)=>fv(b)-fv(a));
   const slots = { GK:1, CB:2, FB:2, DM:1, CM:2, AM:1, W:2, ST:2 }[m.sub];
   const refOvr = mates.length >= slots ? fv(mates[slots-1]) : 40;
-  const p = clamp(0.5 + (fv(m)-refOvr)/9 + (m.trust-50)/250 + (m.push||0)/100 + (m.fat>85?-0.2:0), 0.04, 0.97);
+  const p = clamp(0.5 + (fv(m)-refOvr)/9 + (m.trust-50)/250 + (m.push||0)/100 + (m.fat>85?-0.2:0) + clamp(((m.mor == null ? 70 : m.mor)-70)/300, -0.12, 0.1), 0.04, 0.97);
   const r = rnd();
   if (r < p) return 'start'; if (r < p + (1-p)*0.55) return 'sub'; return 'bench';
 }
@@ -1452,13 +1566,15 @@ function mgrFriendlyAfter(M, mg, og) {
   if (o.nu) { for (const id of c.pl) { const q = G.players[id]; if (q && !q.mgr) q.cond = clamp((q.cond || 95) - 3, 60, 100); } }
 }
 const OFF_ACTS = {
-  rest: { n: '집에서 푹 쉬기', ic: '🛋️', days: 4, max: 3, d: '피로 크게 회복' },
-  trip: { n: '해외 여행', ic: '✈️', days: 7, max: 1, d: '피로 완전 회복·사기 크게 상승 (비용 발생)' },
-  camp: { n: '개인 전지훈련', ic: '🏋️', days: 7, max: 2, d: '약한 능력치 집중 강화·감독 신뢰 상승 (비용 발생)' },
+  rest: { n: '집에서 푹 쉬기', ic: '🛋️', days: 4, max: 3, d: '피로 크게 회복 · 새 시즌 초반 부상 위험 감소' },
+  trip: { n: '해외 여행', ic: '✈️', days: 7, max: 1, d: '피로 완전 회복·사기 크게 상승 · 새 시즌 초반 부상 위험 감소 (비용 발생)' },
+  camp: { n: '개인 전지훈련', ic: '🏋️', days: 7, max: 2, d: '약한 능력치 강화(잠재력까지)·신뢰 상승 · 지친 몸으로 하면 부상 위험 (비용 발생)' },
   tv: { n: '예능·방송 출연', ic: '📺', days: 2, max: 2, d: '인지도·출연료 상승, 감독은 조금 싫어함' },
   ad: { n: '광고 촬영', ic: '🎬', days: 2, max: 2, fame: 20, d: '큰 출연료 (인지도 20 이상)' },
   fan: { n: '팬미팅·축구교실', ic: '🤝', days: 1, max: 2, d: '인지도·사기·신뢰 조금 상승' },
   charity: { n: '자선 경기 출전', ic: '💝', days: 1, max: 1, d: '스타들과 자선 경기 — 인지도·사기 상승' },
+  study: { n: '전술 공부', ic: '', days: 3, max: 2, d: '경기 영상 분석 — 감독 신뢰·판단력 조금 상승' },
+  home: { n: '고향 방문', ic: '', days: 3, max: 1, d: '가족과 시간 — 사기 크게 상승, 고향 팬 인지도' },
 };
 function offInfo() {
   if (G.mode === 'mgr' || G.wc || G.me === null) return null; const m = me(); if (!m || m.retired) return null; const x = myLeague(); if (!x) return null;
@@ -1476,16 +1592,24 @@ function offStart(id) {
   if (!m.offUsed || m.offUsed.key !== I.key) m.offUsed = { key: I.key, u: {} }; m.offUsed.u[id] = (m.offUsed.u[id] || 0) + 1;
   m.act = { id, until: G.day + A.days, from: G.day }; return { ok: true, msg: `${A.ic} ${A.n} 시작 (${A.days}일)` };
 }
+const AT_NM = { PAC:'속도', STA:'체력', STR:'몸싸움', AGI:'민첩성', PAS:'패스', VIS:'시야', TEC:'테크닉', DRI:'드리블', SHO:'슈팅', FIN:'마무리', HEA:'헤딩', TAC:'태클', TAK:'태클', MAR:'마크', POS:'위치 선정', DEC:'판단력', COM:'침착성', CON:'집중력', AGG:'적극성', WOR:'활동량', TEA:'팀워크', REF:'반사신경', HAN:'핸들링', KIC:'킥', AER:'공중볼', OTB:'침투', JUM:'점프', CRS:'크로스' };
+const atName = (k) => (typeof AT_KO !== 'undefined' && AT_KO[k]) || AT_NM[k] || k;
 function offTick(m) {
   if (!m.act) return false; const A = OFF_ACTS[m.act.id]; if (!A) { m.act = null; return false; }
   if (m.act.id === 'rest' || m.act.id === 'trip') m.fat = Math.max(0, m.fat - (m.act.id === 'trip' ? 15 : 10));
-  if (m.act.id === 'camp') m.fat = clamp(m.fat + 1.5, 0, 100);
+  if (m.act.id === 'camp') m.fat = clamp(m.fat + 3, 0, 100);
+  if (m.act.id === 'home') m.fat = Math.max(0, m.fat - 5);
   if (G.day < m.act.until) return true;
   const f = finOf(m), id = m.act.id; m.act = null; let txt = '';
-  if (id === 'rest') { m.mor = clamp(m.mor + 4, 0, 100); txt = '푹 쉬고 몸이 가벼워졌습니다.'; }
-  else if (id === 'trip') { const cost = 150 + Math.round(rnd() * 250); f.pend = (f.pend || 0) - cost; m.fat = 0; m.mor = clamp(m.mor + 15, 0, 100); txt = `${pick(['스페인', '하와이', '일본', '스위스', '몰디브', '뉴욕'])} 여행으로 재충전했습니다. (경비 ${cost}만 원)`; addNews('me', `${m.name}, 비시즌 해외 여행 근황 공개`, false, { me: true }); }
+  if (id === 'rest') { m.mor = clamp(m.mor + 4, 0, 100); m.fresh = Math.max(m.fresh || 0, G.day + 75); txt = '푹 쉬고 몸이 가벼워졌습니다. 새 시즌 초반 부상 위험이 줄어듭니다.'; }
+  else if (id === 'trip') { const cost = 150 + Math.round(rnd() * 250); f.pend = (f.pend || 0) - cost; m.fat = 0; m.mor = clamp(m.mor + 15, 0, 100); m.fresh = Math.max(m.fresh || 0, G.day + 75); txt = `${pick(['스페인', '하와이', '일본', '스위스', '몰디브', '뉴욕'])} 여행으로 재충전했습니다. (경비 ${cost}만 원)`; addNews('me', `${m.name}, 비시즌 해외 여행 근황 공개`, false, { me: true }); }
   else if (id === 'camp') { const cost = 200; f.pend = (f.pend || 0) - cost; const r = roleOf(m), ks = (r.k || Object.keys(m.a)).slice().sort((a, b) => (m.a[a] || 0) - (m.a[b] || 0)).slice(0, 2), up = m.age <= 27 ? 2 : 1;
-    ks.forEach(k => { m.a[k] = Math.min(99, (m.a[k] || 40) + up); }); Eng.finalize(m); m.trust = clamp(m.trust + 2, 0, 100); txt = `개인 전지훈련 완료 — ${ks.map(k => (AT_KO[k] || k) + ' +' + up).join(', ')} (비용 ${cost}만 원)`; }
+    const got = {}; ks.forEach(k => { for (let j = 0; j < up; j++) { if (m.ovr >= m.pot || (m.a[k] || 40) >= 97) break; m.a[k] = (m.a[k] || 40) + 1; Eng.finalize(m); got[k] = (got[k] || 0) + 1; } });
+    m.trust = clamp(m.trust + 2, 0, 100); const gk = Object.keys(got);
+    txt = gk.length ? `개인 전지훈련 완료 — ${gk.map(k => atName(k) + ' +' + got[k]).join(', ')} (비용 ${cost}만 원)` : `개인 전지훈련 완료 — 이미 잠재력 끝까지 성장해 능력치는 그대로지만 감각을 유지했습니다. (비용 ${cost}만 원)`;
+    if (m.fat >= 55 && rnd() < 0.15 * (1 - GEAR[shopOf(m).gear].inj)) { m.inj = ri(3, 9); txt += ` 지친 몸으로 무리해 가벼운 부상(${m.inj}일)을 입었습니다.`; } }
+  else if (id === 'study') { m.trust = clamp(m.trust + 3, 0, 100); m.push = clamp((m.push || 0) + 2, -15, 20); m.acc = m.acc || {}; m.acc.DEC = (m.acc.DEC || 0) + 0.6; txt = '경기 영상을 분석하며 감독의 전술을 더 깊이 이해했습니다.'; }
+  else if (id === 'home') { m.mor = clamp(m.mor + 10, 0, 100); m.fame = clamp(m.fame + (m.acad ? 2 : 1), 0, 100); txt = m.acad ? '고향에서 가족과 쉬고, 후원하는 유소년 팀 아이들과 공을 찼습니다.' : '고향에서 가족과 편안한 시간을 보냈습니다.'; }
   else if (id === 'tv') { const pay = Math.round((40 + m.fame * 2) / 5) * 5; f.pend = (f.pend || 0) + pay; m.fame = clamp(m.fame + 4, 0, 100); m.mor = clamp(m.mor + 6, 0, 100); m.trust = clamp(m.trust - 1, 0, 100); txt = `${pick(['토크쇼', '축구 예능', '라디오', '유튜브 콘텐츠'])} 출연 — 반응이 뜨겁습니다! (+${pay}만 원)`; addNews('me', `${m.name}, 예능 출연으로 화제`, false, { me: true }); }
   else if (id === 'ad') { const fee = Math.max(50, Math.round((25 + Math.pow(m.fame, 1.5) * 1.8) * (m.ovr / 60) * 1.5 / 5) * 5); f.pend = (f.pend || 0) + fee; f.ad = (f.ad || 0) + fee; m.fame = clamp(m.fame + 2, 0, 100); m.mor = clamp(m.mor + 3, 0, 100); txt = `${pick(BRANDS)} 광고 촬영 완료 (+${fee}만 원)`; addNews('me', `${m.name}, ${pick(BRANDS)} 광고 모델 발탁`, false, { me: true }); }
   else if (id === 'fan') { m.fame = clamp(m.fame + 2, 0, 100); m.mor = clamp(m.mor + 5, 0, 100); m.trust = clamp(m.trust + 1, 0, 100); txt = pick(['팬미팅에 팬들이 몰렸습니다!', '유소년 축구교실에서 아이들과 즐거운 시간을 보냈습니다.']); }
@@ -1694,7 +1818,7 @@ function finishMine() {
   let rating = null;
   if (M.role==='start' || M.role==='sub') {
     const nr = M.ne && M.neR ? M.neR[m.id] : null, mins = nr ? Math.min(90, nr.mins) : M.role==='start' ? 90 : 90 - M.from; const win = (mineGoals-oppGoals);
-    rating = nr ? clamp(nr.r + bootsR(m), 4.5, 10) : clamp(M.myRate + clamp(win, -3, 3)*0.17 + gauss()*0.25 + bootsR(m), 4.5, 10);   // 피치 엔진 경기는 엔진 평점(결과·기여가 이미 반영됨)
+    const morR = clamp(((m.mor == null ? 70 : m.mor)-70)/220, -0.18, 0.14); rating = nr ? clamp(nr.r + bootsR(m) + morR, 4.5, 10) : clamp(M.myRate + clamp(win, -3, 3)*0.17 + gauss()*0.25 + bootsR(m) + morR, 4.5, 10);   // 피치 엔진 경기는 엔진 평점(결과·기여가 이미 반영됨)
     const s = m[key] || (m[key] = blankSt()); s.a++; if (M.role==='start') s.s++; s.m += mins; s.rs += rating;
     m.form = clamp(m.form*0.7 + rating*0.3, 4, 9);
     if (M.ctx.t!=='nt' && M.ctx.t!=='nc') { const fk = M.ctx.t === 'fr' ? 0.5 : 1, dt = (rating-6.3)*2.2*fk, rf = clamp(roleOf(m).fit/8, -1, 1.2); m.trust = clamp(m.trust + (dt > 0 ? dt * traitOf(m).trust : dt) + rf, 0, 100); }
@@ -1813,7 +1937,7 @@ function gradDeadline(t) {
 function doTransfer(o, silentNews) {
   const m = me(), to = G.clubs[o.club], from = G.clubs[m.club];
   transfer(m, to, o.fee||0, false); m.ct = { until: dateOf(G.day).y + o.years, wage: o.wage }; { const f = finOf(m); f.pend = (f.pend||0) + (o.bonus||0); }
-  m.offers = []; m.pending = null; m.lastMove = G.day; m.trust = (to.kind==='pro' ? 45 : 55) + (o.promise ? 12 : 0); pickMentor(m);
+  m.offers = []; m.pending = null; m.lastMove = G.day; m.renewBack = null; m.renewal = null; m.num = null; if (m.sgoal) { m.sgoal = null; G.inbox.unshift({ d: G.day, text: '이적으로 이번 시즌 개인 목표는 없던 일이 됩니다 (불이익 없음).' }); } if (m.evt && ['sgoal', 'compete', 'num'].includes(m.evt.id)) m.evt = null; m.trust = (to.kind==='pro' ? 45 : 55) + (o.promise ? 12 : 0); pickMentor(m);
   const lf = leagueOf(from.lg), lt = leagueOf(to.lg);
   const how = o.kind==='pre' ? '자유계약(계약 만료) 이적' : o.grad ? '입단' : '이적';
   addNews('transfer', `${m.name}(${m.age}), ${from.name} → ${to.name} ${how}${lt && lf && lt.cc!==lf.cc?` · ${DD.COUNTRIES[lt.cc].name} 진출`:''}!`, true, { me:true });
@@ -1860,8 +1984,36 @@ function execPending() {
   doTransfer(pd);
 }
 function declineOffer(i) { me().offers.splice(i,1); }
-function meContractExpire() { const m = me(); m.renewal = { wage: Math.round(m.ct.wage*1.15), years: 3 }; G.inbox.unshift({ d: G.day, text: `${iga(G.clubs[m.club].name)} 재계약을 제안했습니다.` }); }
-function acceptRenewal() { const m = me(); if (m.renewal) { m.ct = { until: dateOf(G.day).y + m.renewal.years, wage: m.renewal.wage }; m.renewal = null; } }
+function meContractExpire() { const m = me(); m.renewBack = null; const k = 1.08 + clamp(((m.form||6.3)-6.3)*0.08, -0.06, 0.14) + clamp((m.trust-50)/400, -0.05, 0.08); m.renewal = { wage: Math.max(m.ct.wage, Math.round(m.ct.wage*k)), years: m.age >= 31 ? 2 : 3, ask: 0 }; G.inbox.unshift({ d: G.day, text: `${iga(G.clubs[m.club].name)} 재계약을 제안했습니다. 수락·인상 요구·거절(자유계약) 중에 고를 수 있습니다.` }); }
+function acceptRenewal() { const m = me(); if (m.renewal) { m.ct = { until: dateOf(G.day).y + m.renewal.years, wage: m.renewal.wage }; m.renewal = null; m.renewBack = null; } }
+function renewAsk() {                                                                      // 인상 요구: 두 번까지. 실패하면 신뢰가 조금 떨어지고, 두 번째 실패는 구단이 조건을 낮출 수도 있음
+  const m = me(), r = m.renewal, c = G.clubs[m.club]; if (!r || !c) return { ok:false, msg:'재계약 제안이 없습니다.' };
+  r.ask = r.ask || 0; if (r.ask >= 2) return { ok:false, msg:'구단이 더 이상 조건을 바꾸지 않겠다고 합니다.' }; r.ask++;
+  const p = clamp(0.35 + (m.trust-50)/120 + ((m.form||6.3)-6.3)*0.15 + m.fame/400 + (m.ovr - c.strength)/40 - (r.ask-1)*0.15, 0.05, 0.85);
+  if (rnd() < p) { r.wage = Math.round(r.wage*1.12); return { ok:true, msg:`구단이 받아들였습니다. 주급 ${r.wage}만 원으로 올랐습니다.` }; }
+  m.trust = clamp(m.trust - 2, 0, 100);
+  if (r.ask >= 2 && rnd() < 0.35) { r.wage = Math.max(m.ct.wage, Math.round(r.wage*0.95)); return { ok:false, msg:`구단이 불쾌해하며 조건을 낮췄습니다. 주급 ${r.wage}만 원 (신뢰 -2)` }; }
+  return { ok:false, msg:'구단이 인상은 어렵다고 합니다. 기존 제안은 그대로입니다. (신뢰 -2)' };
+}
+function renewRefuse() {                                                                   // 거절: 자유계약 시장에 나감. 45일 안에 새 팀이 없으면 원소속팀이 조금 낮은 조건으로 다시 제안
+  const m = me(), r = m.renewal; if (!r) return { ok:false, msg:'재계약 제안이 없습니다.' };
+  m.renewal = null; m.renewBack = { wage: r.wage, years: r.years, until: G.day + 45 }; m.trust = clamp(m.trust - 5, 0, 100);
+  const n = meFAOffers(m);
+  addNews('me', `${m.name}, ${G.clubs[m.club].name}의 재계약 제안 거절 — 자유계약 시장으로`, false, { me:true });
+  return { ok:true, msg: n ? `자유계약 시장에 나왔습니다. ${n}개 구단이 제안을 보냈습니다.` : '자유계약 시장에 나왔지만 아직 제안이 없습니다. 45일 안에 새 팀이 없으면 원소속팀이 다시 제안합니다.' };
+}
+function meFAOffers(m) {
+  const cur = G.clubs[m.club], y = dateOf(G.day).y; let n = 0; m.offers = m.offers.filter(o => o.until >= G.day);
+  const cnt = m.age >= 34 ? (rnd() < 0.5 ? 1 : 0) : clamp(1 + ((m.form||6.3) >= 6.8 ? 1 : 0) + (m.fame >= 40 ? 1 : 0), 1, 3);
+  const cands = G.clubs.filter(c => c.kind==='pro' && c.id!==m.club && c.strength >= m.ovr - 14 && c.strength <= m.ovr + 3 + m.fame/15 && !m.offers.some(o => o.club === c.id));
+  for (let k = 0; k < cnt && cands.length && m.offers.length < 3; k++) {
+    const c = wpickF(cands, x => Math.exp((styleFit(m, x.style) - m.ovr) / 3)); cands.splice(cands.indexOf(c), 1);
+    const wage = Math.max(wageFor(m, c), Math.round(m.ct.wage*(1 + (c.strength-cur.strength)*0.03)));
+    m.offers.push({ club: c.id, kind:'pre', wage, years: m.age >= 31 ? ri(1,2) : ri(2,4), fee: 0, until: G.day+30, bonus: Math.round(wage*(4+rnd()*6)), clause: Math.round(price(m)*(1.6+rnd())), fa: 1 });
+    G.inbox.unshift({ d: G.day, text: `${c.name}이(가) 자유계약 영입 제안을 보냈습니다. (주급 ${wage}만 원)` }); n++;
+  }
+  return n;
+}
 // ----- 뉴스 생성 -----
 function weeklyNews() {
   for (const code of G.sel) {
@@ -2224,6 +2376,7 @@ function plPressPick(id) {
   else if (id === 'work') { tr = 2; mo = -1; text = '책임감 있는 모습에 감독의 신뢰가 오릅니다.'; }
   else if (id === 'no') { mo = 1; fa = 1; text = '승부욕이 있다는 평가를 받습니다.'; }
   else if (id === 'pt') { tr = 1; text = '침착한 인터뷰였습니다.'; }
+  { const TY = { team: 'team', me: 'ego', next: 'humble', sorry: 'humble', coach: 'ego', work: 'humble', no: 'ask', pt: 'team' }, c = G.clubs[m.club]; if (c && c.kind === 'pro') { const b = Math.round(((COACH_FX[(c.id || 0) % 4] || {})[TY[id]] || 0) / 2); if (b) { tr += b; text += ` (${coachOf(c)} 감독: 신뢰 ${b > 0 ? '+' : ''}${b})`; } } }
   m.mor = clamp((m.mor || 50) + mo, 0, 100); m.trust = clamp((m.trust || 50) + tr, 0, 100); m.fame = clamp((m.fame || 0) + fa, 0, 100);
   pr.done = { text, mo, tr, fa }; return pr.done;
 }
@@ -2299,5 +2452,6 @@ function mgrReplan(min) {                                                  // �
 
 const NATFLAG = (c) => DD.FLAG[c] || (WCN[c] && WCN[c][1]) || '';
 const API2 = { mgrAbil, wcKO, koTied, wcExtra, wcAutoPick, wcSquadCheck, wcSquadSet, mgrK, SP_SLOT, mgrSponsorGen, mgrSponsorSign, mgrPreGen, mgrCerPress, renamePlayer, renameClub, NATFLAG, mgrTrophy, mgrX, STAFF, mgrStaffUp, mgrStaffCost, mgrStaffLv, mgrWage, mgrFanText, mgrPressGen, mgrPressPick, plPressGen, plPressPick, rivalOf, wcStart, wcInfo, wcRank, WCN, Eng, isMgr, mgrWin, createMgr, mgrOffers, mgrJobs, mgrGoal, mgrSquad, mgrLineup, mgrSetXi, mgrSetRole, mgrSetFormation, mgrSetInstr, mgrAutoXi, mgrMarket, mgrBuy, mgrSell, mgrValue, mgrStanding, mgrTakeJob, mgrTalkInfo, mgrTalkPick, mgrSub, mgrReplan, talkInfo, talkPick, posKinds: (sub) => POSK[sub] || POSK.ST, optInfo, nextEvent, plansOf, normPlan, mvpOf, get G() { return G; }, newWorld, newWorldGen, createMe, me, clubOf, leagueOf, compById, step, stepBegin, stepEnd, neJobs, nePreview, prepareMine, momentOptions, resolveMoment, finishMine, autoMine, neMineJob, applyMineNE, setMineNE, sortedTable, topList, ratingList, acceptOffer, declineOffer, acceptRenewal, serialize, load, fmtDate, dateOf, dayOf, POS_KO, PLANS, price, MEET, answerMeeting, scoutOf, marketInfo, coachOf, PREFS, PREF_POS, momentText, negotiate, cancelPending, inWindow, nextWindowDay, pitchOf, finOf, sponsorAccept, sponsorDecline, setInv, INV, normStats, BOOTS, GEAR, AGENTS, shopBuy, shopOf, adAccept, adDecline, TRAITS, STYLE_KO, STYLE_DESC, ROLES, roleOf, setCust, setRoleTraining, mentorOf, pickMentor, ACH, flushFinish, startersOf, stageOf, lvl, seasonLabel, COUNTRIES: DD.COUNTRIES, NAT_KO: DD.NAT_KO, FLAG: DD.FLAG, NAT_CODES: DD.NAT_CODES, CODES: DD.CODES, NATK, matchTitle, mineIn, NT_WIN };
+Object.assign(API2, { lifeOf, lifeBuy, acadToggle, LIFE, ACAD_M, moraleK, renewAsk, renewRefuse, sgoalInfo, meInjK });
 Object.assign(API2, { rivalP, rivalInfo, agentNote, FAC, facLv, facCost, facUp, EVTS, evtInfo, evtPick, legendCheck, qTable, ntNext, confOf, NC_NAME, awayNT, offInfo, offStart, OFF_ACTS, tourPick, preDays, mePush, ORDERS, mgrSegment, OPT_N: (id) => (OPT[id] && OPT[id].n) || id, susOf, ovrSnap, hallList, careerOf, meRetire, retireOffers, meToMgr });
 if (typeof module !== 'undefined') module.exports = API2;
