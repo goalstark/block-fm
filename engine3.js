@@ -568,8 +568,9 @@
       if (b.z > 0) { b.vz -= 9.8 * DT; const drag = 1 - 0.012; b.vx *= drag; b.vy *= drag; } if (b.z <= 0) { b.z = 0; if (b.vz < -2.5) b.vz = -b.vz * 0.45; else b.vz = 0; const sp = hyp(b.vx, b.vy); if (sp > 0) { const ns = Math.max(0, sp - 2.6 * DT); b.vx *= ns / sp; b.vy *= ns / sp; } }
       // 골·아웃
       if (b.x <= 0 || b.x >= L) { const atk = b.x >= L ? m.teams.find(t => t.dir > 0) : m.teams.find(t => t.dir < 0);
-        if (Math.abs(b.y - W / 2) < GH && b.z < GTOP && !(b.pass && b.pass.kind === 'throw' && b.last === b.pass.from)) return goal(atk.ti);   // 스로인이 아무도 안 닿고 들어가면 골 아님
-        if (b.shot) say(Math.abs(Math.abs(b.y - W / 2) - GH) < 0.14 || (Math.abs(b.y - W / 2) < GH && Math.abs(b.z - GTOP) < 0.14) ? '골대 강타!' : '골대를 벗어남', 'miss');
+        const lx = b.x >= L ? L : 0, fr = b.vx ? Math.min(1, Math.max(0, (b.x - lx) / (b.vx * DT))) : 0, yc = b.y - b.vy * DT * fr, zc = Math.max(0, b.z - b.vz * DT * fr);   /* 12/07: 골라인을 지나는 순간의 위치로 판정(빠른 공이 한 걸음 사이 골대 안쪽으로 들어가 옆그물이 골이 되던 문제) */
+        if (Math.abs(yc - W / 2) < GH && zc < GTOP && !(b.pass && b.pass.kind === 'throw' && b.last === b.pass.from)) return goal(atk.ti);   // 스로인이 아무도 안 닿고 들어가면 골 아님
+        if (b.shot) say(Math.abs(Math.abs(yc - W / 2) - GH) < 0.14 || (Math.abs(yc - W / 2) < GH && Math.abs(zc - GTOP) < 0.14) ? '골대 강타!' : Math.abs(yc - W / 2) < GH + 1.2 && zc < GTOP ? '옆그물!' : '골대를 벗어남', 'miss');
         { const k = 'outGoalLine_' + (b.lastTeam === atk.ti ? 'att' : 'def') + '_' + (b.shot ? 'shot' : b.pass ? b.pass.kind : (b.last && b.last.gk ? 'gk' : 'loose')); m.dbg.out = m.dbg.out || {}; m.dbg.out[k] = (m.dbg.out[k] || 0) + 1; }
         const defT = 1 - atk.ti; if (b.lastTeam === atk.ti) deadBall('gk', defT, X(m.teams[defT], 5.5), W / 2 + (b.y < W / 2 ? -6 : 6), null);
         else deadBall('corner', atk.ti, b.x >= L ? L - 0.5 : 0.5, b.y < W / 2 ? 0.5 : W - 0.5, `코너킥 — ${atk.name}`); return; }
