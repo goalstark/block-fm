@@ -9,11 +9,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22   # 12/07 캐패시터 8(목표 안드로이드 API 36)은 Node 22 이상
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21   # 캐패시터 8은 Java 21
       - name: 게임 빌드(난독화 포함)
         run: |
           npm install --no-save javascript-obfuscator@4.1.1
@@ -40,6 +40,7 @@ jobs:
           # 최소 버전 7.0부터는 v2 서명만 들어가서 keytool -printcert 로는 못 읽음 → apksigner 사용
           grep -qi "365952c4f3799e5136acf3b2d8c3bd3e6dbbcbdb076f26a0315c5920a4b520a8" certs.txt || { echo "서명 키가 기존 앱과 다름 — 배포 중단"; exit 1; }
           grep -Eq "(minSdkVersion|^sdkVersion):'24'" sdk.txt || { echo "최소 버전이 24(안드로이드 7.0)가 아님"; exit 1; }
+          grep -Eq "targetSdkVersion:'36'" sdk.txt || { echo "목표 버전이 36(안드로이드 16)이 아님 — 구글 플레이 등록 기준 미달"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: football-sim-apk
