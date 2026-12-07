@@ -2294,8 +2294,9 @@ function neAttach(M, md) {
   M.evMine = N.evM; M.evOpp = N.evO; M.evx = N.evX; MV.keys = []; MV.hl = MV.hlFast = MV.fast = false; MV.speed = spdMs(); MV.tsl = 1;   // 점수·카드는 엔진 사건으로 채움(예전 엔진이 미리 만든 결과는 쓰지 않음)
   return true;
 }
-function neChoice(m, list) { if (!MV || !MV.ne || MV.ne.auto) return; MV.momentOpen = { ne: true, list, kind: m.meKind || '', min: m.minute() }; MV.moT = 10; MV.moFor = MV.momentOpen; try { PX.ui.sfx('click'); } catch (e) {} PX.ui.render(); }
-function moOpts(mo) { return mo && mo.ne ? mo.list.map(it => { const ix = it.n.lastIndexOf(' ('), rq = ix > 0 && it.n.endsWith('+)'); return { id: it.id, n: rq ? it.n.slice(0, ix) : it.n, req: rq ? '능력치 해금 · ' + it.n.slice(ix + 2, -1) : '', shown: it.p || 0, fav: !!it.pref }; })   /* 12/07 특별 기술은 해금 능력치를 작은 글씨로 */ : Core.momentOptions(mo); }
+function neAutoId(m) { const L2 = m.choice.list, pl = Core.mePlan ? Core.mePlan() : null, NEm = neMain(); const it = pl && NEm && NEm.planPick ? NEm.planPick(L2, pl, Math.random) : null; return (it || L2[0]).id; }   /* 12/07 빨리 넘길 때도 정해 둔 비율대로(없으면 기본 선택) */
+function neChoice(m, list) { if (!MV || !MV.ne || MV.ne.auto) return; { const pl = Core.mePlan ? Core.mePlan() : null, NEm = neMain(); if (pl && pl.live && NEm && NEm.planPick) { const it = NEm.planPick(list, pl, Math.random); if (it) { MV.momentOpen = { ne: true, list, kind: m.meKind || '', min: m.minute() }; nePick(it.id); if (MV.log[0]) MV.log[0].t = '<b>자동 선택</b> ' + esc(it.n); PX.ui.render(); return; } } }   /* 12/07 관전 중에도 정해 둔 비율대로 자동(설정에서 켰을 때) */ MV.momentOpen = { ne: true, list, kind: m.meKind || '', min: m.minute() }; MV.moT = 10; MV.moFor = MV.momentOpen; try { PX.ui.sfx('click'); } catch (e) {} PX.ui.render(); }
+function moOpts(mo) { return mo && mo.ne ? mo.list.map(it => { const n0 = String(it.n).replace(/ ★$/, ''), ix = n0.lastIndexOf(' ('), rq = ix > 0 && n0.endsWith('+)'); return { id: it.id, n: rq ? n0.slice(0, ix) : n0, req: rq ? '능력치 해금 · ' + n0.slice(ix + 2, -1) : '', shown: it.p || 0, fav: !!it.pref }; })   /* 12/07 특별 기술은 해금 능력치를 작은 글씨로 */ : Core.momentOptions(mo); }
 function moText(mo) { return mo && mo.ne ? (mo.kind ? esc(mo.kind) : '내 장면') : Core.momentText(mo.kind); }
 function nePick(id) { const N = MV.ne, mo = MV.momentOpen; if (!N || !mo) return; const it = mo.list.find(x => String(x.id) === String(id)) || mo.list[0]; MV.momentOpen = null; MV.moFor = null; MV.paused = false; try { if (N.m.choice) N.m.pick(it.id); } catch (e) {} MV.log.unshift({ min: MV.min, ic: IC.target, cls: '', t: `<b>내 선택</b> ${esc(it.n)}` }); PX.ui.render(); }
 function neHalf(m) { const M = G0().mm; if (!MV || !MV.ne || !M) return; if (MV.ne.auto) { m.resume(); return; }   // 전반 종료: 예전 화면처럼 하프타임 지시(감독·출전 선수) 뒤 후반
@@ -2470,7 +2471,7 @@ function neFrame(M) {                                                           
     if (F && !N.auto && !MV.over) { const lf = F[F.length - 1]; for (let k = 0; k < 6; k++) F.push(lf); N.rpPz = MV.paused; MV.rp = { f: F, t: 0, sp: 0.9, goal: 1 }; rpWipe(); return; } }
   const celeH = !!(MV.cele && MV.cele.ne && !MV.cele.done);
   try {
-    if (N.auto) { const t0 = performance.now(), h0 = m.half, so0 = !!m.so; let n = 0; while (!m.over && (n++ & 255 || performance.now() - t0 < 25)) { if (m.choice) m.pick(m.choice.list[0].id); if (m.htWait) m.resume(); m.step(); if (m.half !== h0 || !!m.so !== so0) break; } }   /* 연장·승부차기로 넘어가면 한 번 끊어 기록 순서를 맞춤 */   // 한 프레임 25ms까지만(폰에서 화면이 멈추지 않게)
+    if (N.auto) { const t0 = performance.now(), h0 = m.half, so0 = !!m.so; let n = 0; while (!m.over && (n++ & 255 || performance.now() - t0 < 25)) { if (m.choice) m.pick(neAutoId(m)); if (m.htWait) m.resume(); m.step(); if (m.half !== h0 || !!m.so !== so0) break; } }   /* 연장·승부차기로 넘어가면 한 번 끊어 기록 순서를 맞춤 */   // 한 프레임 25ms까지만(폰에서 화면이 멈추지 않게)
     N.stp = false;
     if (N.auto) {} else if (!(MV.paused || MV.mgrPanel || MV.talk || MV.htWait || MV.momentOpen || celeH) && !m.over && !m.choice && !m.htWait) { const rs = m.restart; N.stp = true;   // 파울·드로인·코너킥·골킥: 키커가 공 앞에 선 뒤 엔진이 기다리는 시간(10~30초)을 화면에선 약 1.2초로 빨리 감음(결과는 같음, 12/05)
       if (rs && rs.taker && !rs.runAt && (rs.stand != null ? rs.stand : Math.hypot(rs.taker.x - m.ball.x, rs.taker.y - m.ball.y) < 1.6)) {   /* 엔진이 키커가 자리에 섰다고 알려 줌(도움닫기 시작하면 보통 속도) */ if (N.rsK !== rs) { N.rsK = rs; N.rsx = Math.max(1, Math.min(6, (rs.until - m.t) / (1.2 * neRate()))); } } else if (m.pen && m.t < m.pen.until - 1.2) { if (N.rsK !== m.pen) { N.rsK = m.pen; N.rsx = Math.max(1, Math.min(6, (m.pen.until - 1.2 - m.t) / (1.2 * neRate()))); } } else { N.rsK = null; N.rsx = 1; }   /* 페널티킥 VAR 대기(40~80초)도 빨리 감고, 도움닫기 직전부터 보통 속도 */
@@ -2551,7 +2552,7 @@ function nevChoice(m, list) { if (!NEV || NEV.auto) return; NEV.ov = 'ch'; nevOv
 function nevLoop(ts) {
   const N = NEV; if (!N) return; const m = N.m; if (!N.last) N.last = ts; const dt = Math.min(0.1, (ts - N.last) / 1000); N.last = ts;
   try {
-    if (N.auto) { nevIntroEnd(true); let n = 0; while (!m.over && n++ < 2000) { if (m.choice) m.pick(m.choice.list[0].id); m.step(); } }   // 남은 시간 빠르게(내 선택 장면은 엔진이 고른 첫 선택)
+    if (N.auto) { nevIntroEnd(true); let n = 0; while (!m.over && n++ < 2000) { if (m.choice) m.pick(neAutoId(m)); m.step(); } }   // 남은 시간 빠르게(내 선택 장면은 엔진이 고른 첫 선택)
     else if (N.intro) { if (!N.paused && !N.ov) nevIntroTick(dt * nevRate()); }   // 입장 중엔 엔진 멈춤
     else if (!N.paused && !N.ov && !m.over && !m.choice) { N.acc += dt * nevRate(); let n = 0; while (N.acc >= 0.05 && n++ < 4000) { m.step(); N.acc -= 0.05; if (m.choice || m.over) { N.acc = 0; break; } } }
     if (N.v3 && !N.no3d) nevMV(); else nevDraw(); nevDom();
