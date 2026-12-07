@@ -691,6 +691,25 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 #modal .hcol{min-width:0}
 #modal .hcol .row{flex-wrap:wrap}
 #modal .hcol .row:not(:has(>:not(.btn)))>.btn{flex:1 0 auto!important}
+#modal .hcol .row>.grow{min-width:6.5em;word-break:keep-all}   /* 좁은 칸·큰 글씨에서 "현재 버전" 같은 글이 한 글자씩 세로로 꺾이지 않게: 버튼이 아랫줄로 내려감 */
+/* 12/08 좁은 칸(640x360·큰 글씨)에서 홈 요약 칸(예산·전적·선수단) 숫자가 잘리고 "선수단""순위" 같은 이름표가 한 글자씩 세로로 꺾이던 것 */
+@container (max-width:260px){.hcol .tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.row>.dim:first-child{flex:none;white-space:nowrap}
+/* 12/08 좁은 칸(640x360 등)·큰 글씨에서 글자가 한 글자씩 세로로 꺾이던 곳들 */
+.tag,th,.dots,.seg button{white-space:nowrap}
+.stf{flex-wrap:wrap}.stf>.grow{flex:1 1 7.5em}                 /* 구단 시설: 이름 칸이 좁아지면 금액 버튼이 아랫줄로 */
+.card.sqr{flex-wrap:wrap}.card.sqr>.grow{flex:1 1 6.5em}       /* 선수 목록: 이름 칸이 좁아지면 오른쪽 버튼이 아랫줄로 */
+@container (max-width:260px){.inrow{flex-wrap:wrap;gap:3px 8px}.inrow>.dim{min-width:0!important;flex:1 0 100%}.seg button{padding:0 2px}}   /* 팀 지시: 이름표를 위로, 버튼 세 개를 한 줄 가득 */
+.sqr.mini>.grow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 벤치 후보 이름: 좁으면 ... 으로 줄임 */
+.row>b:first-child:not(.grow){white-space:nowrap}.cosh{flex-wrap:wrap}
+@container (max-width:300px){.tb td a{white-space:nowrap}.hcol>.tb{display:block;overflow-x:auto}.hcol .row{flex-wrap:wrap}.hcol .row>.grow{flex:1 1 6.5em}}   /* 아주 좁은 칸: 순위표는 옆으로 밀어 보기, 줄은 아랫줄로 */
+.spc .row{flex-wrap:wrap}.spc .row>.grow{flex:1 1 6.5em}   /* 스폰서 목록: 이름 칸이 좁으면 계약 버튼이 아랫줄로 */
+@container (max-width:300px){.hcol .tiles .tile{padding-left:2px!important;padding-right:2px!important}.hcol .tiles .tile .big{letter-spacing:-.4px}}
+/* 요약 칸(예산·전적 등): 칸이 좁으면 숫자 글자를 칸 너비에 맞춰 줄이고, 이름표는 한 줄로(넘치면 ...) */
+.tile{container-type:inline-size;min-width:0}
+.tile .dim{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:84px){.tile .big{font-size:min(17px,22cqi)!important;letter-spacing:-.4px}}
+@container (max-width:260px){.card.slotr{flex-wrap:wrap;row-gap:4px}.card.slotr .rsel{width:100%;flex:1 0 100%;min-height:30px}}   /* 전술 선발 줄: 좁으면 역할 고르기 칸을 아랫줄 가득 → 이름·역할 글자가 안 잘림 */
 </style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">/**
  * @license
  * Copyright 2010-2021 Three.js Authors
