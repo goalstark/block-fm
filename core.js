@@ -1204,7 +1204,7 @@ const INV = [{ n:'없음', c:0, g:1 }, { n:'개인 트레이너', c:80, g:1.08 }
 function finOf(m) { if (!m.fin) m.fin = { earn:0, sp:0, bonus:0, out:0, tax:0, cost:0, inv:0, log:[], sps:[], spOff:[], bal:0, lm:null }; const f = m.fin; if (!f.adOff) { f.adOff = []; f.ad = 0; f.adN = 0; f.adMo = 0; f.shopCost = 0; } return f; }
 // ----- 장비·에이전트·광고 (게임 내 수입으로만 구매) -----
 const BOOTS = [{ n:'기본 운동화', p:0, r:0 }, { n:'프로 축구화', p:150, r:0.12 }, { n:'시그니처 축구화', p:600, r:0.22 }, { n:'스페셜 에디션 축구화', p:2000, r:0.32 }];
-const GEAR = [{ n:'없음', p:0, inj:0, rec:0 }, { n:'회복 장비 (냉온 욕조·마사지건)', p:300, inj:0.25, rec:1 }, { n:'프로 회복 센터 회원권', p:1200, inj:0.45, rec:2 }];
+const GEAR = [{ n:'없음', p:0, inj:0, rec:0 }, { n:'냉온 욕조·마사지건', p:300, inj:0.25, rec:1 }, { n:'프로 회복 센터 회원권', p:1200, inj:0.45, rec:2 }];
 const AGENTS = [{ n:'기본 대행', fee:0.05, o:1, ad:1, fame:0 }, { n:'전문 에이전시', fee:0.08, o:1.35, ad:1.3, fame:20 }, { n:'슈퍼 에이전트', fee:0.12, o:1.7, ad:1.7, fame:45 }];
 const AD_KINDS = [{ k:'CF 촬영', f:1, d:2, fat:6, fame:1.2 }, { k:'화보 촬영', f:0.6, d:1, fat:3, fame:0.6 }, { k:'예능 출연', f:0.5, d:1, fat:3, fame:2 }, { k:'팬 사인회 행사', f:0.35, d:1, fat:2, fame:0.8 }];
 function shopOf(m) { if (!m.shop) m.shop = { boots:0, bUntil:0, gear:0, ag:0 }; const sh = m.shop; if (sh.boots && G.day > sh.bUntil) { sh.boots = 0; G.inbox.unshift({ d:G.day, text:'축구화가 닳았습니다. 새 축구화를 구입하세요.' }); } return sh; }

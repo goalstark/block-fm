@@ -16,6 +16,15 @@ try {   // gradle 이 홈 폴더 키를 무시하는 경우를 막기 위해 프
   }
   console.log('gradle debug signing -> fixed keystore');
 } catch (e) { console.log('gradle signing patch skipped', e.message); }
+try {   // 12/07 폴드·플립을 접고 펼 때(화면 크기·밀도가 바뀜) 앱이 다시 시작되지 않고 이어지게 + 안드로이드 16 큰 화면에서 게임으로 인정받아 가로 고정 유지
+  const mp = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml'); let x = fs.readFileSync(mp, 'utf8');
+  const need = ['orientation','keyboardHidden','keyboard','screenSize','smallestScreenSize','screenLayout','density','uiMode','locale','navigation','fontScale'];
+  x = x.replace(/android:configChanges="([^"]*)"/, (m, v) => { const have = v.split('|'); need.forEach(k => { if (!have.includes(k)) have.push(k); }); return 'android:configChanges="' + have.join('|') + '"'; });
+  if (!/android:appCategory=/.test(x)) x = x.replace(/<application/, '<application android:appCategory="game"');
+  if (!/android:resizeableActivity=/.test(x)) x = x.replace(/<application/, '<application android:resizeableActivity="true"');
+  fs.writeFileSync(mp, x);
+  console.log('manifest: ' + ((x.match(/android:configChanges="[^"]*"/) || [''])[0]) + ' / appCategory=' + /appCategory="game"/.test(x));
+} catch (e) { console.log('manifest patch FAILED', e.message); process.exitCode = 1; }
 try {   // 최소 안드로이드 7.0(API 24): 3D(WebGL)가 제대로 돌지 않는 2015~2016년 이전 저가폰은 설치 단계에서 막음 (이전 22 = 5.1)
   const vp = path.join('android', 'variables.gradle'); let v = fs.readFileSync(vp, 'utf8');
   if (!/minSdkVersion\s*=\s*\d+/.test(v)) throw new Error('minSdkVersion 줄을 찾지 못함');
