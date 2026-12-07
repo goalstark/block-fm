@@ -626,6 +626,8 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 .hcol{container-type:inline-size}
 @container (max-width:400px){.opts{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:440px){.card.shop .opts,.hcol>.opts{grid-template-columns:minmax(0,1fr)}}
+/* 12/07 넓은 화면(PC·태블릿)에서 경기 창 뒤 메뉴가 눌려 화면이 바뀌던 것: 경기 창이 떠 있으면 뒤를 어둡게 덮어 못 누르게 */
+#match.on::before{content:"";position:fixed;inset:0;background:rgba(5,7,10,.82);z-index:-1}
 </style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">/**
  * @license
  * Copyright 2010-2021 Three.js Authors
