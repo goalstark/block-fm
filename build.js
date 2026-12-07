@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path');
 const d=__dirname;const R=(f)=>fs.readFileSync(path.join(d,f),'utf8');
 const eng='const E=(()=>{const module={};\n'+R('engine2.js')+'\nreturn module.exports;})();';
-let js=[eng,R('data.js'),R('stars.js'),R('core.js'),R('ui.js'),R('match3d.js')].join('\n;\n');
+let js=[eng,R('data.js'),R('stars.js'),R('core.js'),R('iap.js'),R('ui.js'),R('match3d.js')].join('\n;\n');
 // 출시용 난독화: BFM_OBF=1 일 때만(GitHub 빌드). 게임 코드만 바꾸고 three.js(공개 라이브러리)는 그대로 둔다.
 // 동작·결과는 같고 읽기 어렵게만 만든다. 속도에 영향이 큰 옵션(제어 흐름 뒤섞기 등)은 끈다.
 if(process.env.BFM_OBF==='1'){
@@ -15,6 +15,8 @@ if(process.env.BFM_OBF==='1'){
 // 새 경기 엔진: 웹 워커에서 돌리도록 글자 그대로 넣음(출시 빌드면 같은 옵션으로 난독화)
 let neSrc=R('engine3.js');
 if(process.env.BFM_OBF==='1'){const O=require('javascript-obfuscator');neSrc=O.obfuscate(neSrc,{compact:true,simplify:true,target:'browser',seed:20261126,renameGlobals:false,identifierNamesGenerator:'mangled',stringArray:false,controlFlowFlattening:false,deadCodeInjection:false,selfDefending:false,debugProtection:false,disableConsoleOutput:false,numbersToExpressions:false,splitStrings:false,transformObjectKeys:false,unicodeEscapeSequence:false}).getObfuscatedCode();}
+// 결제 도구(구글 플레이): 앱에서만 꺼내 실행하도록 글자 그대로 넣음(브라우저에선 실행 안 함). 공개 라이브러리라 난독화 안 함
+const iapSrc=R('node_modules/capacitor-plugin-cdv-purchase/www/store.js');if(/<\/script/i.test(iapSrc))throw new Error('store.js에 </script 가 들어 있음');
 if(/<\/script/i.test(neSrc))throw new Error('engine3에 </script 가 들어 있음');
-const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>딱볼BFM</title><style>${R('style.css')}</style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">${R('vendor/three.min.js')}</script><script type="text/plain" id="ne-src">${neSrc}</script><script>\n${js}\n</script></body></html>`;
+const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>딱볼BFM</title><link rel="icon" href="data:,"><style>${R('style.css')}</style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">${R('vendor/three.min.js')}</script><script type="text/plain" id="ne-src">${neSrc}</script><script type="text/plain" id="iap-src">${iapSrc}</script><script>\n${js}\n</script></body></html>`;
 fs.mkdirSync(path.join(d,'www'),{recursive:true});fs.writeFileSync(path.join(d,'www','index.html'),html);console.log('built',html.length);

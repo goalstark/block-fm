@@ -653,3 +653,41 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
   #match .mh .sc b{font-size:20px;white-space:nowrap;flex:none}
   #match .mf .spd .btn{font-size:12px;padding:0 4px;letter-spacing:-.3px}
 }
+/* 12/08 상점(시안 A)·프리미엄 금색 테두리 */
+.pmn{display:inline-block;border:2px solid #FFD23F;border-radius:8px;padding:0 6px;line-height:1.25}
+.shopb{min-height:32px!important;padding:0 12px}
+.shopA{display:flex;gap:12px;min-height:240px}
+.shopA .shs{width:150px;flex:none;display:flex;flex-direction:column;gap:6px;border-right:1px solid #1E2633;padding-right:10px}
+.shopA .shs .ttl{margin:0 4px 4px}
+.shopA .shc{background:none;border:0;text-align:left;font:700 14px inherit;color:#C9D3E0;padding:9px 12px;border-radius:10px;cursor:pointer}
+.shopA .shc.on{background:#1E2330;color:#FFD23F;box-shadow:inset 3px 0 0 #FFD23F}
+.shopA .shr{margin-top:auto}
+.shopA .shm{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.shopA .shhero{background:linear-gradient(135deg,#2A2410,#1E2330);border:2px solid #FFD23F;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.shopA .shhero ul,.shul{margin:4px 0 0;padding-left:16px;font-size:12.5px;line-height:1.6;color:#DCE3EC}
+.shopA .shn{font-size:16px}
+.shopA .shpr{flex:none;text-align:right}
+.shopA .shit{background:#161C26;border:1px solid #2A3446;border-radius:14px;padding:9px 12px;display:flex;align-items:center;gap:12px}
+.shopA .own{font-size:13px;font-weight:800;color:#9BE36B;white-space:nowrap}
+.shopA .shl{margin-top:auto}.shopA a,#modal .shl a,#modal a[data-act="shopterms"]{color:#FFD23F;text-decoration:underline;cursor:pointer}
+@media (max-width:520px){.shopA{flex-direction:column}.shopA .shs{width:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #1E2633;padding:0 0 8px}.shopA .shr{margin:0 0 0 auto}}
+/* 꾸미기 고르기(12/08): 왼쪽 미리보기 + 오른쪽 묶음별 선택 */
+.cosA{display:flex;gap:12px;min-height:0}
+.cosA .cosp{width:120px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;position:sticky;top:0;align-self:flex-start}
+.cosA .cosp img{width:100%;max-height:230px;object-fit:contain;background:#0F141C;border:1px solid #1E2633;border-radius:10px}
+.cosA .cosl{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.cosc{display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+.cosh{align-items:center}
+.cosr{display:flex;gap:8px;align-items:flex-start}
+.cosr>.dim{width:42px;flex:none;padding-top:5px}
+.cosr .chips{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.cosr .chip{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.cosw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.35);flex:none}
+.cosw.b{border-radius:50%}
+.cosr .inp{flex:1;min-width:0}
+.warn{color:#FFD23F}
+@media (max-width:520px){.cosA{flex-direction:column}.cosA .cosp{width:100%;flex-direction:row;position:static}.cosA .cosp img{width:70px}}
+/* 좁은 가로 화면(640x360)에서 설정 창 버튼 줄이 옆 칸으로 넘치던 것(12/08): 칸 안에서 줄바꿈 */
+#modal .hcol{min-width:0}
+#modal .hcol .row{flex-wrap:wrap}
+#modal .hcol .row:not(:has(>:not(.btn)))>.btn{flex:1 0 auto!important}

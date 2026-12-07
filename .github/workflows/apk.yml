@@ -14,11 +14,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21   # 캐패시터 8은 Java 21
+      - run: npm install   # 12/08 결제 도구(store.js)를 게임 빌드에 넣으므로 먼저 설치
       - name: 게임 빌드(난독화 포함)
         run: |
           npm install --no-save javascript-obfuscator@4.1.1
           BFM_OBF=1 node build.js
-      - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
       - name: Keep screen on
@@ -37,6 +37,8 @@ jobs:
           "$BT/aapt2" dump badging "$APK" 2>&1 | grep -E "^(min)?[sS]dkVersion|^targetSdkVersion|^package" > sdk.txt || true
           { echo '### APK 확인'; echo '```'; echo "build-tools: $BT"; cat certs.txt; cat sdk.txt; grep -n "minSdkVersion" android/variables.gradle; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat certs.txt sdk.txt
+          "$BT/aapt2" dump permissions "$APK" | grep -q "com.android.vending.BILLING" || { echo "결제 권한(BILLING)이 APK에 없음 — 구글 결제 도구가 안 붙었음"; exit 1; }
+          echo "결제 권한 확인"
           # 최소 버전 7.0부터는 v2 서명만 들어가서 keytool -printcert 로는 못 읽음 → apksigner 사용
           grep -qi "365952c4f3799e5136acf3b2d8c3bd3e6dbbcbdb076f26a0315c5920a4b520a8" certs.txt || { echo "서명 키가 기존 앱과 다름 — 배포 중단"; exit 1; }
           grep -Eq "(minSdkVersion|^sdkVersion):'24'" sdk.txt || { echo "최소 버전이 24(안드로이드 7.0)가 아님"; exit 1; }

@@ -55,7 +55,7 @@ const LOOK_R = {
 const LOOK_REG = {};
 [['EA', 'KOR JPN CHN PRK TWN HKG VNM THA SGP IDN MYS PHI'], ['CA', 'UZB KAZ KGZ TJK'], ['ME', 'SAU IRN IRQ QAT JOR TUR UAE KUW OMN BHR SYR LBN MAR ALG TUN EGY LBY'], ['AF', 'SEN GHA CIV COD CPV RSA NGA CMR HAI CUW MLI GUI GAB GNB ANG ZAM ZIM KEN UGA TAN'], ['LA', 'ARG URU PAR COL ECU MEX CHI PER VEN BOL CRC PAN HON SLV'], ['BR', 'BRA'], ['EU', 'CRO SRB BIH CZE POL SVK SVN HUN ROU BUL ALB MNE GEO UKR RUS NOR SWE DEN FIN ISL SCO IRL WAL NIR AUT NZL AUS CAN GRE MKD KOS'], ['EM', 'ENG USA FRA BEL NED SUI'], ['WE', 'GER ESP POR ITA']].forEach(([r, cs]) => cs.split(' ').forEach(c => LOOK_REG[c] = r));
 function lookOf(p) {
-  if (p.me && p.look) return p.look;
+  if (p.me && p.look) { const c = cosLookNow(); return c ? Object.assign({}, p.look, { cos: c }) : p.look; }   // 꾸미기(머리·수염·밴드·축구화)는 산 것만
   const id = p.id, hs = (id * 2654435761 >>> 0);
   if (p.mix === 'W') return { skin: 'fair', hair: ['brown', 'blond', 'dark'][id % 3], style: ['sidepart', 'short', 'sidepart'][id % 3] };
   if (p.mix === 'B') return { skin: ['brown', 'deep'][id % 2], hair: 'black', style: ['curly', 'buzz', 'short'][id % 3] };
@@ -67,7 +67,7 @@ function lookOf(p) {
 }
 function sprH(p, club, w, cls) { const c = club || (p.club !== null && p.club !== undefined ? Core.clubOf(p.club) : null); return `<span class="spr ${cls||''}" style="width:${w}px;height:${Math.round(w*34/16)}px;background-image:url(${sprite(lookOf(p), c ? (p.sub === 'GK' ? gkKitFor(c) : [c.col, c.col2]) : null)})"></span>`; }
 function regionOf(c) { const G = G0(); if (c.region) return c.region; if (c.parent !== undefined && c.parent !== null && G.clubs[c.parent]) return regionOf(G.clubs[c.parent]); return String(c.name).replace(/ U18$/, '').split(' ')[0]; }
-const mySprite = (w) => { const m = Core.me(); const c = Core.clubOf(m.club); return `<span class="spr" style="width:${w}px;height:${w*34/16}px;background-image:url(${sprite(m.look,m.sub==='GK'?gkKitFor(c):[c.col,c.col2])})"></span>`; };
+const mySprite = (w) => { const m = Core.me(); const c = Core.clubOf(m.club); return `<span class="spr" style="width:${w}px;height:${w*34/16}px;background-image:url(${sprite(lookOf(m),m.sub==='GK'?gkKitFor(c):[c.col,c.col2])})"></span>`; };
 const S = { step:'boot', tab:'home', lc:null, ld:null, lt:'table', cv:null, modal:null, nf:'all', sel:['KOR','ENG','ESP','ITA','GER'], cr:{ h:178, prefs:[], trait:'grinder', name:'양메시', skin:'tan', hair:'brown', style:'sidepart', pos:'ST', nat:'KOR', stage:'youth', cc:'KOR', club:null }, resetArm:false, busy:false, mt:'prof', ct:'offer' };
 const G0 = () => Core.G;
 const f1 = (x) => (Math.round(x*10)/10).toFixed(1);
@@ -148,7 +148,7 @@ function nextFixture(clubId) {
 // ---------- 공통 ----------
 function topbar() {
   const G = G0(), m = Core.me(), c = Core.clubOf(m.club);
-  return `<div class="top"><div><div class="dim">${Core.fmtDate(G.day)}</div><div class="ttl">${esc(m.name)} <span class="dim">${Core.POS_KO[m.sub]} · ${m.age}세 · ${Core.NATK(m.nat)}</span></div></div><div class="row g8"><div class="pill" data-act="club" data-id="${m.club}">${crest(c,18)}${esc(c.name)} ›</div><button class="gear" data-act="settings" aria-label="설정">⚙</button></div></div>`;
+  return `<div class="top"><div><div class="dim">${Core.fmtDate(G.day)}</div><div class="ttl">${pmName(esc(m.name))} <span class="dim">${Core.POS_KO[m.sub]} · ${m.age}세 · ${Core.NATK(m.nat)}</span></div></div><div class="row g8"><div class="pill" data-act="club" data-id="${m.club}">${crest(c,18)}${esc(c.name)} ›</div><button class="btn sm sec shopb" data-act="shop0">상점</button><button class="gear" data-act="settings" aria-label="설정">⚙</button></div></div>`;
 }
 function mtile(k, v, s) {                                                           // 금액 타일: 숫자는 한 줄(자릿수에 따라 크기 자동), 단위는 아래 작게
   const t = String(v), m = t.match(/^(-?[\d.,]+)\s*(억|만)?\s*원?$/);
@@ -429,11 +429,18 @@ const PLAN_SL = [['fin','슈팅'],['drib','드리블'],['pass','짧은 패스'],
 const PLAN_PRE = { gs: ['골잡이', { fin: 90, drib: 45, pass: 30, thru: 60, cross: 20, long: 35, def: 15, sk: 40, safe: 50 }], wg: ['윙어', { fin: 55, drib: 80, pass: 40, thru: 45, cross: 85, long: 25, def: 30, sk: 70, safe: 50 }], pm: ['플레이메이커', { fin: 35, drib: 45, pass: 85, thru: 80, cross: 40, long: 55, def: 40, sk: 40, safe: 50 }], df: ['수비형', { fin: 15, drib: 20, pass: 70, thru: 25, cross: 20, long: 45, def: 90, sk: 10, safe: 60 }], sf: ['안전하게', { fin: 50, drib: 50, pass: 50, thru: 50, cross: 50, long: 50, def: 50, sk: 30, safe: 90 }] };
 function planGet() { let p = null; try { p = JSON.parse(localStorage.getItem('bfm_mePlan') || 'null'); } catch (e) {} const d = { on: false, live: false, pre: '', safe: 50 }; PLAN_SL.forEach(([k]) => d[k] = 50); if (!p || typeof p !== 'object') return d; Object.keys(d).forEach(k => { if (p[k] != null) d[k] = typeof d[k] === 'number' ? Math.max(0, Math.min(100, Math.round(+p[k]) || 0)) : p[k]; }); d.on = !!p.on; d.live = !!p.live; return d; }
 function planSet(p) { try { localStorage.setItem('bfm_mePlan', JSON.stringify(p)); } catch (e) {} }
+function planCan() { return IAPX.premium() || IAPX.trialLeft() > 0; }
+function planLock() {                                                                       // 12/08 프리미엄 안내줄(무료판). 산 사람에겐 안 보임
+  if (IAPX.premium()) return '';
+  const tl = IAPX.trialLeft();
+  return `<div class="card gl"><div class="row"><b>프리미엄 기능</b><button class="btn sm" data-act="shop0" data-id="pm">프리미엄 보기</button></div><div class="dim">${tl > 0 ? `무료 체험 ${tl}경기 남음 — 켜고 경기를 하면 한 경기씩 줄어요.` : '무료 체험이 끝났습니다. 막대는 그대로 저장되어 있어요. 꺼 두면 기본 자동(가장 안전한 선택)으로 계속 무료입니다.'}</div></div>`;
+}
 function planCard() {
+  { const p0 = planGet(); if (p0.on && !planCan() && !S.matchOpen) { p0.on = false; p0.live = false; planSet(p0); } }   // 체험 끝: 스위치만 끔(막대 값은 남김)
   const p = planGet(), sw = (act, on) => `<button class="plsw ${on ? 'on' : ''}" data-act="${act}" aria-pressed="${on}"><i></i></button>`;
   const pre = Object.keys(PLAN_PRE).map(k => `<button class="chip ${p.pre === k ? 'on' : ''}" data-act="plpre" data-id="${k}">${PLAN_PRE[k][0]}</button>`).join('');
   const sl = PLAN_SL.map(([k, n]) => `<label class="plsl"><span>${n}</span><input type="range" class="plr" data-k="${k}" min="0" max="100" step="5" value="${p[k]}"${p.on ? '' : ' disabled'}><b>${p[k]}</b></label>`).join('');
-  return `<div class="sec">경기 선택 자동</div><div class="card"><div class="row"><b>경기 선택 자동</b>${sw('plon', p.on)}</div><div class="dim">결과만 보기·빨리 넘기기에서 선택 장면이 오면 아래 비율대로 알아서 골라요.</div><div class="row" style="margin-top:8px"><span>경기를 볼 때도 창 없이 자동으로</span>${sw('pllive', p.on && p.live)}</div><div class="chips w" style="margin-top:8px">${pre}</div></div>
+  return `<div class="sec">경기 선택 자동</div>${planLock()}<div class="card"><div class="row"><b>경기 선택 자동</b>${sw('plon', p.on)}</div><div class="dim">결과만 보기·빨리 넘기기에서 선택 장면이 오면 아래 비율대로 알아서 골라요.</div><div class="row" style="margin-top:8px"><span>경기를 볼 때도 창 없이 자동으로</span>${sw('pllive', p.on && p.live)}</div><div class="chips w" style="margin-top:8px">${pre}</div></div>
 <div class="card ${p.on ? '' : 'pldim'}"><div class="dim">선택 장면이 뜨면 아래 비율대로 골라요(0이면 거의 안 고름)</div>${sl}<div class="dim" style="margin-top:6px">비율이 높을수록 그 플레이를 자주 골라요. 같은 플레이라도 잘 될 것 같은 장면에서 더 자주 써요. 특별 기술은 능력치로 열린 것만 써요.</div></div>`;
 }
 function subChips(cur, tabs, act) { return `<div class="chips">${tabs.map(([i,n])=>`<button class="chip ${cur===i?'on':''}" data-act="${act}" data-id="${i}">${n}</button>`).join('')}</div>`; }
@@ -671,7 +678,7 @@ function bgmApply() {
 }
 function sndSet(k, on) { SND[k] = on; try { localStorage.setItem('bfm_' + k, on ? '1' : '0'); } catch (e) {} if (k === 'bgm') bgmApply(); }
 function settingsModal() {
-  return `<div class="ttl">설정</div><div class="hcols c3"><div class="hcol"><div class="sec">저장·불러오기</div><div class="dim">자동 저장은 매 진행마다 이뤄집니다. 칸에 따로 저장해 두면 되돌릴 수 있어요.</div>${slotRows(true)}</div><div class="hcol"><div class="sec">백업 코드</div><div class="dim">앱을 지우고 다시 설치할 때를 대비해 코드를 복사해 두세요(메모 앱 등에 붙여넣기). 새로 설치한 뒤 아래 칸에 붙여넣고 복원하면 이어서 할 수 있습니다.</div><textarea id="bkbox" rows="3" style="width:100%;background:#101814;color:#EAF1EC;border:1px solid #2A3A30;border-radius:10px;padding:8px;font-size:11px" placeholder="백업 코드"></textarea><div class="row g8"><button class="btn sec" data-act="bkcopy" style="flex:1">코드 복사</button><button class="btn sec" data-act="bkrestore" style="flex:1">코드로 복원</button></div><div class="sec">글자·버튼 크기</div><div class="row g8">${FS_OPT.map(([v,n])=>`<button class="btn ${fsGet()===v?'':'sec'}" data-act="fs" data-id="${v}" style="flex:1">${n}</button>`).join('')}</div><div class="dim">경기 화면 필드는 그대로, 메뉴·목록·버튼 크기만 바뀝니다.</div><div class="sec">소리</div><div class="row g8"><button class="btn ${SND.sfx?'':'sec'}" data-act="snd" data-id="sfx" style="flex:1">효과음 ${SND.sfx?'ON':'OFF'}</button><button class="btn ${SND.bgm?'':'sec'}" data-act="snd" data-id="bgm" style="flex:1">배경음악 ${SND.bgm?'ON':'OFF'}</button></div><div class="dim">경기 중에는 배경음악이 잠시 멈추고 경기 소리만 나옵니다.</div><div class="sec">경기 화면</div><div class="row g8">${['hy', 'lp'].map(k => `<button class="btn ${viewNow() === k ? '' : 'sec'}" data-act="mview" data-id="${k}" style="flex:1;white-space:nowrap">${VIEW_S[k]}</button>`).join('')}</div><div class="dim">로우폴리는 가볍고, 하이브리드는 조명·재질이 화려합니다. 하이브리드가 느린 폰에서는 자동으로 로우폴리로 바뀝니다. 그림만 바뀌고 경기 결과는 똑같습니다.</div><div class="sec" style="margin-top:10px">내 경기 결과 엔진(시험)</div><div class="row g8">${[['ne', '피치 엔진'], ['old', '예전 방식']].map(([k, n]) => `<button class="btn ${engGet() === k ? '' : 'sec'}" data-act="engset" data-id="${k}" style="flex:1;white-space:nowrap">${n}</button>`).join('')}</div><div class="dim">피치 엔진: 22명이 실제로 판단하고 움직인 결과로 내 경기가 정해집니다(득점자·도움·카드·평점까지). 관전 화면도 피치 엔진을 그대로 그립니다. 예전 방식을 고르면 예전 관전 화면으로 돌아갑니다.${(() => { try { const t = +localStorage.getItem('bfm_netime'); return t ? ` 마지막 결과 계산 시간 ${(t / 1000).toFixed(1)}초.` : ''; } catch (e) { return ''; } })()}</div></div><div class="hcol"><div class="sec">업데이트</div><div class="row g8" style="align-items:center"><div class="grow">현재 버전 <b>v${APP_VER}</b>${updNewer() ? ` <span class="tag">새 버전 v${esc(String(UPD.info.ver || ''))}</span>` : ''}</div><button class="btn sec" data-act="updchk">업데이트 확인</button></div><div class="dim">게임을 켤 때 새 버전이 있는지 자동으로 확인하고 알려드려요. 인터넷이 없으면 조용히 넘어갑니다.</div>${(() => { try { const g = G0(); if (!g || g.mode === 'mgr' || g.me == null) return ''; const m = Core.me(); const on = m.autoRest !== false; return `<div class="sec">선수 관리</div><div class="row g8" style="align-items:center"><div class="grow"><b>피로 자동 관리</b><div class="dim">피로가 80을 넘으면 55까지 자동으로 쉬어 갑니다.</div></div><button class="btn ${on ? '' : 'sec'}" data-act="autorest">${on ? 'ON' : 'OFF'}</button></div>`; } catch (e) { return ''; } })()}<div class="sec">게임</div><button class="btn sec wide" data-act="reset">새 게임 시작</button><div class="sec">사업자 정보</div><div class="card bizinfo"><div class="ddak l">${ddakLogo(34)}<b>딱알 솔루션</b></div><div class="dim">상호: 딱알 솔루션 | 대표: 양문희</div><div class="dim">사업자등록번호: 798-17-02137</div><div class="dim">통신판매업 신고: 제2024-광주동구-0120호</div><div class="dim">주소: 광주 동구 선교로 38-33 (선교동, 선교2차 우방아이유쉘 리포레) 207-1002</div><div class="dim">전화: 010-5642-4272 | 이메일: huraimuni@naver.com</div></div></div></div>`;
+  return `<div class="ttl">설정</div><div class="hcols c3"><div class="hcol"><div class="sec">저장·불러오기</div><div class="dim">자동 저장은 매 진행마다 이뤄집니다. 칸에 따로 저장해 두면 되돌릴 수 있어요.</div>${slotRows(true)}</div><div class="hcol"><div class="sec">백업 코드</div><div class="dim">앱을 지우고 다시 설치할 때를 대비해 코드를 복사해 두세요(메모 앱 등에 붙여넣기). 새로 설치한 뒤 아래 칸에 붙여넣고 복원하면 이어서 할 수 있습니다.</div><textarea id="bkbox" rows="3" style="width:100%;background:#101814;color:#EAF1EC;border:1px solid #2A3A30;border-radius:10px;padding:8px;font-size:11px" placeholder="백업 코드"></textarea><div class="row g8"><button class="btn sec" data-act="bkcopy" style="flex:1">코드 복사</button><button class="btn sec" data-act="bkrestore" style="flex:1">코드로 복원</button></div><div class="sec">글자·버튼 크기</div><div class="row g8">${FS_OPT.map(([v,n])=>`<button class="btn ${fsGet()===v?'':'sec'}" data-act="fs" data-id="${v}" style="flex:1">${n}</button>`).join('')}</div><div class="dim">경기 화면 필드는 그대로, 메뉴·목록·버튼 크기만 바뀝니다.</div><div class="sec">소리</div><div class="row g8"><button class="btn ${SND.sfx?'':'sec'}" data-act="snd" data-id="sfx" style="flex:1">효과음 ${SND.sfx?'ON':'OFF'}</button><button class="btn ${SND.bgm?'':'sec'}" data-act="snd" data-id="bgm" style="flex:1">배경음악 ${SND.bgm?'ON':'OFF'}</button></div><div class="dim">경기 중에는 배경음악이 잠시 멈추고 경기 소리만 나옵니다.</div><div class="sec">경기 화면</div><div class="row g8">${['hy', 'lp'].map(k => `<button class="btn ${viewNow() === k ? '' : 'sec'}" data-act="mview" data-id="${k}" style="flex:1;white-space:nowrap">${VIEW_S[k]}</button>`).join('')}</div><div class="dim">로우폴리는 가볍고, 하이브리드는 조명·재질이 화려합니다. 하이브리드가 느린 폰에서는 자동으로 로우폴리로 바뀝니다. 그림만 바뀌고 경기 결과는 똑같습니다.</div><div class="sec" style="margin-top:10px">내 경기 결과 엔진(시험)</div><div class="row g8">${[['ne', '피치 엔진'], ['old', '예전 방식']].map(([k, n]) => `<button class="btn ${engGet() === k ? '' : 'sec'}" data-act="engset" data-id="${k}" style="flex:1;white-space:nowrap">${n}</button>`).join('')}</div><div class="dim">피치 엔진: 22명이 실제로 판단하고 움직인 결과로 내 경기가 정해집니다(득점자·도움·카드·평점까지). 관전 화면도 피치 엔진을 그대로 그립니다. 예전 방식을 고르면 예전 관전 화면으로 돌아갑니다.${(() => { try { const t = +localStorage.getItem('bfm_netime'); return t ? ` 마지막 결과 계산 시간 ${(t / 1000).toFixed(1)}초.` : ''; } catch (e) { return ''; } })()}</div></div><div class="hcol"><div class="sec">업데이트</div><div class="row g8" style="align-items:center"><div class="grow">현재 버전 <b>v${APP_VER}</b>${updNewer() ? ` <span class="tag">새 버전 v${esc(String(UPD.info.ver || ''))}</span>` : ''}</div><button class="btn sec" data-act="updchk">업데이트 확인</button></div><div class="dim">게임을 켤 때 새 버전이 있는지 자동으로 확인하고 알려드려요. 인터넷이 없으면 조용히 넘어갑니다.</div>${(() => { try { const g = G0(); if (!g || g.mode === 'mgr' || g.me == null) return ''; const m = Core.me(); const on = m.autoRest !== false; return `<div class="sec">선수 관리</div><div class="row g8" style="align-items:center"><div class="grow"><b>피로 자동 관리</b><div class="dim">피로가 80을 넘으면 55까지 자동으로 쉬어 갑니다.</div></div><button class="btn ${on ? '' : 'sec'}" data-act="autorest">${on ? 'ON' : 'OFF'}</button></div>`; } catch (e) { return ''; } })()}<div class="sec">게임</div><button class="btn sec wide" data-act="reset">새 게임 시작</button><div class="sec">상점·구매</div><div class="row g8" style="flex-wrap:wrap"><button class="btn sm" data-act="shop0">상점</button><button class="btn sm sec" data-act="cosopen">꾸미기</button><button class="btn sm sec" data-act="shoprestore">구매 복원</button><button class="btn sm sec" data-act="credits">만든 사람들</button></div><div class="sec">사업자 정보</div><div class="card bizinfo"><div class="ddak l">${ddakLogo(34)}<b>딱알 솔루션</b></div><div class="dim">상호: 딱알 솔루션 | 대표: 양문희</div><div class="dim">사업자등록번호: 798-17-02137</div><div class="dim">통신판매업 신고: 제2024-광주동구-0120호</div><div class="dim">주소: 광주광역시 동구 선교로 38-33</div><div class="dim">문의: huraimuni@naver.com</div></div></div></div>`;
 }
 function teamView(lg) {
   const G = G0(), me = Core.me();
@@ -1536,7 +1543,7 @@ function goalFx(M) {
   MV.pg = null;
   pg.logs.forEach(o => { if (MV.min > o.min) o.min = MV.min; }); pg.logs.slice().reverse().forEach(o => MV.log.unshift(o)); MV.goalRes = pg.ms ? 'o' : 'm';
   { const stt = sideOf(pg.s), outf = stt.map((_, i) => i).filter(i => i > 0 && MV.pos[pg.s][i]); const si = pg.si >= 0 && MV.pos[pg.s][pg.si] ? pg.si : outf[outf.length - 1], c = MV.pos[pg.s][si], dd = pg.s === 'm' ? dM_(M) : -dM_(M);
-    MV.cele = { s: pg.s, si, t: 0, cx: dd > 0 ? 91 : 9, cy: c && c.y < 32 ? 6 : 58 }; MV.regroup = 0; }
+    MV.cele = { s: pg.s, si, t: 0, cx: dd > 0 ? 91 : 9, cy: c && c.y < 32 ? 6 : 58 }; { const ct = cosCeleFor(pg.s, si); if (ct) MV.cele.typ = ct; } MV.regroup = 0; }   // 예전 방식 경기도 꾸미기 세리머니
   PX.ui.sfx(pg.ms === !!M.mineHome ? 'goalH' : 'goalA', { big: !!MV.big });   // 홈 팀 골이면 경기장 전체 함성, 원정 팀 골이면 원정석 환호 + 홈 탄식
   fxShow(pg.html, pg.ms ? 'goal' : 'goal opp', 3100, true);
   if (MV.big && MV.big.k === 'derby') MV.log.unshift({ min: MV.min, ic: '🔥', cls: '', t: pg.ms ? pick3(['라이벌을 상대로 한 골! 홈 관중석이 폭발합니다!', '더비의 주인공이 나왔습니다! 서포터즈가 열광합니다!', '라이벌의 골문을 열었습니다! 관중석이 들썩입니다!']) : pick3(['라이벌에게 실점… 원정석만 환호합니다.', '더비에서 뼈아픈 실점입니다. 경기장이 조용해집니다.', '라이벌 서포터즈의 함성이 경기장을 뒤덮습니다.']) });
@@ -2449,8 +2456,10 @@ function neHl(M, rdt) { const N = MV.ne, m = N.m, vm = S.vm || 'full';
 //  골이 나면 엔진을 약 6초 멈추고 득점자는 코너·관중석 쪽으로 달려가 골마다 다른 세레머니, 동료는 달려와 함께 기뻐하고 상대는 멈춰 섬
 //  → 골 직전 약 6초를 다시 보여 줌(앞부분은 보통, 마지막 슈팅은 느리게, 화면을 누르면 넘김) → 엔진 다시 진행. 자동 진행 중엔 둘 다 안 함
 const NE_CELE = ['arms', 'plane', 'knee', 'jump', 'point', 'flip', 'dance', 'shh'], NE_CELE_T = 6;
+function cosCeleFor(s, si) { try { const cz = cosNow(); if (!cz.cele || s !== 'm' || !(isM() || (MV.mst && MV.mst[si] && MV.mst[si].me))) return null; return cz.cele === 'new' ? COS_NEW_CELE[Math.floor(Math.random() * COS_NEW_CELE.length)] : cz.cele; } catch (e) { return null; } }   // 꾸미기 세리머니(산 것만)
 function neCeleStart(N, s, si, m) {
   let typ = NE_CELE[Math.floor(Math.random() * NE_CELE.length)]; if (typ === MV.celeLast) typ = NE_CELE[(NE_CELE.indexOf(typ) + 1 + Math.floor(Math.random() * (NE_CELE.length - 1))) % NE_CELE.length]; MV.celeLast = typ;   // 바로 전 골과 같은 세레머니는 피함
+  { const ct = cosCeleFor(s, si); if (ct) typ = ct; }   // 꾸미기 세리머니(육성: 내 선수 골, 감독: 우리 팀 골)
   const c = MV.pos[s] && MV.pos[s][si], cx = MV.ball.x > 50 ? 96.5 : 3.5, cy = c && c.y < 32 ? 2.5 : 61.5, far = typ === 'plane' || typ === 'knee' || typ === 'arms';
   let tx = cx, ty = cy; if (c) { const k = far ? 1 : 0.55, dx = (cx - c.x) * k, dy = (cy - c.y) * k, d = Math.hypot(dx, dy), lim = d > 36 ? 36 / d : 1; tx = c.x + dx * lim; ty = c.y + dy * lim; }   // 너무 멀면 36칸(약 4초)까지만 달림
   MV.cele = { s, si, t: 0, until: m.t + 20, typ, tx, ty, ne: true, hold: NE_CELE_T + (typ === 'knee' || typ === 'flip' ? 0.6 : 0) }; MV.act = null; MV.holder = null;
@@ -2931,7 +2940,7 @@ function msetHTML() {
   return `<div class="mset-card"><div class="mset-h"><b>경기 설정</b><span class="mset-p">⏸ 일시정지</span></div>
     <div class="mset-s">카메라</div><div class="mset-c">${chips('mcam', cams, cm)}</div>
     <div class="mset-s">그림</div><div class="mset-c">${chips('mview', [['hy', '하이브리드 3D'], ['lp', '로우폴리 3D']], viewNow())}</div>
-    <div class="mset-s">공</div><div class="mset-c">${chips('mball', ((typeof V3D !== 'undefined' && V3D.BALLS) || []).map(b => [b[0], b[1]]), (typeof V3D !== 'undefined' && V3D.ballSkin) ? V3D.ballSkin() : 'neon')}</div>
+    <div class="mset-s">공</div><div class="mset-c">${chips('mball', ((typeof V3D !== 'undefined' && V3D.BALLS) || []).filter(b => !b[4] || IAPX.owns('bfm_cos_ball')).map(b => [b[0], b[1]]).concat(IAPX.owns('bfm_cos_ball') ? [] : [['cosball', '+ 새 무늬']]), (typeof V3D !== 'undefined' && V3D.ballSkin) ? V3D.ballSkin() : 'neon')}</div>
     <div class="mset-s">속도</div><div class="mset-c">${chips('mspd', SPD.map(v => [v, v + '배속']), S.spd || 1)}</div>
     <div class="mset-s">보기</div><div class="mset-c">${chips('mvm', Object.entries(VM_N), S.vm || 'full')}</div>
     <button class="btn wide mset-go" data-act="msetx">▶ 경기 재개</button></div>`;
@@ -3149,7 +3158,7 @@ function wcHomeView() {
 }
 function mgrTop() {
   const G = G0(), m = Core.me(), c = Core.clubOf(m.club);
-  return `<div class="top"><div><div class="dim">${Core.fmtDate(G.day)}</div><div class="ttl">${esc(G.mgr.name)} 감독 <span class="dim">${Core.NATK(m.nat)}</span></div></div><div class="row g8"><div class="pill" data-act="club" data-id="${m.club}">${crest(c, 18)}${esc(c.name)} ›</div><button class="gear" data-act="settings" aria-label="설정">⚙</button></div></div>`;
+  return `<div class="top"><div><div class="dim">${Core.fmtDate(G.day)}</div><div class="ttl">${pmName(esc(G.mgr.name))} 감독 <span class="dim">${Core.NATK(m.nat)}</span></div></div><div class="row g8"><div class="pill" data-act="club" data-id="${m.club}">${crest(c, 18)}${esc(c.name)} ›</div><button class="btn sm sec shopb" data-act="shop0">상점</button><button class="gear" data-act="settings" aria-label="설정">⚙</button></div></div>`;
 }
 function mgrHomeView() {
   const G = G0(), g = G.mgr, m = Core.me(), c = Core.clubOf(m.club), st = Core.mgrStanding(), nf = nextFixture(m.club), L = Core.mgrLineup(), sq = Core.mgrSquad();
@@ -3512,6 +3521,7 @@ function makeWorld() {
 }
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t || S.busy) return; const a = t.dataset.act, id = t.dataset.id; if (SND.bgm && !SND.tm) bgmApply(); if (SND.sfx || SND.bgm) { try { const c0 = sndCtx(); if (c0 && c0.state === 'suspended') c0.resume(); } catch (e) {} } if (a !== 'snd') PX.ui.sfx('click');   // 화면을 누를 때 소리 잠금 해제(폰은 터치 후에만 소리가 남) + 누름 효과음
+  if ((a.startsWith('shop') && a !== 'shop') || a==='credits' || a.startsWith('tipnick') || a.startsWith('cos')) { shopAct(a, id); return; }   // 상점(12/08)
   if ((a==='start' || a==='mstart' || a==='wcstart')) {
     if (a==='mstart' && S.cr.mclub == null) { popup('구단 선택', '먼저 맡을 구단을 골라 주세요.', '⚽'); return; }
     if (!S.okGo && a==='wcstart') { const nm0 = $('#nm'); const nm1 = (nm0 && nm0.value.trim()) || '양메시', go = (d) => () => { S.cr.wcdraw = d; S.okGo = true; t.click(); };
@@ -3553,7 +3563,7 @@ document.addEventListener('click', (e) => {
   if (a==='mcam') { try { V3D.setCam(id); } catch (e) {} msetSync(); return; }
   if (a==='mfull') { vfullToggle(); return; }
   if (a==='vmenu') { vfullMenu(); return; }
-  if (a==='mball') { try { V3D.setBall(id); } catch (e) {} msetSync(); return; }
+  if (a==='mball') { if (id === 'cosball') { toast('새 공 무늬는 경기가 끝난 뒤 설정 > 꾸미기에서 미리 보고 살 수 있어요', 2600); return; } try { V3D.setBall(id); } catch (e) {} msetSync(); return; }
   if (a==='mment' && MV && MV.ne && !MV.over) { const M = G0().mm; Core.mgrSetInstr('ment', +id); neTac(M); MV.log.unshift({ min: MV.min, ic: '', cls: '', t: `<b>감독 지시</b> ${['수비적', '균형', '공격적'][+id]}으로 전환` }); toast(`${['수비적', '균형', '공격적'][+id]} 전환 — 바로 반영`); PX.ui.render(); return; }
   if (a==='mment') { const M = G0().mm; if (!M || !MV || MV.over) return; Core.mgrSetInstr('ment', +id); MV.tk.m = tkOf(M.mine); M.segDirty = true; const nx = segNext(MV.min); MV.log.unshift({ min: MV.min, ic: '📋', cls: '', t: `<b>감독 지시</b> ${['수비적', '균형', '공격적'][+id]}으로 전환${nx ? ` <span class="dim">· ${nx}분 구간부터 결과에 반영</span>` : ''}` }); toast(nx ? `${['수비적', '균형', '공격적'][+id]} 전환 — ${nx}분부터 결과에 반영` : '남은 구간이 없어 결과에는 반영되지 않습니다'); PX.ui.render(); return; }
   if (a==='mpinstr') { Core.mgrSetInstr(t.dataset.k, +id); if (MV) MV.mgrDirty = true; PX.ui.render(); return; }
@@ -3604,6 +3614,7 @@ document.addEventListener('click', (e) => {
   else if (a==='rehome') { rollHome(); const nm = $('#nm'); if (nm) S.cr.name = nm.value; if (!S.cr.home) toast('고향을 먼저 골라 주세요'); }
   else if (a==='pref') { const l = S.cr.prefs || (S.cr.prefs = []); const ix = l.indexOf(id); if (ix>=0) l.splice(ix,1); else if (l.length < 3) l.push(id); const nm = $('#nm'); if (nm) S.cr.name = nm.value; }
   else if (a==='mt') { S.mt = id; }
+  else if ((a==='plon' || a==='plpre') && !planCan() && !planGet().on) { toast('무료 체험이 끝났습니다 — 프리미엄에서 계속 쓸 수 있어요', 2600); shopOpen('pm'); return; }   // 12/08 체험 끝 + 미구매: 켜지 않고 상점으로
   else if (a==='plon') { const p = planGet(); p.on = !p.on; if (!p.on) p.live = false; planSet(p); }
   else if (a==='pllive') { const p = planGet(); if (!p.on) { toast('먼저 경기 선택 자동을 켜 주세요'); } else { p.live = !p.live; planSet(p); } }
   else if (a==='plpre') { const p = planGet(), pr = PLAN_PRE[id]; if (pr) { Object.assign(p, pr[1]); p.pre = id; p.on = true; planSet(p); } }
@@ -3686,14 +3697,127 @@ function splashView() {
 function noGlView() {                                                            // WebGL(3D)이 안 되는 폰: 시작하지 않고 안내
   return `<div class="ldg spl"><div class="spl-top">${pixLogo(220)}</div><div class="spl-sub">이 폰에서는 실행할 수 없습니다</div><div class="dim" style="max-width:320px;text-align:center;line-height:1.7;margin-top:8px">딱볼BFM은 3D 그래픽(WebGL)이 필요합니다.<br>안드로이드 7.0 이상, 2017년 이후 출시된 폰에서 이용해 주세요.<br><br>이미 하던 게임이 있다면 설정의 백업 코드로<br>다른 폰에서 이어서 할 수 있습니다.</div></div>`;
 }
+// ---------- 상점 (12/08 시안 A, 결제설계.md) ----------
+function iapIsNative() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
+function iapNative() {                                                                       // 앱(안드로이드)에서만 결제 도구를 불러옴. 브라우저에서는 불러오지 않음(속도)
+  if (!iapIsNative()) return null;
+  try { if (!window.CdvPurchase) { window.CdvPurchaseCapacitor = { installed: true }; const s = document.getElementById('iap-src'); if (!s) return null; const el = document.createElement('script'); el.textContent = s.textContent; document.head.appendChild(el); }
+    return (window.CdvPurchase && window.CdvPurchase.store) || null; } catch (e) { return null; }
+}
+function iapFakeOK() { try { return !iapIsNative() && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); } catch (e) { return false; } }   // 가짜 상점(시험용)은 내 PC 주소에서만
+const IAPX = makeIAP({ load: () => idbGet('ent'), save: (o) => idbSet('ent', o), native: iapNative, fake: iapFakeOK(), now: () => Date.now(), verify: iapVerify });
+Core.setPlanGate((day) => IAPX.planGate(day));
+const SHOP_CAT = [['pm', '프리미엄'], ['cos', '꾸미기'], ['tip', '후원']];
+const COS_READY = { bfm_cos_boots: 1, bfm_cos_ball: 1, bfm_cos_look: 1, bfm_cos_cele: 1, bfm_cos_stadium: 1 };   // 만든 꾸미기만 판다(산 뒤 안 열리면 1점 리뷰). 12/08 다섯 가지 모두 만듦
+function shopPrice(id) { return IAPX.price(id) || (IAPX.mode() === 'native' ? '가격 불러오는 중' : ''); }
+function shopBtn(id) {
+  const k = IAP_PROD[id];
+  if (k[0] === 'nc' && IAPX.owns(id)) return `<span class="own">보유</span>`;
+  if (IAPX.pending(id)) return `<span class="dim">결제 대기 중</span>`;
+  if (IAPX.mode() === 'none') return `<span class="dim">앱에서 구매</span>`;
+  return `<button class="btn sm" data-act="shopbuy" data-id="${id}">${esc(shopPrice(id) || '구매')}</button>`;
+}
+function shopModal() {
+  const cat = S.shopCat || 'pm', pm = IAPX.premium();
+  const side = `<div class="shs"><div class="ttl">상점</div>${SHOP_CAT.map(([k, n]) => `<button class="shc ${cat === k ? 'on' : ''}" data-act="shopcat" data-id="${k}">${n}</button>`).join('')}<button class="btn sec sm shr" data-act="shoprestore">구매 복원</button></div>`;
+  let main = '';
+  if (cat === 'pm') {
+    const tl = IAPX.trialLeft();
+    main = `<div class="shhero"><div class="grow"><b class="shn">프리미엄 <span class="dim">· 한 번 사면 영구</span></b><ul><li>경기 선택 비율 자동 (막대·빠른 묶음)${pm ? '' : tl > 0 ? ` <span class="dim">— 무료 체험 ${tl}경기 남음</span>` : ''}</li><li>강제 광고 없음 <span class="dim">(광고가 생겨도 안 나옴)</span></li><li>이름 옆 <span class="pmn">금색 테두리</span></li></ul></div><div class="shpr">${shopBtn('bfm_premium')}</div></div>
+<div class="dim">능력치·경기 결과에는 영향이 없습니다. 기본 자동(가장 안전한 선택)과 저장 칸 3개는 계속 무료입니다.</div>`;
+  } else if (cat === 'cos') {
+    const rows = IAP_COS.concat(['bfm_cos_all']).map(id => { const k = IAP_PROD[id], ready = id === 'bfm_cos_all' ? IAP_COS.every(c => COS_READY[c]) : COS_READY[id];
+      return `<div class="shit"><div class="grow"><b>${esc(k[1])}</b><div class="dim">${esc(k[2])}</div></div>${ready || IAPX.owns(id) ? shopBtn(id) : '<span class="dim">준비 중</span>'}</div>`; }).join('');
+    main = `<div class="row g8" style="align-items:center"><div class="dim grow">꾸미기는 보는 재미만 바뀌고 능력치·경기 결과에는 영향이 없습니다. 사기 전에 미리 볼 수 있어요.</div><button class="btn sm" data-act="cosopen">미리보기·고르기</button></div>${rows}`;
+  } else {
+    const n = IAPX.tipCount();
+    main = `<div class="dim">보상 없이 만든 사람을 응원하는 상품입니다. 게임 안에서 달라지는 것은 없습니다.</div>${['bfm_tip_s', 'bfm_tip_m', 'bfm_tip_l'].map(id => `<div class="shit"><div class="grow"><b>${esc(IAP_PROD[id][1])}</b></div>${shopBtn(id)}</div>`).join('')}${n ? `<div class="card gl"><b>후원 ${n}번, 고맙습니다.</b><div class="dim">"만든 사람들" 화면(설정)에 닉네임을 남길 수 있어요. 이 폰에만 표시됩니다.</div></div>` : ''}`;
+  }
+  const note = IAPX.mode() === 'fake' ? '<div class="tag" style="align-self:flex-start">시험용 가짜 상점 — 실제 결제 아님 <button class="btn sec sm" data-act="shopfakereset">초기화</button></div>' : IAPX.mode() === 'none' ? '<div class="dim">구매는 안드로이드 앱에서만 할 수 있습니다.</div>' : '';
+  return `<div class="shopA">${side}<div class="shm">${note}${main}<div class="dim shl">판매: 딱알 솔루션 · 결제는 구글 플레이 · <a data-act="shopterms">이용약관·환불 안내</a></div></div></div>`;
+}
+function shopConfirm(id) {
+  const k = IAP_PROD[id], tip = k[0] === 'c';
+  return `<div class="ttl">${esc(k[1])} 구매</div><ul class="shul"><li>가격 ${esc(shopPrice(id) || '-')} (부가세 포함, 구글 플레이 결제)</li>${tip ? '<li>후원은 보상이 없고 여러 번 할 수 있습니다</li>' : '<li>한 번 사면 영구 — 업데이트·폰 변경 후에도 "구매 복원"으로 되살아납니다</li><li>능력치·경기 결과에는 영향이 없습니다</li>'}<li>환불: 48시간 안은 구글 플레이 주문 내역에서 직접, 7일 안은 huraimuni@naver.com (상품이 안 열리면 기간 상관없이)</li></ul>
+<div class="dim"><a data-act="shopterms">이용약관·환불 안내 보기</a> · 판매: 딱알 솔루션</div><div class="row g8" style="justify-content:flex-end;margin-top:6px"><button class="btn sec" data-act="shopback">취소</button><button class="btn" data-act="shopgo" data-id="${id}">구글 플레이로 구매</button></div>`;
+}
+function shopTerms() {
+  return `<div class="ttl">이용약관·환불 안내 (요약)</div><div class="card"><div class="li">판매자: 딱알 솔루션(대표 양문희) · 통신판매업 제2024-광주동구-0120호 · 문의 huraimuni@naver.com</div><div class="li">결제는 구글 플레이가 처리합니다. 저희는 카드 번호 등 결제 정보를 받지 않습니다.</div><div class="li">영구 상품은 한 번 사면 업데이트 후에도 사라지지 않으며, 같은 구글 계정으로 "구매 복원"하면 다른 폰에서도 되살아납니다.</div><div class="li">환불: 구매 후 48시간 안에는 구글 플레이(주문 내역)에서 직접, 7일 안에는 huraimuni@naver.com 으로 구글 주문 번호(GPA로 시작)를 보내 주시면 환불해 드립니다. 결제됐는데 상품이 안 열리거나 두 번 결제되면 기간과 상관없이 복구·환불합니다. 환불된 상품은 게임에서 꺼집니다(진행·세이브는 그대로).</div><div class="li">확률형 상품(뽑기)은 팔지 않습니다. 능력치·경기 결과를 파는 상품도 없습니다.</div><div class="li">전체 약관: ddakal.kr/terms/bfm/ · 개인정보 처리방침: ddakal.kr/privacy/bfm/</div></div><button class="btn sec" data-act="shopback">돌아가기</button>`;
+}
+function creditsModal() {
+  const n = IAPX.tipCount(), nk = IAPX.nick();
+  return `<div class="ttl">만든 사람들</div><div class="card bizinfo"><div class="ddak l">${ddakLogo(30)}<b>딱알 솔루션</b></div><div class="dim">기획·운영: 돌팔이매직 · 개발: 딱알 솔루션</div></div><div class="card"><b>후원해 주신 분</b>${n && IAPX.showNick() && nk ? `<div class="li"><span class="pmn">${esc(nk)}</span> <span class="dim">(이 폰)</span></div>` : '<div class="dim">후원자 이름은 이 폰에만 표시됩니다.</div>'}${n ? `<div class="row g8" style="margin-top:6px"><input id="tipnk" class="inp" maxlength="12" placeholder="닉네임(12자까지)" value="${esc(nk)}"><button class="btn sm" data-act="tipnick">이름 남기기</button>${nk ? '<button class="btn sec sm" data-act="tipnickoff">지우기</button>' : ''}</div>` : '<div class="dim">상점 &gt; 후원에서 응원할 수 있어요.</div>'}</div>`;
+}
+// ---------- 꾸미기 (12/08) — 고른 것은 기기 설정(bfm_cos)에 저장: 새 게임·세이브와 상관없이 유지. 산 것만 적용(cosFilter) ----------
+var cosMemo = null;   // var: 화면 그리기 전에 불려도 오류 없게
+function cosGet() { try { const o = JSON.parse(localStorage.getItem('bfm_cos') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function cosSet(k, v) { const o = cosGet(); if (v) o[k] = v; else delete o[k]; try { localStorage.setItem('bfm_cos', JSON.stringify(o)); } catch (e) {} cosMemo = null; }
+function cosNow() { if (!cosMemo) cosMemo = cosFilter(cosGet(), (id) => IAPX.owns(id)); return cosMemo; }
+function cosLookNow(pv) { const c = Object.assign({}, cosNow(), pv || {}), o = {}; for (const k of ['hair', 'beard', 'band', 'boot']) if (c[k]) o[k] = c[k]; return Object.keys(o).length ? o : null; }
+function cosModal() {
+  const sel = cosGet(), now = cosNow(), pv = S.cosPv || {}, m = Core.me(), c = m && m.club != null ? Core.clubOf(m.club) : null;
+  const show = (k) => pv[k] !== undefined ? pv[k] : (k === 'ball' ? (V3D.ballSkin ? V3D.ballSkin() : 'neon') : (now[k] || ''));
+  const baseLook = (m && m.look) || { skin: 'tan', hair: 'dark', style: 'short' }, pc = {}; for (const k of ['hair', 'beard', 'band', 'boot']) { const v = show(k); if (v) pc[k] = v; }
+  let img = ''; try { img = sprite(Object.assign({}, baseLook, { cos: pc }), c ? [c.col, c.col2] : null) || ''; } catch (e) {}
+  const sw = (k, v) => { if (k === 'boot' || k === 'band' || k === 'stand') return v && v[0] === '#' ? `<i class="cosw" style="background:${v}"></i>` : v === 'team' && c ? `<i class="cosw" style="background:${esc(c.col)}"></i>` : '';
+    if (k === 'grass') { const A = '#319550', B2 = '#257a3f'; return `<i class="cosw g" style="background:${v === 'h' ? `repeating-linear-gradient(0deg,${A} 0 4px,${B2} 4px 8px)` : v === 'd' ? `repeating-linear-gradient(45deg,${A} 0 4px,${B2} 4px 8px)` : v === 'w' ? `repeating-linear-gradient(90deg,${A} 0 8px,${B2} 8px 16px)` : v === 'c' ? `linear-gradient(90deg,transparent 50%,${B2} 50%) 0 0/8px 8px,linear-gradient(0deg,${A} 50%,${B2} 50%) 0 0/8px 8px` : `repeating-linear-gradient(90deg,${A} 0 4px,${B2} 4px 8px)`}"></i>`; }
+    if (k === 'ball') { const b = (V3D.BALLS || []).find(x => x[0] === v); if (!b) return ''; const ac = Array.isArray(b[3]) ? b[3] : [b[3]]; return `<i class="cosw b" style="background:linear-gradient(135deg,${b[2]} 0 45%,${ac.join(',')})"></i>`; } return ''; };
+  const opts = (k) => (k === 'ball' ? (V3D.BALLS || []).filter(b => b[4]).map(b => [b[0], b[1]]).concat([['neon', '기본 공']]) : COS_OPT[k]).map(([v, n]) => `<button class="chip ${show(k) === v ? 'on' : ''}" data-act="cosset" data-id="${k}:${v}">${sw(k, v)}${esc(n)}</button>`).join('');
+  const head = (id) => { const own = IAPX.owns(id); return `<div class="row g8 cosh"><b class="grow">${esc(IAP_PROD[id][1])}</b>${own ? '<span class="own">보유</span>' : IAPX.mode() === 'none' ? '<span class="dim">앱에서 구매</span>' : `<button class="btn sm" data-act="shopbuy" data-id="${id}">${esc(shopPrice(id) || '구매')}</button>`}</div>`; };
+  const row = (lab, k) => `<div class="cosr"><span class="dim">${lab}</span><div class="chips">${opts(k)}</div></div>`;
+  const mgr = isM(), anyPv = Object.keys(pv).length;
+  const sec = [
+    ['bfm_cos_boots', row('색', 'boot') + `<div class="dim">${mgr ? '감독 모드: 우리 팀 선수 모두 · 3D 관전' : '육성 모드: 내 선수 · 3D 관전·선수 그림'}</div>`],
+    ['bfm_cos_look', row('머리', 'hair') + row('수염', 'beard') + row('밴드', 'band') + `<div class="dim">육성 모드 내 선수(선수 그림·3D 관전)${mgr ? ' — 감독 모드에는 내 선수가 없어 보이지 않습니다' : ''}</div>`],
+    ['bfm_cos_ball', row('무늬', 'ball') + '<div class="dim">모든 경기 3D 관전. 경기 중 설정에서도 바꿀 수 있어요</div>'],
+    ['bfm_cos_cele', row('동작', 'cele') + `<div class="dim">${mgr ? '우리 팀이 골을 넣을 때' : '내 선수가 골을 넣을 때'} · 3D 관전</div>`],
+    ['bfm_cos_stadium', row('잔디', 'grass') + row('관중석', 'stand') + `<div class="cosr"><span class="dim">광고판</span><div class="row g8 grow"><input id="cosbd" class="inp" maxlength="14" placeholder="우리 경기장 문구(14자)" value="${esc(sel.board || '')}"${IAPX.owns('bfm_cos_stadium') ? '' : ' disabled'}><button class="btn sm sec" data-act="cosbd">${IAPX.owns('bfm_cos_stadium') ? '저장' : '사면 쓸 수 있어요'}</button></div></div><div class="dim">우리 홈 경기 3D 관전. 문구는 이 폰에만 보입니다</div>`],
+  ].map(([id, body]) => `<div class="card cosc">${head(id)}${body}</div>`).join('');
+  const all = IAP_COS.every(id => IAPX.owns(id)) ? '' : `<div class="card cosc"><div class="row g8 cosh"><b class="grow">꾸미기 전부 <span class="dim">· 5가지 한 번에</span></b>${IAPX.mode() === 'none' ? '<span class="dim">앱에서 구매</span>' : `<button class="btn sm" data-act="shopbuy" data-id="bfm_cos_all">${esc(shopPrice('bfm_cos_all') || '구매')}</button>`}</div></div>`;
+  return `<div class="ttl">꾸미기</div><div class="cosA"><div class="cosp">${img ? `<img src="${img}" alt="">` : ''}<div class="dim">${anyPv ? '<b class="warn">미리보기 중</b><br>사면 그대로 적용' : '지금 모습'}</div></div><div class="cosl"><div class="dim">능력치·경기 결과에는 영향이 없습니다. 안 산 것도 눌러 미리 볼 수 있어요.</div>${all}${sec}</div></div>`;
+}
+function cosApplyPv() { const pv = S.cosPv || {}; for (const k of Object.keys(pv)) { if (!IAPX.owns(COS_PACK[k])) continue; if (k === 'ball') { try { V3D.setBall(pv[k]); } catch (e) {} } else cosSet(k, pv[k]); delete pv[k]; } }   // 미리 본 것을 산 즉시 그대로 적용
+function cosOpen() { S.modalKind = 'cos'; S.cosPv = S.cosPv || {}; S.modal = cosModal(); render(); }
+function shopOpen(cat) { S.shopCat = cat || S.shopCat || 'pm'; S.modalKind = 'shop'; S.modal = shopModal(); render(); }
+function shopRefresh() { if (S.modalKind === 'shop') { S.modal = shopModal(); render(); } }
+IAPX.on((why) => {
+  if (why.startsWith('grant:')) { const id = why.slice(6); if (!S.iapQuiet) toast(IAP_PROD[id][0] === 'c' ? '후원 고맙습니다!' : `${IAP_PROD[id][1]} 구매 완료 — 영구로 열렸습니다`, 2600); }
+  else if (why.startsWith('revoke:')) toast(`${IAP_PROD[why.slice(7)][1]}: 구글에서 구매가 확인되지 않아 꺼졌습니다(환불 또는 다른 계정). 산 계정이면 설정 > 구매 복원`, 3000);
+  else if (why === 'pending') toast('결제 대기 중 — 결제가 끝나면 자동으로 열립니다', 3000);
+  else if (why === 'badsig' && !S.badsigShown && (S.badsigShown = true)) toast('구매 확인에 실패했습니다. 결제는 완료되지 않으며 구글이 자동 환불합니다', 3500);
+  cosMemo = null; if (why.startsWith('grant:')) cosApplyPv(); shopRefresh(); if (S.modalKind === 'cos') { S.modal = cosModal(); render(); } if (S.step === 'game' && !S.modal && !S.matchOpen && (why.startsWith('grant:') || why.startsWith('revoke:') || why === 'load')) render();
+});
+async function shopAct(a, id) {                                                                // 상점 버튼 처리. 처리했으면 true
+  if (a === 'shop0') { shopOpen(id); return true; }
+  if (a === 'shopcat') { shopOpen(id); return true; }
+  if (a === 'shopbuy') { S.buyFrom = S.modalKind === 'cos' ? 'cos' : ''; S.modalKind = 'shopc'; S.modal = shopConfirm(id); render(); return true; }
+  if (a === 'shopback') { if (S.buyFrom === 'cos') { S.buyFrom = ''; cosOpen(); } else shopOpen(); return true; }
+  if (a === 'shopterms') { S.modalKind = 'shopt'; S.modal = shopTerms(); render(); return true; }
+  if (a === 'shopgo') { S.modalKind = 'shopw'; S.modal = '<div class="ttl">구글 플레이 결제 진행 중</div><div class="dim">결제 창에서 완료하거나 취소해 주세요.</div>'; render();
+    const r = await IAPX.buy(id); if (S.buyFrom === 'cos') { S.buyFrom = ''; if (r.ok) cosApplyPv(); cosOpen(); } else shopOpen();
+    if (!r.ok) toast(r.why === 'cancel' ? '구매를 취소했습니다' : r.why === 'pending' ? '결제 대기 중 — 끝나면 자동으로 열립니다' : r.why === 'web' ? '구매는 안드로이드 앱에서만 할 수 있습니다' : r.why === 'verify' ? '구매 확인에 실패했습니다' : r.why === 'busy' ? '앞의 결제가 아직 진행 중입니다' : '구매하지 못했습니다. 잠시 뒤 다시 해 주세요', 2600);
+    return true; }
+  if (a === 'shoprestore') { toast('구매 내역을 확인하는 중…', 1500); const r = await IAPX.restore(); toast(r.ok ? (r.n ? `구매 복원 완료 — 보유 ${r.n}개` : '이 구글 계정에 산 상품이 없습니다') : r.why === 'web' ? '구매 복원은 안드로이드 앱에서만 할 수 있습니다' : '구글 플레이에 연결하지 못했습니다. 인터넷을 확인해 주세요', 2600); shopRefresh(); return true; }
+  if (a === 'cosopen') { S.cosPv = {}; cosOpen(); return true; }
+  if (a === 'cosset') { const i = id.indexOf(':'), k = id.slice(0, i), v = id.slice(i + 1); if (k === 'ball' ? !(V3D.BALLS || []).some(b => b[0] === v) : !COS_OPT[k] || !COS_OPT[k].some(o => o[0] === v)) return true;
+    const free = k === 'ball' && !((V3D.BALLS || []).find(b => b[0] === v) || [])[4];
+    if (free || IAPX.owns(COS_PACK[k])) { if (k === 'ball') { try { V3D.setBall(v); } catch (e) {} } else cosSet(k, v); delete S.cosPv[k]; } else { S.cosPv[k] = v; }
+    S.modal = cosModal(); render(); return true; }
+  if (a === 'cosbd') { const v = (($('#cosbd') || {}).value || '').trim(); if (!IAPX.owns('bfm_cos_stadium')) { shopAct('shopbuy', 'bfm_cos_stadium'); return true; } cosSet('board', v); S.modal = cosModal(); render(); toast(v ? '광고판 문구를 저장했습니다(홈 경기 3D)' : '광고판 문구를 지웠습니다', 1800); return true; }
+  if (a === 'shopfakereset') { IAPX.fakeReset(); shopRefresh(); return true; }
+  if (a === 'credits') { S.modalKind = 'credits'; S.modal = creditsModal(); render(); return true; }
+  if (a === 'tipnick' || a === 'tipnickoff') { const v = a === 'tipnick' ? (($('#tipnk') || {}).value || '').trim() : ''; IAPX.setNick(v, !!v); S.modal = creditsModal(); render(); toast(v ? '이름을 남겼습니다' : '이름을 지웠습니다', 1500); return true; }
+  return false;
+}
+const pmName = (n) => IAPX.premium() ? `<span class="pmn">${n}</span>` : n;   // 프리미엄: 이름 옆 금색 테두리
 async function boot() {
   lockOrient('landscape');                                                                  // FM 모바일처럼 가로 화면 고정
   if (!V3D.glOK()) { $('#app').innerHTML = noGlView(); return; }
   $('#app').innerHTML = splashView(); const t0 = Date.now();
   let sp = null; try { sp = V3D.splash($('#spl3d'), SPL_TEAM); } catch (e) {}                    // 3D 로딩 화면(블록 선수들이 공을 주고받음)
   { const box = $('#spl3d'); if (box && !box.querySelector('canvas')) { box.classList.add('fb'); box.innerHTML = splashSprites(); } }
-  refreshSlots0();
-  const ok = await loadSave();
+  refreshSlots0(); const iapP = IAPX.init().catch(() => {});   // 산 것 기록(세이브와 따로)
+  const ok = await loadSave(); await iapP;
   { const w = 5000 - (Date.now() - t0); if (w > 0) await new Promise(r => setTimeout(r, w)); }
   try { if (sp) sp.stop(); } catch (e) {}
   const okMe = ok && (isM() || (G0() && G0().wc) || !!Core.me());   // 선수가 없는 세이브(캐릭터를 만들기 전에 저장된 것)는 게임 화면 대신 모드 선택으로(예전엔 첫 화면에서 오류)
