@@ -614,3 +614,15 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 .rpwipe{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(100deg,transparent 0 20%,#E23B2A 20% 80%,transparent 80%);background-size:300% 100%;animation:rpWp .75s ease-in-out forwards;color:#fff;font-weight:900;font-size:clamp(18px,4vw,30px);letter-spacing:3px}
 .rpwipe b{background:#fff;color:#E23B2A;border-radius:6px;padding:0 8px}
 @keyframes rpWp{0%{background-position:100% 0;opacity:1}50%{background-position:50% 0;opacity:1}100%{background-position:0 0;opacity:0}}
+/* 12/07 경기 선택 자동 설정(시안 A) */
+.plsw{width:46px;height:26px;border-radius:13px;background:#3A4456;border:0;position:relative;padding:0;flex:none;cursor:pointer}
+.plsw i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.plsw.on{background:#2E7D4F}.plsw.on i{left:23px}
+.plsl{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-top:8px}
+.plsl input{width:100%;accent-color:#4FA3FF}.plsl b{text-align:right;color:#FFD23F}
+.pldim{opacity:.55}
+/* 12/07 버튼 글자가 두 줄로 꺾이지 않게(경기 분석 버튼 등): 버튼은 한 줄, 좁은 칸의 상품 목록은 한 줄에 하나씩 */
+.btn,.chip,.mtb{white-space:nowrap}
+.hcol{container-type:inline-size}
+@container (max-width:400px){.opts{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:440px){.card.shop .opts,.hcol>.opts{grid-template-columns:minmax(0,1fr)}}

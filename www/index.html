@@ -614,6 +614,18 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 .rpwipe{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(100deg,transparent 0 20%,#E23B2A 20% 80%,transparent 80%);background-size:300% 100%;animation:rpWp .75s ease-in-out forwards;color:#fff;font-weight:900;font-size:clamp(18px,4vw,30px);letter-spacing:3px}
 .rpwipe b{background:#fff;color:#E23B2A;border-radius:6px;padding:0 8px}
 @keyframes rpWp{0%{background-position:100% 0;opacity:1}50%{background-position:50% 0;opacity:1}100%{background-position:0 0;opacity:0}}
+/* 12/07 경기 선택 자동 설정(시안 A) */
+.plsw{width:46px;height:26px;border-radius:13px;background:#3A4456;border:0;position:relative;padding:0;flex:none;cursor:pointer}
+.plsw i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.plsw.on{background:#2E7D4F}.plsw.on i{left:23px}
+.plsl{display:grid;grid-template-columns:96px 1fr 34px;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-top:8px}
+.plsl input{width:100%;accent-color:#4FA3FF}.plsl b{text-align:right;color:#FFD23F}
+.pldim{opacity:.55}
+/* 12/07 버튼 글자가 두 줄로 꺾이지 않게(경기 분석 버튼 등): 버튼은 한 줄, 좁은 칸의 상품 목록은 한 줄에 하나씩 */
+.btn,.chip,.mtb{white-space:nowrap}
+.hcol{container-type:inline-size}
+@container (max-width:400px){.opts{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:440px){.card.shop .opts,.hcol>.opts{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><div id="wrap"><div id="app"></div><div id="modal"></div><div id="match"></div><div id="toast"></div></div><script type="text/plain" id="three-src">/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -5302,13 +5314,26 @@ function profileHTML(p, extra) {                                                
   const ph = `<div class="prof">${head}<div><div class="ttl">${esc(p.name)} <button class="btn sm sec" data-act="rnopen" data-id="p:${p.id}" aria-label="이름 변경">✏</button></div><div class="dim">${Core.POS_KO[p.sub]} · ${p.age}세 · ${Core.NATK(p.nat)} · ${c?esc(c.name):'무소속'}</div><div class="row g8" style="flex-wrap:wrap"><span class="tag">종합 ${p.ovr}</span>${p.me?`<span class="tag">잠재 ${p.pot}</span>`:''}<span class="tag">계약 ${p.ct.until}</span>${nt}</div>${p.inj>0?`<div class="dim" style="color:#FFB27A">부상 ${p.inj}일</div>`:''}</div></div>`, hs = `<div class="sec">시즌별 기록</div><div class="tbw">${histTable(p)}</div>${xferList(p)}`, at = `<div class="sec">능력치</div>${attrBars(p)}`;
   return extra != null ? cols3(ph + extra, hs, at) : ph + cols(hs, at);
 }
-const ME_TABS = [['prof','프로필'],['grow','성장'],['fin','재정'],['ach','업적·면담']];
+const ME_TABS = [['prof','프로필'],['grow','성장'],['auto','경기 자동'],['fin','재정'],['ach','업적·면담']];
+/* 12/07 시안 A: 경기 선택 자동(정해 둔 비율대로). 기기 안 localStorage bfm_mePlan 에만 저장 */
+const PLAN_SL = [['fin','슈팅'],['drib','드리블'],['pass','짧은 패스'],['thru','침투 패스'],['cross','크로스'],['long','롱패스·중거리'],['def','수비 가담'],['sk','특별 기술']];
+const PLAN_PRE = { gs: ['골잡이', { fin: 90, drib: 45, pass: 30, thru: 60, cross: 20, long: 35, def: 15, sk: 40, safe: 50 }], wg: ['윙어', { fin: 55, drib: 80, pass: 40, thru: 45, cross: 85, long: 25, def: 30, sk: 70, safe: 50 }], pm: ['플레이메이커', { fin: 35, drib: 45, pass: 85, thru: 80, cross: 40, long: 55, def: 40, sk: 40, safe: 50 }], df: ['수비형', { fin: 15, drib: 20, pass: 70, thru: 25, cross: 20, long: 45, def: 90, sk: 10, safe: 60 }], sf: ['안전하게', { fin: 50, drib: 50, pass: 50, thru: 50, cross: 50, long: 50, def: 50, sk: 30, safe: 90 }] };
+function planGet() { let p = null; try { p = JSON.parse(localStorage.getItem('bfm_mePlan') || 'null'); } catch (e) {} const d = { on: false, live: false, pre: '', safe: 50 }; PLAN_SL.forEach(([k]) => d[k] = 50); if (!p || typeof p !== 'object') return d; Object.keys(d).forEach(k => { if (p[k] != null) d[k] = typeof d[k] === 'number' ? Math.max(0, Math.min(100, Math.round(+p[k]) || 0)) : p[k]; }); d.on = !!p.on; d.live = !!p.live; return d; }
+function planSet(p) { try { localStorage.setItem('bfm_mePlan', JSON.stringify(p)); } catch (e) {} }
+function planCard() {
+  const p = planGet(), sw = (act, on) => `<button class="plsw ${on ? 'on' : ''}" data-act="${act}" aria-pressed="${on}"><i></i></button>`;
+  const pre = Object.keys(PLAN_PRE).map(k => `<button class="chip ${p.pre === k ? 'on' : ''}" data-act="plpre" data-id="${k}">${PLAN_PRE[k][0]}</button>`).join('');
+  const sl = PLAN_SL.map(([k, n]) => `<label class="plsl"><span>${n}</span><input type="range" class="plr" data-k="${k}" min="0" max="100" step="5" value="${p[k]}"${p.on ? '' : ' disabled'}><b>${p[k]}</b></label>`).join('');
+  return `<div class="sec">경기 선택 자동</div><div class="card"><div class="row"><b>경기 선택 자동</b>${sw('plon', p.on)}</div><div class="dim">결과만 보기·빨리 넘기기에서 선택 장면이 오면 아래 비율대로 알아서 골라요.</div><div class="row" style="margin-top:8px"><span>경기를 볼 때도 창 없이 자동으로</span>${sw('pllive', p.on && p.live)}</div><div class="chips w" style="margin-top:8px">${pre}</div></div>
+<div class="card ${p.on ? '' : 'pldim'}"><div class="dim">선택 장면이 뜨면 아래 비율대로 골라요(0이면 거의 안 고름)</div>${sl}<div class="dim" style="margin-top:6px">비율이 높을수록 그 플레이를 자주 골라요. 같은 플레이라도 잘 될 것 같은 장면에서 더 자주 써요. 특별 기술은 능력치로 열린 것만 써요.</div></div>`;
+}
 function subChips(cur, tabs, act) { return `<div class="chips">${tabs.map(([i,n])=>`<button class="chip ${cur===i?'on':''}" data-act="${act}" data-id="${i}">${n}</button>`).join('')}</div>`; }
 function meView() {
   const m = Core.me(), tr = Core.TRAITS[m.trait] || Core.TRAITS.grinder; let body = '';
   const pf = (m.prefs||[]).map(x => (Core.PREFS[x]||{}).n).filter(Boolean);
   if (S.mt==='prof') body = profileHTML(m, `${m.age >= 32 ? `<div class="card"><div class="row"><b>현역 은퇴</b><button class="btn sm sec" data-act="retire">은퇴하기</button></div><div class="dim">은퇴하면 명예의 전당에 오르고, 같은 세계에서 감독으로 이어서 할 수 있습니다.</div></div>` : ''}${(m.b11n || 0) ? `<div class="card"><b>⭐ 시즌 베스트11 ${m.b11n}회</b></div>` : ''}${(m.awards || []).length ? `<div class="card"><b>🏆 수상 경력</b>${m.awards.slice().reverse().map(a => `<div class="li dim">${esc(a[0])} ${esc(a[1])} — <b>${esc(a[2])}</b></div>`).join('')}</div>` : ''}<div class="card"><div class="row"><b>신체·성향</b><span class="tag">${tr.n}</span></div><div class="dim">키 ${m.h||178}cm · 선호 플레이: ${pf.length?pf.join(', '):'없음'}</div><div class="dim">${tr.d}</div></div>`);
   else if (S.mt==='grow') body = cols3(`${growCard(m)}${potCard(m)}`, `${roleCard(m)}${mentorCard(m)}`, rivalCard(m));
+  else if (S.mt==='auto') body = planCard();
   else if (S.mt==='fin') body = finCard(m);
   else body = cols(achCard(m), meetLogCard(m));
   return `<div class="top"><div class="ttl">내 선수</div></div>${subChips(S.mt, ME_TABS, 'mt')}<div class="body">${body}</div>`;
@@ -8470,6 +8495,9 @@ document.addEventListener('click', (e) => {
   else if (a==='rehome') { rollHome(); const nm = $('#nm'); if (nm) S.cr.name = nm.value; if (!S.cr.home) toast('고향을 먼저 골라 주세요'); }
   else if (a==='pref') { const l = S.cr.prefs || (S.cr.prefs = []); const ix = l.indexOf(id); if (ix>=0) l.splice(ix,1); else if (l.length < 3) l.push(id); const nm = $('#nm'); if (nm) S.cr.name = nm.value; }
   else if (a==='mt') { S.mt = id; }
+  else if (a==='plon') { const p = planGet(); p.on = !p.on; if (!p.on) p.live = false; planSet(p); }
+  else if (a==='pllive') { const p = planGet(); if (!p.on) { toast('먼저 경기 선택 자동을 켜 주세요'); } else { p.live = !p.live; planSet(p); } }
+  else if (a==='plpre') { const p = planGet(), pr = PLAN_PRE[id]; if (pr) { Object.assign(p, pr[1]); p.pre = id; p.on = true; planSet(p); } }
   else if (a==='ct') { S.ct = id; }
   else if (a==='gogrow') { S.tab = 'me'; S.mt = 'grow'; }
   else if (a==='bkcopy') { gzEnc(Core.serialize()).then(c => { const ta = $('#bkbox'); if (ta) ta.value = c; return navigator.clipboard.writeText(c).then(() => popup('백업 코드', '백업 코드를 복사했습니다.\n메모 앱 등에 붙여넣어 보관하세요.', '📋'), () => popup('백업 코드', '아래 칸의 코드를 직접 길게 눌러 복사해 주세요.', '📋')); }).catch(() => popup('백업 실패', '백업 코드를 만들지 못했습니다.', '⚠️')); return; }
@@ -8510,8 +8538,9 @@ document.addEventListener('click', (e) => {
   else if (a==='mend') { if (!MV || !G0().mm || MV.ending) return; MV.ending = true; endMatchUI(); return; }
   render();
 });
-document.addEventListener('input', (e) => { if (e.target.id==='nm') S.cr.name = e.target.value; if (e.target.id==='hrange') { S.cr.h = +e.target.value; const lab = e.target.previousElementSibling; if (lab) lab.querySelector('.dim').textContent = S.cr.h + 'cm · 크면 헤딩·몸싸움↑ 작으면 스피드·민첩↑'; } });
+document.addEventListener('input', (e) => { if (e.target.classList && e.target.classList.contains('plr')) { const b = e.target.nextElementSibling; if (b) b.textContent = e.target.value; return; } if (e.target.id==='nm') S.cr.name = e.target.value; if (e.target.id==='hrange') { S.cr.h = +e.target.value; const lab = e.target.previousElementSibling; if (lab) lab.querySelector('.dim').textContent = S.cr.h + 'cm · 크면 헤딩·몸싸움↑ 작으면 스피드·민첩↑'; } });
 document.addEventListener('change', (e) => {
+  if (e.target.classList && e.target.classList.contains('plr')) { const p = planGet(); p[e.target.dataset.k] = Math.max(0, Math.min(100, +e.target.value || 0)); p.pre = ''; planSet(p); render(); return; }
   if (e.target.classList && e.target.classList.contains('rsel')) { Core.mgrSetRole(+e.target.dataset.slot, e.target.value); save(); render(); return; }
   if (e.target.id==='clubsel') { S.cr.club = +e.target.value; }
   if (e.target.id==='homesel') { S.cr.home = e.target.value; rollHome(); const nm = $('#nm'); if (nm) S.cr.name = nm.value; render(); }
