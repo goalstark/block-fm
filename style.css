@@ -409,8 +409,9 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
   #app.gm>nav{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;gap:4px;padding:10px 6px calc(10px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));border-top:0;border-right:1px solid #222B3A;box-shadow:6px 0 16px rgba(0,0,0,.3);overflow-y:auto}
   #app.gm>nav .nv{flex:none;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;margin:0}
   #app.gm>nav .nvi{display:block;font-size:20px;line-height:1}
-  #app.gm>nav .nvi svg{width:26px;height:26px;display:block;fill:currentColor}
-  #app.gm>nav .nv.on .nvi svg{filter:drop-shadow(0 0 3px rgba(255,210,63,.45))}
+  #app.gm>nav .nvi:has(svg){width:36px;height:36px;border-radius:50%;padding:7px;box-sizing:border-box;color:#2A3140;background:radial-gradient(circle at 35% 30%,#F4F7FA,#AEB8C4 55%,#6F7A88);box-shadow:inset 0 -2px 0 rgba(0,0,0,.3),0 2px 0 rgba(0,0,0,.6)}   /* 12/07 메달 아이콘(은색, 고른 메뉴는 금색) */
+  #app.gm>nav .nvi svg{width:100%;height:100%;display:block;fill:currentColor}
+  #app.gm>nav .nv.on .nvi:has(svg){color:#5A3A00;background:radial-gradient(circle at 35% 30%,#FFF4B8,#FFD23F 50%,#C08A0A);box-shadow:inset 0 -2px 0 rgba(0,0,0,.3),0 2px 0 rgba(0,0,0,.6),0 0 12px rgba(255,210,63,.55)}
   #app.gm>nav .bdg{top:6px;right:14px}
   #app.gm>.act{grid-column:2;grid-row:1;flex-wrap:nowrap;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px 16px;border-bottom:1px solid #222B3A;background:linear-gradient(180deg,#111721,#0B0F14)}
   #app.gm>.act .actinfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
