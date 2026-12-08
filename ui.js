@@ -72,6 +72,22 @@ const S = { step:'boot', tab:'home', lc:null, ld:null, lt:'table', cv:null, moda
 const G0 = () => Core.G;
 const f1 = (x) => (Math.round(x*10)/10).toFixed(1);
 const CO = Core.COUNTRIES;
+// 12/08 폰 지역으로 시작 리그 추천 — 시간대(우선)와 언어 지역을 보고 우리 게임에 있는 나라면 그 나라 리그·국적·월드컵 팀을 기본으로. 못 찾으면 예전처럼 한국.
+const HOME_TZ = { 'Asia/Seoul':'KOR', 'Asia/Tokyo':'JPN', 'Asia/Shanghai':'CHN', 'Asia/Chongqing':'CHN', 'Asia/Harbin':'CHN', 'Asia/Urumqi':'CHN', 'Asia/Riyadh':'SAU', 'Asia/Qatar':'QAT', 'Asia/Ho_Chi_Minh':'VNM', 'Asia/Saigon':'VNM', 'Asia/Tehran':'IRN',
+  'Europe/London':'ENG', 'Europe/Madrid':'ESP', 'Atlantic/Canary':'ESP', 'Europe/Rome':'ITA', 'Europe/Berlin':'GER', 'Europe/Paris':'FRA', 'Europe/Amsterdam':'NED', 'Europe/Lisbon':'POR', 'Europe/Copenhagen':'DEN', 'Europe/Brussels':'BEL', 'Europe/Istanbul':'TUR', 'Europe/Vienna':'AUT', 'Europe/Zurich':'SUI',
+  'America/Bogota':'COL', 'America/Montevideo':'URU', 'America/Mexico_City':'MEX', 'America/Monterrey':'MEX', 'America/Tijuana':'MEX', 'America/Cancun':'MEX', 'Africa/Cairo':'EGY', 'Africa/Casablanca':'MAR', 'Africa/Lagos':'NGA', 'Africa/Johannesburg':'RSA' };
+const HOME_ISO = { KR:'KOR', JP:'JPN', CN:'CHN', SA:'SAU', QA:'QAT', VN:'VNM', IR:'IRN', GB:'ENG', ES:'ESP', IT:'ITA', DE:'GER', FR:'FRA', NL:'NED', PT:'POR', DK:'DEN', BE:'BEL', TR:'TUR', AT:'AUT', CH:'SUI', AU:'AUS', BR:'BRA', US:'USA', AR:'ARG', CO:'COL', UY:'URU', MX:'MEX', EG:'EGY', MA:'MAR', NG:'NGA', ZA:'RSA' };
+function homeCc(tz, langs) {                                              // 시간대 → 언어 지역 순. 게임에 없는 나라면 null
+  let cc = HOME_TZ[tz] || null;
+  if (!cc && tz) { if (/^Australia\//.test(tz)) cc = 'AUS'; else if (/^America\/(Sao_Paulo|Fortaleza|Recife|Bahia|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Maceio|Araguaina|Santarem|Noronha)$/.test(tz)) cc = 'BRA'; else if (/^America\/Argentina\//.test(tz) || tz === 'America/Buenos_Aires') cc = 'ARG'; else if (/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana\/.*|Kentucky\/.*)|Pacific\/Honolulu)$/.test(tz)) cc = 'USA'; }
+  if (!cc) for (const l of (langs || [])) { const m = /^[a-z]{2,3}[-_]([A-Za-z]{2})\b/.exec(String(l)); if (m && HOME_ISO[m[1].toUpperCase()]) { cc = HOME_ISO[m[1].toUpperCase()]; break; } }
+  return cc && CO[cc] ? cc : null;
+}
+const HOME_CC = (() => { try { return homeCc(Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.languages || [navigator.language]); } catch (e) { return null; } })();
+if (HOME_CC && HOME_CC !== 'KOR') {                                       // 첫 화면 기본값만 바꿈(대표님·한국 사용자는 그대로). 고른 나라 맨 앞 + 나머지 4개 유지
+  S.sel = [HOME_CC].concat(S.sel.filter(x => x !== HOME_CC)).slice(0, 5);
+  S.cr.cc = HOME_CC; if ((Core.NAT_CODES || []).includes(HOME_CC)) S.cr.nat = HOME_CC;
+}
 
 const SV = (w, h, vb, body) => `<svg class="ic" width="${w}" height="${h}" viewBox="${vb}" aria-hidden="true">${body}</svg>`;
 const IC = {
@@ -720,7 +736,8 @@ function clubModal(id) {
 }
 function setupView() {
   const n = S.sel.length, est = S.sel.reduce((s,c)=>s+(c==='KOR'?1560:c==='USA'?1250:1380),0) + (S.sel.some(c=>CO[c].slots>0)?300:0);
-  const cards = Core.CODES.map(c => { const C = CO[c], on = S.sel.includes(c); return `<button class="opt ${on?'on':''}" data-act="sel" data-id="${c}"><b>${on?'✓ ':''}${Core.FLAG[c]||''} ${C.name}</b><span class="dim">${C.l1.name}${C.l2?' · '+C.l2.name:''}</span></button>`; }).join('');
+  const order = HOME_CC && HOME_CC !== 'KOR' ? [HOME_CC].concat(Core.CODES.filter(x => x !== HOME_CC)) : Core.CODES;   /* 12/08 폰 지역 나라를 맨 앞에 */
+  const cards = order.map(c => { const C = CO[c], on = S.sel.includes(c); return `<button class="opt ${on?'on':''}" data-act="sel" data-id="${c}"><b>${on?'✓ ':''}${Core.FLAG[c]||''} ${C.name}${c===HOME_CC && c!=='KOR' ? ' <span class="dim">내 지역 추천</span>' : ''}</b><span class="dim">${C.l1.name}${C.l2?' · '+C.l2.name:''}</span></button>`; }).join('');
   return `<div class="top"><div class="ttl">월드 설정 <span class="dim">${S.mode==='mgr'?'· 감독 모드':'· 선수 육성'}</span></div><div class="dim">${n}/10개국</div></div><div class="body"><div class="dim">진행할 나라를 최대 10개까지 고르세요. 고른 나라의 1부·2부·유스 리그, 컵대회, 승강제가 전부 정밀 시뮬레이션되고, 선택하지 않은 나라는 만들어지지 않습니다.</div><div class="opts o3">${cards}</div><div class="card"><div class="dim">예상 선수 수 약 ${est.toLocaleString()}명 · 대륙대회(유럽·아시아·아프리카·남미·북중미)는 선택한 나라 팀과 외부 초청팀이 함께 참가합니다. 월드 생성에 몇 초가 걸립니다.</div></div><button class="btn wide" data-act="world" ${n<1?'disabled':''}>월드 시작</button><button class="btn sec wide" data-act="modeback">← 모드 선택</button>${Object.keys(S.slots||{}).length?`<div class="sec">저장된 게임 불러오기</div>${slotRows(false)}`:''}</div>`;
 }
 const NAT_CONT = { EU: 'ENG ESP ITA GER FRA NED POR BEL CRO SRB DEN SUI SCO AUT TUR POL SWE NOR CZE GRE UKR RUS ROU HUN IRL WAL NIR FIN SVK SVN BIH ALB MKD MNE BUL ISL', AS: 'KOR JPN CHN AUS IRN SAU QAT VNM THA UZB IRQ UAE KSA IND IDN MAS', AF: 'EGY MAR RSA SEN NGA GHA CIV ALG TUN CMR MLI', SA: 'BRA ARG COL URU CHI PAR ECU PER VEN BOL', NA: 'USA MEX CAN CRC JAM HON PAN' };
@@ -3091,7 +3108,7 @@ function mcreateView() {
 }
 function wcselView() {
   const c = S.cr, W = Core.WCN;
-  const codes = Object.keys(W).sort((a, b) => W[b][2] - W[a][2]); if (!c.wcn) c.wcn = 'KOR';
+  const codes = Object.keys(W).sort((a, b) => W[b][2] - W[a][2]); if (!c.wcn) c.wcn = HOME_CC && W[HOME_CC] ? HOME_CC : 'KOR';
   const ch = (key, arr, map) => `<div class="chips w">${arr.map(v => `<button class="chip ${c[key] === v ? 'on' : ''}" data-act="cr" data-k="${key}" data-id="${v}">${map ? map[v] : v}</button>`).join('')}</div>`;
   const sw = (key, map) => `<div class="chips">${Object.keys(map).map(v => `<button class="sw ${c[key] === v ? 'on' : ''}" data-act="cr" data-k="${key}" data-id="${v}" style="background:#${map[v]}" aria-label="${v}"></button>`).join('')}</div>`;
   const cards = codes.map((k, i) => `<div class="wcn ${c.wcn === k ? 'on' : ''}" data-act="wcpick" data-id="${k}"><div class="wcf">${(Core.FLAG[k] || W[k][1] || '')}</div><div class="wcnm">${esc(Core.NATK(k))}</div><div class="wcs"><i style="width:${Math.round((W[k][2] - 58) / 28 * 100)}%"></i></div><div class="dim s11">${i < 8 ? '우승 후보' : i < 20 ? '강팀' : i < 34 ? '중위권' : '도전자'} · ${W[k][2]}</div></div>`).join('');
@@ -3512,7 +3529,7 @@ function makeWorld() {
   S.busy = true; $('#app').innerHTML = loadView();
   const g = Core.newWorldGen(Date.now() % 1000000, S.sel.slice()); let ti = 0;
   const tipT = setInterval(() => { const e = $('#ltip'); if (!e) return; ti = (ti + 1) % LOAD_TIPS.length; e.textContent = '💡 ' + LOAD_TIPS[ti]; }, 2600);
-  const fin = () => { clearInterval(tipT); S.step = S.mode === 'mgr' ? 'mcreate' : 'create'; S.cr.mclub = null; S.busy = false; if (S.sel.includes('KOR')) { S.cr.cc = 'KOR'; S.cr.nat = 'KOR'; } else { S.cr.cc = S.sel[0]; S.cr.nat = S.sel[0]; } S.cr.club = null; render(); };
+  const fin = () => { clearInterval(tipT); S.step = S.mode === 'mgr' ? 'mcreate' : 'create'; S.cr.mclub = null; S.busy = false; { const hc = HOME_CC && S.sel.includes(HOME_CC) ? HOME_CC : S.sel.includes('KOR') ? 'KOR' : S.sel[0]; S.cr.cc = hc; S.cr.nat = (Core.NAT_CODES || []).includes(hc) ? hc : S.cr.nat; } S.cr.club = null; render(); };
   const stepW = () => { let r; try { r = g.next(); } catch (e) { clearInterval(tipT); S.busy = false; S.step = 'setup'; render(); toast('월드 생성에 실패했습니다. 다시 시도해 주세요'); return; }
     if (r.done) { const b = $('#lbar'); if (b) b.style.width = '100%'; setTimeout(fin, 180); return; }
     const [pct, label] = r.value, b = $('#lbar'), st = $('#lst'); if (b) b.style.width = Math.round(pct * 100) + '%'; if (st) st.textContent = label + ' · ' + Math.round(pct * 100) + '%';
@@ -3830,7 +3847,7 @@ window.addEventListener('error', (e) => { try { const st = String((e.error && e.
 window.addEventListener('unhandledrejection', (e) => { try { toast('오류: ' + String(e.reason && e.reason.message || e.reason)); } catch (e2) {} });
 
 // ---- 업데이트 알림: 저장소의 version.json 을 보고 새 빌드가 있으면 알려준다(인터넷이 없으면 조용히 무시) ----
-const APP_VER = '1.3.0', APP_BUILD = 3;   // 12/08 구글 플레이 첫 출시 버전
+const APP_VER = '1.3.1', APP_BUILD = 4;   // 12/08 폰 지역으로 시작 리그 추천(1.3.0: 구글 플레이 첫 출시)
 const UPD_URL = 'https://raw.githubusercontent.com/goalstark/bfm-download/main/version.json';   // 배포용 공개 저장소(코드 저장소는 비공개 예정)
 const UPD_PAGE = 'https://github.com/goalstark/bfm-download/releases/tag/latest';
 const PLAY_PAGE = 'https://play.google.com/store/apps/details?id=com.dolpal.footballsim';   // 12/08 플레이 버전은 업데이트를 플레이 스토어로만 안내(플레이 밖 APK 안내 금지)
