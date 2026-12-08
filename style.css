@@ -710,3 +710,22 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 .tile .dim{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @container (max-width:84px){.tile .big{font-size:min(17px,22cqi)!important;letter-spacing:-.4px}}
 @container (max-width:260px){.card.slotr{flex-wrap:wrap;row-gap:4px}.card.slotr .rsel{width:100%;flex:1 0 100%;min-height:30px}}   /* 전술 선발 줄: 좁으면 역할 고르기 칸을 아랫줄 가득 → 이름·역할 글자가 안 잘림 */
+/* 12/08 육성 모드 글씨 꺾임: 제목 옆 설명(.sec)은 낱말을 쪼개지 않고 아랫줄로, 다음 경기 줄도 줄바꿈 허용 */
+.sec{flex-wrap:wrap;word-break:keep-all}.nxr{flex-wrap:wrap;row-gap:2px}
+/* 12/08 홈 다음 경기 팀 이름: 좁은 칸에선 위·VS·아래로 세움 */
+.vs>div{word-break:keep-all;min-width:0}
+@container (max-width:240px){.vs{flex-direction:column;gap:2px;text-align:center}.vs b{font-size:14px}}
+/* 12/08 동기 라이벌 비교표: 좁은 칸에선 항목 이름을 위에, 나·라이벌 값을 아래 두 칸에 */
+.rvt td{word-break:keep-all}
+@container (max-width:300px){.rvt tr{display:grid;grid-template-columns:1fr 1fr;column-gap:6px}.rvt td:first-child{grid-column:1/-1;padding-bottom:0}.rvt th:first-child{display:none}.rvt td,.rvt th{text-align:left}}
+/* 12/08 순위표 숫자 칸(승무패 5-10-10 등)은 한 줄로(좁은 칸에선 표가 옆으로 밀림) */
+@container (max-width:300px){.hcol>.tb td{white-space:nowrap}}
+/* 12/08 목록 줄의 회색 설명(리그 이름 등)은 낱말 중간에서 끊지 않음(한 줄에 아예 안 들어가면 그때만 끊음) */
+.li .dim,.card .dim{word-break:keep-all;overflow-wrap:anywhere}
+/* 12/08 큰 글씨(확대)로 가로 3칸이 좁아지면 2칸으로: 화면 본문(.body) 폭을 기준으로 판단 */
+.body{container-type:inline-size}
+@media (orientation: landscape) and (min-width: 600px){@container (max-width:470px){.hcols.c3{grid-template-columns:repeat(2,minmax(0,1fr))}}}
+/* 12/08 다음 경기 날짜 줄은 칸 안에서 줄바꿈(앞서 넣은 한 줄 고정 규칙에서 뺌) */
+.nxr>.dim:first-child{white-space:normal;flex:1 1 8em;min-width:0}
+/* 12/08 좁은 타일의 큰 글씨(별점 ★★★★½ 등)는 타일 폭에 맞춰 줄임 */
+@container (max-width:120px){.tile .big{font-size:min(17px,18cqi)!important}}

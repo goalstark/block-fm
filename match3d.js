@@ -342,16 +342,16 @@ const V3D = (() => {
     if (hs === 'bowl') { mesh(B(.62, .2, .56), mHair, 0, .55, -.01, head); mesh(B(.62, .1, .1), mHair, 0, .46, .23, head); mesh(B(.08, .26, .5), mHair, .29, .4, -.02, head); mesh(B(.08, .26, .5), mHair, -.29, .4, -.02, head); }
     if (hs === 'buzz') mesh(B(.58, .07, .52), mHair, 0, .54, 0, head);
     // 꾸미기 머리(12/08): 아프로·뾰족·어깨 장발·투블럭
-    if (hs === 'afro') { mesh(B(.76, .4, .7), mHair, 0, .62, -.04, head); mesh(B(.76, .34, .16), mHair, 0, .38, -.28, head); mesh(B(.1, .3, .56), mHair, .34, .42, -.05, head); mesh(B(.1, .3, .56), mHair, -.34, .42, -.05, head); }
+    if (hs === 'afro') { mesh(B(.84, .4, .74), mHair, 0, .64, -.05, head); mesh(B(.7, .58, .64), mHair, 0, .69, -.05, head); mesh(B(.94, .26, .64), mHair, 0, .6, -.05, head); mesh(B(.52, .7, .5), mHair, 0, .71, -.05, head); mesh(B(.8, .36, .2), mHair, 0, .38, -.26, head); mesh(B(.12, .3, .5), mHair, .35, .42, -.06, head); mesh(B(.12, .3, .5), mHair, -.35, .42, -.06, head); }   // 12/08 둥글게: 크기가 다른 상자를 겹쳐 모서리를 깎은 공 모양
     if (hs === 'spike') { mesh(B(.58, .1, .52), mHair, 0, .56, 0, head); for (const [sx, sz, h] of [[-.18, .12, .2], [0, .14, .26], [.18, .12, .2], [-.12, -.08, .24], [.12, -.08, .24], [0, -.2, .18]]) mesh(B(.12, h, .12), mHair, sx, .6 + h / 2, sz, head); }
-    if (hs === 'long') { mesh(B(.6, .15, .54), mHair, 0, .56, -.01, head); mesh(B(.62, .66, .12), mHair, 0, .26, -.24, head); mesh(B(.08, .5, .38), mHair, .3, .3, -.06, head); mesh(B(.08, .5, .38), mHair, -.3, .3, -.06, head); }
+    if (hs === 'long') { mesh(B(.62, .16, .56), mHair, 0, .56, -.01, head); mesh(B(.62, .12, .1), mHair, .1, .47, .24, head); mesh(B(.64, .82, .14), mHair, 0, .16, -.25, head); for (const sx of [1, -1]) { mesh(B(.1, .72, .46), mHair, .32 * sx, .2, -.04, head); mesh(B(.12, .5, .14), mHair, .3 * sx, .02, .17, head); } }   // 12/08 앞에서도 보이게: 앞머리 + 얼굴 양옆으로 어깨까지 내려오는 머리
     if (hs === 'twoblock') { mesh(B(.46, .2, .5), mHair, 0, .6, .01, head); mesh(B(.58, .05, .52), mat('hair', shadeHex(look.hair, .75)), 0, .5, 0, head); }
     if (look.beard) { const bd = look.beard;   // 꾸미기 수염
       if (bd === 'stubble') mesh(B(.5, .12, .03), mat('hair', shadeHex(look.hair, .8)), 0, .08, .255, head);
       if (bd === 'goatee') { mesh(B(.16, .16, .05), mHair, 0, .06, .26, head); mesh(B(.22, .04, .04), mHair, 0, .165, .26, head); }
       if (bd === 'full') { mesh(B(.58, .2, .06), mHair, 0, .07, .26, head); mesh(B(.07, .3, .42), mHair, .29, .16, .04, head); mesh(B(.07, .3, .42), mHair, -.29, .16, .04, head); mesh(B(.26, .05, .04), mHair, 0, .175, .265, head); }
       if (bd === 'mus') mesh(B(.26, .055, .04), mHair, 0, .17, .26, head); }
-    if (look.band) { if (hs === 'afro') mesh(B(.8, .09, .74), mat('fabric', look.band), 0, .47, -.04, head); else mesh(B(.6, .08, .54), mat('fabric', look.band), 0, .47, 0, head); }   // 꾸미기 헤어밴드
+    if (look.band) { if (hs === 'afro') mesh(B(.8, .09, .74), mat('fabric', look.band), 0, .47, -.04, head); else if (hs === 'long') mesh(B(.74, .08, .6), mat('fabric', look.band), 0, .47, -.02, head); else mesh(B(.6, .08, .54), mat('fabric', look.band), 0, .47, 0, head); }   // 꾸미기 헤어밴드
     const arms = [];
     for (const sx of [1, -1]) { const g = new THREE.Group(); g.position.set(.43 * sx, .76, 0); upper.add(g);
       mesh(B(.2, .24, .22), mMain, 0, -.1, 0, g); mesh(B(.16, .38, .17), kit.pattern === 'gk' ? mMain : mSkin, 0, -.38, 0, g); mesh(B(.18, .15, .19), kit.pattern === 'gk' ? mat('fabric', '#f4f4f4') : mSkin, 0, -.63, 0, g); arms.push(g); }
@@ -405,9 +405,9 @@ const V3D = (() => {
     else if (ty === 'dance') { const w = Math.sin(t * 6 + sd); r.body.rotation.z = w * .16; r.upper.rotation.y = Math.sin(t * 3 + sd) * .5; r.armL.rotation.x = -1.6 - w * 1.0; r.armR.rotation.x = -1.6 + w * 1.0; r.armL.rotation.z = .5; r.armR.rotation.z = -.5; r.body.position.y = Math.abs(w) * .12; if (run < .35) { r.legL.rotation.z = Math.max(0, w) * .3; r.legR.rotation.z = -Math.max(0, -w) * .3; } }   // 엉덩이를 흔들며 춤
     else if (ty === 'shh') { r.armR.rotation.x = -2.2; r.armR.rotation.z = .62; r.armL.rotation.x = -.35; r.armL.rotation.z = .9; r.upper.rotation.x = -.08; r.head.rotation.y = 0; }   // 손가락을 입에 대고 "쉿"
     // 꾸미기 세리머니(12/08): 손 하트·로봇 춤·경례·관중에게 인사·제자리 회전
-    else if (ty === 'heart') { r.armL.rotation.x = r.armR.rotation.x = -2.85; r.armL.rotation.z = -.42; r.armR.rotation.z = .42; r.upper.rotation.x = -.1; r.head.rotation.y = 0; r.body.position.y = Math.abs(Math.sin(t * 3 + sd)) * .12; }   // 두 팔로 머리 위에 큰 하트
+    else if (ty === 'heart') { r.armL.rotation.x = r.armR.rotation.x = -1.3; r.armL.rotation.z = -.62; r.armR.rotation.z = .62; r.upper.rotation.x = -.1; r.head.rotation.y = 0; r.body.position.y = Math.abs(Math.sin(t * 3 + sd)) * .12; }   // 가슴 앞에서 두 손을 모아 하트(블록 몸은 팔이 짧아 머리 위에선 손이 안 만나고, 얼굴 앞은 얼굴을 가림)
     else if (ty === 'robot') { const st2 = Math.floor(t * 3.2 + sd) % 4; r.upper.rotation.y = [-.45, 0, .45, 0][st2]; r.head.rotation.y = [.4, 0, -.4, 0][st2]; r.armL.rotation.x = st2 % 2 ? -1.57 : 0; r.armR.rotation.x = st2 % 2 ? 0 : -1.57; r.armL.rotation.z = .12; r.armR.rotation.z = -.12; r.upper.rotation.x = 0; r.body.position.y = st2 % 2 ? .05 : 0; }   // 끊기는 동작으로 로봇 춤
-    else if (ty === 'salute') { r.armR.rotation.x = -2.05; r.armR.rotation.z = .95; r.armL.rotation.x = 0; r.armL.rotation.z = .05; r.upper.rotation.x = -.06; r.head.rotation.y = 0; r.head.rotation.x = -.08; }   // 관중석을 보며 경례
+    else if (ty === 'salute') { r.armR.rotation.x = -2.5; r.armR.rotation.z = .42; r.armL.rotation.x = 0; r.armL.rotation.z = .05; r.upper.rotation.x = -.06; r.head.rotation.y = 0; r.head.rotation.x = -.08; }   // 관중석을 보며 경례(손끝이 오른쪽 이마에 오게 12/08 조정)
     else if (ty === 'bow') { const k = Math.max(0, Math.sin(t * 2.2 + sd)); r.upper.rotation.x = .1 + .75 * k; r.head.rotation.x = .2 * k; r.armL.rotation.x = r.armR.rotation.x = .15 * k; r.armL.rotation.z = .1; r.armR.rotation.z = -.1; }   // 허리 숙여 인사
     else if (ty === 'spin') { r.body.rotation.y = (t * 6 + sd) % (Math.PI * 2); r.armL.rotation.x = r.armR.rotation.x = -.1; r.armL.rotation.z = 1.45; r.armR.rotation.z = -1.45; r.head.rotation.x = -.2; }   // 두 팔 벌리고 제자리 회전
     else if (ty === 'sad') { r.armL.rotation.x = r.armR.rotation.x = -2.75; r.armL.rotation.z = -.55; r.armR.rotation.z = .55; r.head.rotation.x = .3; r.upper.rotation.x = .12; }   // 실점: 두 손으로 머리를 감쌈
@@ -778,7 +778,7 @@ const V3D = (() => {
       const lk = { skin: '#' + ((typeof SKIN_C !== 'undefined' && SKIN_C[look && look.skin]) || 'E0A67A'), hair: '#' + ((typeof HAIR_C !== 'undefined' && HAIR_C[look && look.hair]) || '3A2A22'), hairStyle: HAIR_MAP[look && look.style] || 'crop', boot: '#111317', back: '' }; cosLook(lk, look && look.cos);
       const main = (kit && kit[0]) || '#1E8F4E', sec = (kit && kit[1]) || '#F3F3F3', gk = false;
       rig = buildRig(kitObj('pt' + main + sec, main, sec, gk), '', lk); rig.root.position.set(0, -.02, 0); rig.root.rotation.y = 0;
-      rig.armL.rotation.z = .1; rig.armR.rotation.z = -.1; ctx.sc.add(rig.root);
+      rig.armL.rotation.z = .1; rig.armR.rotation.z = -.1; if (look && look.pose) { animateRig(rig, { speed: 0, phase: 0, seed: 0, celeb: look.pose, ct: look.poseT || 0 }, look.poseT || 0); rig.root.rotation.y = look.poseY || 0; rig.root.scale.setScalar(.74); rig.root.position.y = .05; } ctx.sc.add(rig.root);   /* 꾸미기 창 등에서 세리머니 동작 그림(pose: 동작 이름, poseT: 시각) */
       if (k > 1) ctx.rd.setSize(192 * k, 408 * k, false);
       ctx.rd.render(ctx.sc, ctx.cam); url = ctx.rd.domElement.toDataURL('image/png');
     } catch (e) { url = null; }
