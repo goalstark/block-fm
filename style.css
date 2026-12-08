@@ -724,6 +724,8 @@ body.vfull-on #introSkip{position:fixed;z-index:9400}
 .li .dim,.card .dim{word-break:keep-all;overflow-wrap:anywhere}
 /* 12/08 큰 글씨(확대)로 가로 3칸이 좁아지면 2칸으로: 화면 본문(.body) 폭을 기준으로 판단 */
 .body{container-type:inline-size}
+/* 12/08 위 규칙 때문에 게임 밖 화면(모드 고르기·선수 만들기 등)이 가로 화면에서 내용 폭만큼 쪼그라들던 것: 가운데 정렬 상자는 폭을 꽉 채우고 최대 980px */
+@media (orientation: landscape) and (min-width: 600px){#app:not(.gm):not(:has(#spl3d)){width:100%;box-sizing:border-box}}
 @media (orientation: landscape) and (min-width: 600px){@container (max-width:470px){.hcols.c3{grid-template-columns:repeat(2,minmax(0,1fr))}}}
 /* 12/08 다음 경기 날짜 줄은 칸 안에서 줄바꿈(앞서 넣은 한 줄 고정 규칙에서 뺌) */
 .nxr>.dim:first-child{white-space:normal;flex:1 1 8em;min-width:0}
