@@ -3,7 +3,10 @@ const d=__dirname;const R=(f)=>fs.readFileSync(path.join(d,f),'utf8');
 const eng='const E=(()=>{const module={};\n'+R('engine2.js')+'\nreturn module.exports;})();';
 // 12/08 구글 플레이 빌드(BFM_PLAY=1): 플레이 밖 APK 업데이트 안내를 끔(플레이 정책 — 업데이트는 플레이 스토어로만)
 const playFlag='var BFM_PLAY = '+(process.env.BFM_PLAY==='1'?'true':'false')+';';   // 난독화하지 않는 따로 된 줄로 넣음(빌드 확인에서 글자 그대로 찾음)
-let js=[eng,R('data.js'),R('stars.js'),R('core.js'),R('iap.js'),R('ui.js'),R('match3d.js')].join('\n;\n');
+// 12/09 다국어: i18n/*.js(언어별 사전) → i18n.js(화면 글 바꾸기 장치)를 게임 코드보다 먼저 넣고 바로 켬(한국어면 꺼짐)
+const i18nDir=path.join(d,'i18n');const dicts=fs.existsSync(i18nDir)?fs.readdirSync(i18nDir).filter(f=>/^[a-z]{2}\.js$/.test(f)).sort().map(f=>R('i18n/'+f)):[];
+const i18n=['var I18N_DICT = {};'].concat(dicts,[R('i18n.js'),'try{L10N.start();}catch(e){}']).join('\n;\n');
+let js=[eng,i18n,R('data.js'),R('stars.js'),R('core.js'),R('iap.js'),R('ui.js'),R('match3d.js')].join('\n;\n');
 // 출시용 난독화: BFM_OBF=1 일 때만(GitHub 빌드). 게임 코드만 바꾸고 three.js(공개 라이브러리)는 그대로 둔다.
 // 동작·결과는 같고 읽기 어렵게만 만든다. 속도에 영향이 큰 옵션(제어 흐름 뒤섞기 등)은 끈다.
 if(process.env.BFM_OBF==='1'){
