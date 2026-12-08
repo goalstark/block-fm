@@ -38,7 +38,7 @@ function cosFilter(sel, owns) {
 const IAP_FAKE_PRICE = { bfm_premium: '6,600원', bfm_cos_boots: '1,200원', bfm_cos_ball: '1,200원', bfm_cos_look: '1,200원', bfm_cos_cele: '2,200원', bfm_cos_stadium: '2,200원', bfm_cos_all: '5,500원', bfm_tip_s: '1,200원', bfm_tip_m: '5,500원', bfm_tip_l: '11,000원' };
 // 플레이 콘솔 > 수익 창출 설정 > 라이선스의 "공개 키"(base64). 공개용이라 비밀이 아님. 앱을 콘솔에 만든 뒤 넣는다.
 // 비어 있으면 서명 확인을 건너뛴다(시험용). 플레이 스토어 출시 전에 반드시 넣는다(다음할일.md에 적어 둠).
-const IAP_PUBKEY = '';
+const IAP_PUBKEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArrvSz4dkfzQ7UWfXfuYCgjfCTCi7JWvGzBbo+0y/qAK/XhWz97aeEGdqstSXD+IMJh08+/yAJirwZCFlNnNQFTxlvZGf0VHhOQMMdKhBCoJ5m1sElD7HZOQR5BuDgKjqw2Jc+eejsQsdFZj1VIivYqur+OyGncDXsFz4p+1sBWOZRiaYGzIV4jRorDggsuWBAPEwVNP+0zf/M1NOowFdRfiKUPG4sDid/UsuNljbg0j1dp6zEDBTfkvZKvMz6Il9hHy7DvmTtrBMrtkieItGJxzrejN3JAZCRJtBLLZH2OhC/VlNKO8Xz7054iqRjg1KlCzW89+3aCeT+lSgozMjpwIDAQAB';   // 플레이 콘솔 > 수익 창출 설정 > 라이선스(공개 키, 12/08)
 
 function makeIAP(env) {
   // env: { load():Promise<obj|null>, save(obj):Promise, native():store|null, fake:bool, now():ms, verify(json,sig):Promise<bool> }

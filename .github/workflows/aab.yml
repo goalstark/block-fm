@@ -31,7 +31,7 @@ jobs:
       - name: 게임 빌드(난독화 포함)
         run: |
           npm install --no-save javascript-obfuscator@4.1.1
-          BFM_OBF=1 node build.js
+          BFM_OBF=1 BFM_PLAY=1 node build.js   # BFM_PLAY: 플레이 밖 APK 업데이트 안내 끔
       - run: npx cap add android
       - run: npx cap sync android
       - name: Keep screen on
@@ -75,6 +75,7 @@ jobs:
           grep -nE "targetSdkVersion|compileSdkVersion" android/variables.gradle
           grep -Eq "targetSdkVersion = 36" android/variables.gradle || { echo "목표 버전이 36이 아님"; exit 1; }
           unzip -l "$AAB" | grep -q "base/assets/public/index.html" || { echo "게임 화면 파일이 AAB에 없음"; exit 1; }
+          unzip -p "$AAB" base/assets/public/index.html | grep -q "var BFM_PLAY = true" || { echo "플레이 빌드 표시(BFM_PLAY)가 안 들어감 — APK 업데이트 안내가 켜진 채"; exit 1; }
           echo "AAB 확인 끝"
       - uses: actions/upload-artifact@v4
         with:
