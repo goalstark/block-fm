@@ -704,7 +704,7 @@ const V3D = (() => {
     R.w = w; R.h = h; R.rd.setPixelRatio(R.pr); R.rd.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
   }
   function perf(dt) {                                                            // 느린 폰: 하이브리드 → 로우폴리 자동 전환(저장), 로우폴리도 느리면 해상도·관중을 줄임
-    if (document.hidden) { R.ft.length = 0; return; }
+    if (document.hidden || (typeof MV !== 'undefined' && MV && (MV.skipping || MV.hlFast || (MV.ne && MV.ne.auto)))) { R.ft.length = 0; R.ftT = 0; return; }   // 12/08 자동 진행·빨리 감기 중엔 경기 계산 때문에 끊기는 것이라 폰 성능으로 치지 않음(후반에 갑자기 로우폴리로 바뀌던 문제)
     R.ftT += dt; if (R.ftT < 2.5) return; R.ft.push(dt);
     if (R.ft.length < 90) return;
     const avg = R.ft.reduce((a, c) => a + c, 0) / R.ft.length; R.ft.length = 0;

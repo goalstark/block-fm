@@ -17344,7 +17344,7 @@ function neImp(N, m, vm) {                                                      
 function neHl(M, rdt) { const N = MV.ne, m = N.m, vm = S.vm || 'full';
   if (vm === 'full' || N.auto) { N.hlx = 1; MV.hlFast = false; return; }
   neShRun(N, N.sh && N.sh.k < N.k ? 10 : 6); const S2 = N.sh, ok = !!(S2 && !N.shOff && (S2.m.over || S2.m.choice || S2.m.t >= m.t + 6));
-  const now = m.so || m.choice || m.htWait || m.over || MV.intro || MV.momentOpen || MV.cele || MV.paused || MV.talk || MV.mgrPanel || m.t < 4 || (m.restart && m.restart.kind === 'pk');
+  const now = m.so || m.choice || m.htWait || m.over || MV.intro || MV.momentOpen || MV.cele || MV.paused || MV.talk || MV.mgrPanel || m.t < 4 || (m.restart && m.restart.kind === 'pk') || (m.goalPause && m.goalPause - m.t < 5) || !!(m.ball && m.ball.owner && m.ball.owner.rs === 'ko');   /* 12/08 골 뒤 중앙 킥오프(자리 잡는 마지막 5초·킥오프 순간)는 보통 속도로(빨리 감겨 바로 경기 중으로 보이던 문제) */
   if (now || (ok ? neWin(S2.w[vm === 'key' ? 'key' : 'hl'], m.t) : neImp(N, m, vm))) N.impUntil = Math.max(N.impUntil || 0, m.t + (ok && !now ? 0.5 : vm === 'key' ? 2.5 : 3.5));
   if (m.t < (N.impUntil || 0)) N.hlx = 1; else N.hlx = Math.min(NE_HLX, (N.hlx || 1) + rdt * NE_HLX * 1.5);   // 볼 장면은 바로 보통 속도, 빨리 감기는 0.7초에 걸쳐 올림
   MV.hlFast = N.hlx > 1.5; if (MV.hlFast) N.rsx = 1;   // 빨리 감는 동안엔 세트피스 배수를 겹치지 않음(최대 10배)
@@ -17607,7 +17607,7 @@ function scoreAt(min) {
   const M = G0().mm; const mine = M.evMine.filter(e => e.min <= min).length, opp = M.evOpp.filter(e => e.min <= min).length;
   return M.mineHome ? [mine, opp] : [opp, mine];
 }
-function finishLog(M) { try { resFlush(true); (M.evx || []).forEach(x => { if ((x.t === 'yc' || x.t === 'rc') && x.defer && !x.shown) { x.shown = true; x.why2 = '경기 종료 후 항의'; cntRaw('cdEnd'); MV.log.unshift(cardLine(M, x, MV.min)); } }); } catch (e) {} const mv = Core.mvpOf(M); MV.log.unshift({ min: MV.etOn ? 120 : 90, ic: IC.crown, cls: 'mvp', t: mv ? `<b>MVP ${esc(mv.p.name)}</b>${mv.me ? ' <span class="tag">나!</span>' : ''} <span class="dim">${esc((mv.mine ? M.mine : M.opp).name)}</span>` : '경기 종료' }); }
+function finishLog(M) { if (MV && MV.intro) { try { introClear(); } catch (e) {} }   /* 12/08 끝난 경기에 입장 연출이 남지 않게 */ try { resFlush(true); (M.evx || []).forEach(x => { if ((x.t === 'yc' || x.t === 'rc') && x.defer && !x.shown) { x.shown = true; x.why2 = '경기 종료 후 항의'; cntRaw('cdEnd'); MV.log.unshift(cardLine(M, x, MV.min)); } }); } catch (e) {} const mv = Core.mvpOf(M); MV.log.unshift({ min: MV.etOn ? 120 : 90, ic: IC.crown, cls: 'mvp', t: mv ? `<b>MVP ${esc(mv.p.name)}</b>${mv.me ? ' <span class="tag">나!</span>' : ''} <span class="dim">${esc((mv.mine ? M.mine : M.opp).name)}</span>` : '경기 종료' }); }
 function aiInGame(M) {                                                                            // AI 감독의 경기 중 판단: 뒤지면 공격적으로, 앞서면 수비적으로(전술 이해도가 높을수록 적극적·정확)
   for (const pre of ['m', 'o']) {
     if (pre === 'm' && Core.isMgr()) continue; const club = pre === 'm' ? M.mine : M.opp, tac = MV.tacR[pre], T = MV.tk[pre]; if (!T || rnd2() > clampN((tac - 30) / 70, 0.1, 0.9)) continue;
@@ -17647,6 +17647,7 @@ function tick() {
 function skipMatch() {
   if (MV.lead) { const M0 = G0().mm; clearInterval(MV.timer); if (MV.talk) { if (G0().mm && G0().mm.role === 'mgr') Core.mgrTalkPick('calm', 0); else Core.talkPick('follow'); MV.talk = null; MV.paused = false; MV.goalRes = 'o'; }
   MV.skipping = true; MV.sp = null; MV.cele = null; MV.regroup = 0; flushPg(); MV.timer = setInterval(tick, 40); endLead(M0); return; }
+  if (MV.intro) { introClear(); MV.introRef = null; MV.introWalk = false; MV.force = null; }   // 12/08 입장 연출 중에 넘기면 입장 연출을 먼저 끝냄(경기 종료 화면에 드론 중계 자막·'입장 건너뛰기'가 남던 문제)
   clearInterval(MV.timer); const M = G0().mm; if (!M) return; MV.skipping = true; flushPg(); MV.paused = false;
   for (;;) { while (MV.min < (MV.etOn ? 120 : 90)) { MV.min++; emitAt(M, MV.min, false); const mo = M.moments[M.mi];
     if (M.role==='sub' && MV.min===M.from) MV.log.unshift({ min: MV.min, ic: IC.swap, cls: '', t: `교체 투입 — ${esc(Core.me().name)}` });
@@ -17872,7 +17873,7 @@ function introSlots(M) { const homeP = M.mineHome ? 'm' : 'o', awayP = homeP ===
   L.ref = { a1: X0 + 11 * SP, m: X0 + 12 * SP, a2: X0 + 13 * SP };
   sideOf(awayP).forEach((p, i) => { L.pos[awayP + i] = { x: X0 + (14 + i) * SP, y: Y }; }); return L; }
 function introStart(M) {
-  const go = () => { if (!MV || MV.timer || MV.over) return; introClear(); MV.introRef = null; if (MV.ref) { delete MV.ref.a1y; delete MV.ref.a2y; } MV.force = null; MV.introWalk = false; if (!MV.ne) resetPos(M, true); else if (MV.ne.ko) for (const k in MV.ne.ko) { const c = MV.pos[k[0]][+k.slice(1)]; if (c) { c.x = MV.ne.ko[k].x; c.y = MV.ne.ko[k].y; c.vx = c.vy = 0; } } MV.ball.x = 50; MV.ball.y = 32; if (!MV.holder) MV.goalRes = M.mineHome ? 'm' : 'o'; MV.paused = false; PX.ui.sfx('whistle'); lbl('킥오프!'); if (MV.ne) { MV.ne.live = true; MV.goalRes = null; MV.holder = null; } else MV.timer = setInterval(tick, MV.speed); PX.ui.render(); PX.ui.move(); };
+  const go = () => { if (!MV) return; if (MV.timer || MV.over) { introClear(); return; } introClear();   /* 12/08 이미 킥오프했거나 끝난 경기면 입장 연출만 치움(요약 뒤 '입장 건너뛰기'가 남던 문제) */ MV.introRef = null; if (MV.ref) { delete MV.ref.a1y; delete MV.ref.a2y; } MV.force = null; MV.introWalk = false; if (!MV.ne) resetPos(M, true); else if (MV.ne.ko) for (const k in MV.ne.ko) { const c = MV.pos[k[0]][+k.slice(1)]; if (c) { c.x = MV.ne.ko[k].x; c.y = MV.ne.ko[k].y; c.vx = c.vy = 0; } } MV.ball.x = 50; MV.ball.y = 32; if (!MV.holder) MV.goalRes = M.mineHome ? 'm' : 'o'; MV.paused = false; PX.ui.sfx('whistle'); lbl('킥오프!'); if (MV.ne) { MV.ne.live = true; MV.goalRes = null; MV.holder = null; } else MV.timer = setInterval(tick, MV.speed); PX.ui.render(); PX.ui.move(); };
   if (MV.fast || MV.hlFast || MV.skipping || !canStageLoose()) { go(); return; }
   const drone = typeof V3D !== 'undefined' && V3D.active();   // 3D 화면이면 입장 전에 드론 중계(약 10초, 12/06)
   const L = introSlots(M); MV.intro = { ph: drone ? 'drone' : 'walk', tm: [], go, L, wp: {} }; MV.paused = true; MV.introWalk = true; MV.force = {}; MV.holder = null; MV.act = null;   // 입장 중엔 공 없음·경기 정지
@@ -18727,7 +18728,7 @@ window.addEventListener('error', (e) => { try { const st = String((e.error && e.
 window.addEventListener('unhandledrejection', (e) => { try { toast('오류: ' + String(e.reason && e.reason.message || e.reason)); } catch (e2) {} });
 
 // ---- 업데이트 알림: 저장소의 version.json 을 보고 새 빌드가 있으면 알려준다(인터넷이 없으면 조용히 무시) ----
-const APP_VER = '1.3.1', APP_BUILD = 4;   // 12/08 폰 지역으로 시작 리그 추천(1.3.0: 구글 플레이 첫 출시)
+const APP_VER = '1.3.2', APP_BUILD = 5;   // 12/08 요약 뒤 입장 연출 남음·골 뒤 킥오프 빨리 감김·자동 진행 중 로우폴리 전환 고침(1.3.1: 폰 지역 리그 추천)
 const UPD_URL = 'https://raw.githubusercontent.com/goalstark/bfm-download/main/version.json';   // 배포용 공개 저장소(코드 저장소는 비공개 예정)
 const UPD_PAGE = 'https://github.com/goalstark/bfm-download/releases/tag/latest';
 const PLAY_PAGE = 'https://play.google.com/store/apps/details?id=com.dolpal.footballsim';   // 12/08 플레이 버전은 업데이트를 플레이 스토어로만 안내(플레이 밖 APK 안내 금지)
@@ -19483,7 +19484,7 @@ const V3D = (() => {
     R.w = w; R.h = h; R.rd.setPixelRatio(R.pr); R.rd.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
   }
   function perf(dt) {                                                            // 느린 폰: 하이브리드 → 로우폴리 자동 전환(저장), 로우폴리도 느리면 해상도·관중을 줄임
-    if (document.hidden) { R.ft.length = 0; return; }
+    if (document.hidden || (typeof MV !== 'undefined' && MV && (MV.skipping || MV.hlFast || (MV.ne && MV.ne.auto)))) { R.ft.length = 0; R.ftT = 0; return; }   // 12/08 자동 진행·빨리 감기 중엔 경기 계산 때문에 끊기는 것이라 폰 성능으로 치지 않음(후반에 갑자기 로우폴리로 바뀌던 문제)
     R.ftT += dt; if (R.ftT < 2.5) return; R.ft.push(dt);
     if (R.ft.length < 90) return;
     const avg = R.ft.reduce((a, c) => a + c, 0) / R.ft.length; R.ft.length = 0;
